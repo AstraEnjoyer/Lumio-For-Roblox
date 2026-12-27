@@ -520,6 +520,36 @@ public class WindowTests : Fixture
     }
 
     [AvaloniaFact]
+    public async Task OneHomeRefreshUpdatesBothLists()
+    {
+        PlayerService.SupportsPlayer = true;
+        PlayerService.Recents = [123456];
+        var model = new MainViewModel(Store, PlayerService, new LiveGames()) { ReducedMotion = true };
+        await model.PollAsync(true, default);
+        var window = new MainWindow(model);
+        window.Show();
+        try
+        {
+            Capture(window, "combined-refresh");
+            var browse = model.Browse;
+            var recent = Assert.Single(browse.Recent);
+            var feed = browse.VisibleGames.First();
+            var before = (recent.Playing, feed.Playing);
+            var refresh = Assert.Single(window.HomeView.GetVisualDescendants().OfType<Button>(),
+                b => b.Content is Glyph { Kind: "Refresh" });
+            Assert.Same(browse.RefreshCommand, refresh.Command);
+            ClickControl(window, "Refresh games");
+            if (browse.RefreshCommand.ExecutionTask is { } task) await task;
+            await browse.RecentLoad;
+            Assert.NotEqual(before.Item1, recent.Playing);
+            Assert.NotEqual(before.Item2, feed.Playing);
+            Assert.Equal("—", feed.Visits);
+            Assert.Equal("—", feed.Capacity);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public async Task HomePreloadsAnotherBatchWithoutScrolling()
     {
         var model = new MainViewModel(Store, PlayerService, new LiveGames()) { ReducedMotion = true };
@@ -605,7 +635,7 @@ public class WindowTests : Fixture
         void Paint(GameCard card, long id, string name, string colour)
         {
             card.Apply(new GameDetails(card.Game.PlaceId, name, 4250, new Uri($"https://t0.rbxcdn.com/{id}"))
-                { UniverseId = id, Genre = "Adventure" });
+                { UniverseId = id, Genre = "Adventure", Visits = 12_300_000, MaxPlayers = 24 });
             var cover = new RenderTargetBitmap(new PixelSize(768, 432));
             using (var dc = cover.CreateDrawingContext())
             {
@@ -641,6 +671,19 @@ public class WindowTests : Fixture
             var front = home.FindControl<Grid>("Front")!;
             var play = home.FindControl<Button>("PlayFeatured")!;
             Capture(window, "feature");
+            static void AssertStats(Control scope)
+            {
+                var controls = scope.GetVisualDescendants().ToArray();
+                foreach (var kind in new[] { "Playing", "Visits", "Players" })
+                    Assert.Contains(controls.OfType<Glyph>(), icon => icon.Kind == kind);
+                var values = controls.OfType<RollingText>().Select(t => t.Text).ToArray();
+                Assert.Contains(4.25.ToString("0.#") + "K", values);
+                Assert.Contains(12.3.ToString("0.#") + "M", values);
+                Assert.Contains("24", values);
+            }
+            AssertStats(home.Caption);
+            AssertStats(home.RecentCards.ContainerFromIndex(0)!);
+            AssertStats(home.DiscoverCards.ContainerFromIndex(0)!);
             Assert.Same(recent[0].Cover, art.Source);
             Assert.Equal(scroll.Bounds.Height, front.Bounds.Height);
             Assert.Same(window.Resources["PlayFill"], play.Background);
@@ -667,6 +710,9 @@ public class WindowTests : Fixture
             ClickControl(window, "Previous featured game");
             ClickControl(window, "View featured game");
             Assert.Equal(91L, model.Experience?.Place);
+            Capture(window, "game-statistics");
+            foreach (var kind in new[] { "Playing", "Visits", "Players" })
+                Assert.Contains(window.ExperienceView.Stats.GetVisualDescendants().OfType<Glyph>(), icon => icon.Kind == kind);
             Press(window, PhysicalKey.Escape);
             Capture(window, "feature-back");
             Assert.Same(recent[0].Cover, art.Source);
@@ -682,6 +728,20 @@ public class WindowTests : Fixture
             Assert.True(recent[1].HasThumbnail);
             var tile = home.FindControl<ItemsControl>("RecentCards")!.ContainerFromIndex(1)!;
             window.MouseMove(tile.TranslatePoint(new Rect(tile.Bounds.Size).Center, window)!.Value);
+            Assert.NotSame(recent[1].Cover, art.Source);
+            window.MouseMove(new Point(4, 5));
+            await Task.Delay(90);
+            Assert.Equal(0, window.ArtLayers.Opacity);
+            Assert.NotSame(recent[1].Cover, art.Source);
+
+            async Task HoverSecondCard()
+            {
+                var elapsed = System.Diagnostics.Stopwatch.StartNew();
+                window.MouseMove(tile.TranslatePoint(new Rect(tile.Bounds.Size).Center, window)!.Value);
+                for (int i = 0; i < 50 && art.Source != recent[1].Cover; i++) await Task.Delay(10);
+                Assert.True(elapsed.ElapsedMilliseconds >= 45);
+            }
+            await HoverSecondCard();
             Capture(window, "feature-grid");
             Assert.Equal(1, window.ArtLayers.Opacity);
             Assert.Same(recent[1].Cover, art.Source);
@@ -712,7 +772,7 @@ public class WindowTests : Fixture
             Assert.Equal(.5, window.ArtLayers.Opacity, 2);
             Assert.InRange(Assert.IsType<BlurEffect>(art.Effect).Radius, 9, 13);
             // The library is interactive before the hero has scrolled completely away.
-            window.MouseMove(tile.TranslatePoint(new Rect(tile.Bounds.Size).Center, window)!.Value);
+            await HoverSecondCard();
             Capture(window, "partial-preview");
             Assert.Same(recent[1].Cover, art.Source);
             Assert.Null(window.LeavingArt.Source);

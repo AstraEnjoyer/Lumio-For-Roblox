@@ -2,6 +2,16 @@
              xmlns:v="using:Lumio.Desktop.Views" xmlns:vm="using:Lumio.Desktop.ViewModels" xmlns:c="using:Lumio.Core"
              x:Class="Lumio.Desktop.Views.HomePage" x:DataType="vm:MainViewModel">
   <UserControl.Resources>
+        <DataTemplate x:Key="GameStats" x:DataType="vm:GameCard">
+          <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+            <v:Glyph Kind="Playing" Width="15" Height="15" ToolTip.Tip="Playing now"/>
+            <v:RollingText Text="{Binding Playing}" AutomationProperties.Name="{Binding Playing, StringFormat='Playing now {0}'}" ToolTip.Tip="Playing now"/>
+            <v:Glyph Kind="Visits" Width="15" Height="15" Margin="8,0,0,0" ToolTip.Tip="Total visits"/>
+            <v:RollingText Text="{Binding Visits}" AutomationProperties.Name="{Binding Visits, StringFormat='Total visits {0}'}" ToolTip.Tip="Total visits"/>
+            <v:Glyph Kind="Players" Width="15" Height="15" Margin="8,0,0,0" ToolTip.Tip="Players per server"/>
+            <v:RollingText Text="{Binding Capacity}" AutomationProperties.Name="{Binding Capacity, StringFormat='Players per server {0}'}" ToolTip.Tip="Players per server"/>
+          </StackPanel>
+        </DataTemplate>
         <DataTemplate x:Key="GameTile" DataType="{x:Type vm:GameCard}" x:DataType="vm:GameCard">
           <Button Classes="game" PointerEntered="PreviewCard" PointerExited="LeaveCard" Classes.flagged="{Binding Flagged}" Command="{Binding Open}" ToolTip.Tip="{Binding Name, StringFormat='View {0}'}">
             <StackPanel>
@@ -13,7 +23,10 @@
                 </Grid>
               </Border>
               <TextBlock Classes="gameTitle" Margin="2,10,2,4" FontSize="15" FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-              <v:RollingText Margin="2,0" FontSize="13" Foreground="{DynamicResource Secondary}" FontWeight="Normal" Text="{Binding Detail}" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Margin="2,0,2,6" FontSize="12" Foreground="{DynamicResource Secondary}" Text="{Binding Genre}" TextTrimming="CharacterEllipsis"/>
+              <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="2,0">
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource GameStats}" FontSize="13" FontWeight="Normal" Foreground="{DynamicResource Secondary}"/>
+              </Viewbox>
             </StackPanel>
           </Button>
         </DataTemplate>
@@ -126,7 +139,10 @@
           </StackPanel>
           <TextBlock Name="GameTitle" x:DataType="vm:GameCard" Text="{Binding Name}" MaxLines="2" FontWeight="Bold"
                      TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LetterSpacing="-1.8"/>
-          <v:RollingText x:DataType="vm:GameCard" Text="{Binding Detail}" FontSize="16" FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
+          <Grid x:DataType="vm:GameCard" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource GameStats}" FontSize="16" FontWeight="Medium"/>
+            <TextBlock Grid.Column="1" Text="{Binding Genre}" FontSize="16" TextTrimming="CharacterEllipsis"/>
+          </Grid>
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="10" Name="Actions" HorizontalAlignment="Left">
           <Button Name="Launch" Classes="primary play launch" CornerRadius="21" Command="{Binding LaunchCommand}" IsEnabled="{Binding CanLaunch}">
@@ -210,12 +226,9 @@
     </Grid>
     <StackPanel Name="Library">
       <StackPanel IsVisible="{Binding Browse.HasRecent}" Spacing="12" Margin="0,12,0,0">
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
           <TextBlock Classes="title" FontSize="21" LetterSpacing="-0.4" Text="Recently played"/>
           <TextBlock Classes="sub" Grid.Column="1" Text="{Binding Browse.RecentStatus}" VerticalAlignment="Center"/>
-          <Button Grid.Column="2" Classes="icon" ToolTip.Tip="Refresh recent games" Command="{Binding Browse.RefreshRecentCommand}" AutomationProperties.Name="Refresh recent games">
-            <v:Glyph Kind="Refresh" Classes="small"/>
-          </Button>
         </Grid>
         <ItemsControl Name="RecentCards" Margin="-8,0">
           <ItemsControl.DataTemplates>
@@ -272,7 +285,7 @@
         <StackPanel Orientation="Horizontal" Spacing="7" Grid.Column="2" IsVisible="{Binding !Browse.Search.Active}" VerticalAlignment="Center">
           <TextBlock Classes="sub" VerticalAlignment="Center" FontSize="12" IsVisible="{Binding Browse.Loading}" Text="Updating…"/>
           <Button Classes="icon" Command="{Binding Browse.RefreshCommand}" IsEnabled="{Binding !Browse.Loading}"
-                  ToolTip.Tip="Refresh game details" AutomationProperties.Name="Refresh games">
+                  ToolTip.Tip="Refresh recently played and recommendations" AutomationProperties.Name="Refresh games">
             <v:Glyph Kind="Refresh" Classes="small"/>
           </Button>
         </StackPanel>
