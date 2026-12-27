@@ -14,6 +14,7 @@ public sealed record Toolkit
     public bool ApplyProfile { get; init; } = true;
     public bool ApplyMods { get; init; } = true;
     public bool ConfirmLaunch { get; init; }
+    public bool CloseToTray { get; init; } = true;
     public bool Tray { get; init; }
     public bool RotateTheme { get; init; }
     public bool PageInTitle { get; init; }

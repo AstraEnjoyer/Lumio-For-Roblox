@@ -18,6 +18,31 @@ public static class CaptionCheck {
     [DllImport("user32.dll", EntryPoint="SendMessageW")]
     private static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
 
+    [DllImport("user32.dll")]
+    public static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr window);
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+    [DllImport("user32.dll", EntryPoint="GetMonitorInfoW")]
+    private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+    private struct MonitorInfo { public int Size; public Rect Monitor, Work; public uint Flags; }
+
+    public static void CheckPlacement(IntPtr window) {
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfo(MonitorFromWindow(window, 2), ref info) || !GetWindowRect(window, out var rect))
+            throw new Exception("Cannot measure startup placement.");
+        var area = info.Work;
+        var scale = GetDpiForWindow(window) / 96.0;
+        var width = Math.Min(1445 * scale, (area.Right - area.Left) * .9);
+        var height = Math.Min(874 * scale, (area.Bottom - area.Top) * .9);
+        Console.WriteLine("Startup size {0} x {1}, scale {2}", rect.Right - rect.Left, rect.Bottom - rect.Top, scale);
+        if (Math.Abs(rect.Right - rect.Left - width) > 2 || Math.Abs(rect.Bottom - rect.Top - height) > 2 ||
+            Math.Abs(rect.Left + rect.Right - area.Left - area.Right) > 4 ||
+            Math.Abs(rect.Top + rect.Bottom - area.Top - area.Bottom) > 4)
+            throw new Exception("Unexpected initial window size or center.");
+    }
+
     public static void CheckFrame(IntPtr window, bool restored) {
         var origin = new Point();
         if (!GetWindowRect(window, out var rect) || !ClientToScreen(window, ref origin))
@@ -47,6 +72,7 @@ try {
     foreach ($command in 0, 3, 9, 6, 9) {
         if ($command) { [void][CaptionCheck]::ShowWindow($window, $command) }
         Start-Sleep -Milliseconds 750
+        if ($command -eq 0) { [CaptionCheck]::CheckPlacement($window) }
         $style = [CaptionCheck]::GetStyle($window, -16)
         Write-Host ('ShowWindow {0} style 0x{1:X8}' -f $command, $style)
         if ($command -ne 6) { [CaptionCheck]::CheckFrame($window, ($command -ne 3)) }
@@ -72,6 +98,26 @@ try {
             ([CaptionCheck]::GetStyle($window, -16) -band 0x20000000)) { throw "Original window was not restored." }
     } finally {
         if (!$second.HasExited) { $second.Kill() }
+    }
+    # Closing with default preferences should hide the same live HWND until reactivation.
+    if (!$app.CloseMainWindow()) { throw "Could not request close." }
+    for ($i = 0; $i -lt 50 -and [CaptionCheck]::IsWindowVisible($window); $i++) {
+        Start-Sleep -Milliseconds 100
+    }
+    if ($app.HasExited -or [CaptionCheck]::IsWindowVisible($window)) { throw "Close did not hide to tray." }
+    $relaunch = Start-Process -FilePath $app.Path -PassThru
+    try {
+        if (!$relaunch.WaitForExit(10000) -or $relaunch.ExitCode -ne 0) { throw "Tray relaunch failed." }
+        for ($i = 0; $i -lt 50 -and ![CaptionCheck]::IsWindowVisible($window); $i++) {
+            Start-Sleep -Milliseconds 100
+        }
+        $app.Refresh()
+        if ($app.HasExited -or $app.MainWindowHandle -ne $window -or ![CaptionCheck]::IsWindowVisible($window)) {
+            throw "The original tray window did not return."
+        }
+        [CaptionCheck]::CheckFrame($window, $true)
+    } finally {
+        if (!$relaunch.HasExited) { $relaunch.Kill() }
     }
 } finally {
     if (!$app.HasExited) {

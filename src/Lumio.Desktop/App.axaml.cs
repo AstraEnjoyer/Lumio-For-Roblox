@@ -26,6 +26,7 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime lifetime)
         {
             var window = new MainWindow();
+            window.ConfigureDesktop();
             lifetime.MainWindow = window;
             _ = InstanceActivation.ListenAsync(
                 () => Avalonia.Threading.Dispatcher.UIThread.Post(window.ShowWindow), window.Lifetime);

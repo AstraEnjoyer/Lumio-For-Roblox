@@ -1,4 +1,5 @@
 using Lumio.Desktop.ViewModels;
+using Avalonia;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.Input;
 
@@ -8,10 +9,44 @@ public partial class MainWindow
 {
     private TrayIcon? _tray;
 
-    private void UpdateTray()
+    private bool _exiting;
+
+    internal static (double Width, double Height, PixelPoint Origin) Placement(PixelRect workArea, double scale)
+    {
+        // Avalonia sizes windows in logical units but positions them in desktop pixels.
+        var width = Math.Min(1445, workArea.Width / scale * .9);
+        var height = Math.Min(874, workArea.Height / scale * .9);
+        return (width, height, new PixelPoint(
+            workArea.X + (int)Math.Round((workArea.Width - width * scale) / 2),
+            workArea.Y + (int)Math.Round((workArea.Height - height * scale) / 2)));
+    }
+
+    internal void ConfigureDesktop()
+    {
+        if (Screens.Primary is { } screen)
+        {
+            var (width, height, origin) = Placement(screen.WorkingArea, screen.Scaling);
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            MinWidth = Math.Min(MinWidth, width);
+            MinHeight = Math.Min(MinHeight, height);
+            Width = width;
+            Height = height;
+            Position = origin;
+        }
+        Closing += (_, e) =>
+        {
+            if (_exiting || !_model.CloseToTray || e.CloseReason != WindowCloseReason.WindowClosing) return;
+            UpdateTray(hiding: true);
+            if (_tray == null) return;
+            e.Cancel = true;
+            Hide();
+        };
+    }
+
+    private void UpdateTray(bool hiding = false)
     {
         if (!OperatingSystem.IsWindows()) return;
-        if (!_model.Tray)
+        if (!_model.Tray && !hiding)
         {
             _tray?.Dispose();
             _tray = null;
@@ -29,7 +64,7 @@ public partial class MainWindow
         });
         Add("Advanced", () => Go(Section.Bootstrapper));
         menu.Items.Add(new NativeMenuItemSeparator());
-        Add("Exit Lumio", Close);
+        Add("Exit Lumio", () => { _exiting = true; Close(); });
         _tray = new TrayIcon { Icon = Icon, ToolTipText = "Lumio", Menu = menu, IsVisible = true };
         _tray.Clicked += (_, _) => ShowWindow();
 
@@ -44,7 +79,12 @@ public partial class MainWindow
     internal void ShowWindow()
     {
         if (_lifetime.IsCancellationRequested) return;
-        if (!IsVisible) Show();
+        if (!IsVisible)
+        {
+            Show();
+            UpdateTray();
+            ScheduleThumbnails();
+        }
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
     }

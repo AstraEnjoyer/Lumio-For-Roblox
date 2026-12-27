@@ -4,9 +4,11 @@
 
 [**Download the latest Windows x64 release**](https://github.com/AstraEnjoyer/Lumio-For-Roblox/releases/latest). Choose the Lumio ZIP ending in **win-x64.zip**. Right-click the ZIP, choose **Extract All**, and open **Lumio.exe**. The unsigned build includes the .NET runtime.
 
-Opening Lumio again brings the existing window forward, even when minimized.
+Lumio opens centered in the primary display’s work area. It uses up to 1445 × 874 logical pixels and at most 90% of each available dimension.
 
-To update Lumio, use **About Lumio → Latest release**. Close the old app and extract the new version into a fresh folder. The first launch moves the previous data folder to `%LOCALAPPDATA%\Lumio` if no Lumio folder exists. If the move fails, Lumio keeps using the previous folder. Profiles, custom titles, playtime and recovery files carry over. The update check in Settings is for Roblox Player.
+On Windows, **Close** or **Alt+F4** sends Lumio to the system tray by default. Click its tray icon or open Lumio again to restore the same window. To quit, right-click the icon and choose **Exit Lumio**. Turn off **Settings → Appearance → Close to system tray** to quit on close. The separate tray shortcuts setting controls whether the icon stays visible while the window is open.
+
+To update Lumio, use **About Lumio → Latest release**. Quit the old app completely and extract the new version into a fresh folder. The first launch moves the previous data folder to `%LOCALAPPDATA%\Lumio` if no Lumio folder exists. If the move fails, Lumio keeps using the previous folder. Profiles, custom titles, playtime and recovery files carry over. The update check in Settings is for Roblox Player.
 
 1. If Player is missing, choose **Install Roblox**. Lumio downloads the official installer over HTTPS, checks its Windows signature and Roblox Corporation publisher, then starts setup. If setup fails, **Settings → Get Roblox** opens Roblox’s download page.
 2. Pick Balanced, Performance or Quality. **Profiles → New profile** copies the currently selected settings. The profile picker beside **Play** or **Launch Roblox** saves the selected profile immediately. Reopen the picker to see the checkmark, or choose **Manage profiles** to edit it. Changes in **Graphics** save to the selected profile immediately.
