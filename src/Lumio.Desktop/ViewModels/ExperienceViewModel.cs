@@ -47,10 +47,10 @@ public sealed partial class MainViewModel
         if (!Installed || _player == null)
             throw new InvalidOperationException(Supported ? "Install Roblox Player in Settings to play." : "Direct play requires Roblox Player on Windows.");
         var player = _player;
-        if (!Running && _bootstrapper is Bootstrapper client)
+        if (!Running)
         {
             var snapshot = _preferences;
-            await Task.Run(() => client.Configure(player, snapshot.Current.Graphics, snapshot.Tools, _store.Folder));
+            await Task.Run(() => _bootstrapper.Configure(player, snapshot.Current.Graphics, snapshot.Tools, _store.Folder));
         }
         _bootstrapper.Join(player, place, instance);
         if (Minimize) MinimizeRequested?.Invoke();
@@ -66,6 +66,7 @@ public sealed partial class ExperienceViewModel : ObservableObject, IDisposable
     private readonly List<Bitmap> _gallery = [];
     private int _index;
     public bool HasGallery => _gallery.Count > 1;
+    public (int Count, int Index) ImagePosition => (_gallery.Count, _index);
     public string Counter => $"{_index + 1}  /  {_gallery.Count}";
     internal int SlideDirection { get; private set; }
     [RelayCommand] private void PreviousImage() => SelectImage((_index + _gallery.Count - 1) % Math.Max(1, _gallery.Count), -1);
@@ -77,6 +78,7 @@ public sealed partial class ExperienceViewModel : ObservableObject, IDisposable
         _index = index;
         OnPropertyChanged(nameof(Cover));
         OnPropertyChanged(nameof(MissingArt));
+        OnPropertyChanged(nameof(ImagePosition));
         OnPropertyChanged(nameof(Counter));
     }
     internal GameArtwork Artwork { get; init; } = new();

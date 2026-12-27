@@ -587,7 +587,7 @@ public partial class MainWindow : Window
 
     private void Wheel(object? sender, PointerWheelEventArgs e)
     {
-        if (_home.SlideWheel(e)) return;
+        if (_model.ViewingGame ? ExperienceView.SlideWheel(e) : _home.SlideWheel(e)) return;
         if (_model.ReducedMotion || e.Delta.Y == 0 || e.KeyModifiers != KeyModifiers.None) return;
         if (e.Source is Visual source && source.FindAncestorOfType<ScrollViewer>(includeSelf: true) is { } nested
             && nested != Scroll && nested.Extent.Height > nested.Viewport.Height) return;

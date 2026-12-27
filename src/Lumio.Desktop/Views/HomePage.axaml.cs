@@ -225,15 +225,7 @@ public partial class HomePage : UserControl
     internal void TrackArrows(Point? pointer)
     {
         if (!SlideControls.IsVisible) return;
-        Track(Previous);
-        Track(Next);
-
-        void Track(Button arrow)
-        {
-            var centre = arrow.Bounds.Center;
-            bool near = pointer is { } p && Math.Abs(p.X - centre.X) < 108 && Math.Abs(p.Y - centre.Y) < 114;
-            arrow.Classes.Set("near", near);
-        }
+        SlideNavigation.Track(Previous, Next, pointer);
     }
 
     public void FocusSearch()
@@ -263,8 +255,4 @@ public partial class HomePage : UserControl
         if (DataContext is MainViewModel model) model.Browse.Search.Clear();
         GameInput.Focus();
     }
-
-    // Avalonia runs Button.Command after Click. Closing here would detach its binding first.
-    private void HidePicker(object? sender, RoutedEventArgs e) =>
-        Dispatcher.UIThread.Post(() => Picker.Flyout?.Hide());
 }

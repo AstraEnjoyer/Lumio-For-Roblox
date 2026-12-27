@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Lumio.Desktop.Views" xmlns:vm="using:Lumio.Desktop.ViewModels"
+             x:Class="Lumio.Desktop.Views.LaunchPicker" x:DataType="vm:MainViewModel">
+  <Button Name="Picker" Classes="profilePicker featureAction" ToolTip.Tip="Choose launch profile" AutomationProperties.Name="Choose launch profile">
+    <StackPanel Orientation="Horizontal" Spacing="9">
+      <v:Glyph Kind="Layers" Classes="small"/>
+      <TextBlock Name="PickerLabel" Text="{Binding ActiveName}" TextTrimming="CharacterEllipsis"/>
+      <v:Glyph Kind="Down" Classes="small"/>
+    </StackPanel>
+    <Button.Flyout>
+      <Flyout Placement="BottomEdgeAlignedLeft" HorizontalOffset="-9">
+        <StackPanel Width="218" Spacing="4">
+          <Grid>
+            <ScrollViewer MaxHeight="230">
+              <ItemsControl ItemsSource="{Binding Choices}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ProfileChoice">
+                    <Button Classes="flat menuChoice" RenderTransform="scale(1)" Classes.current="{Binding Selected}" Command="{Binding Select}" Click="HidePicker" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch" MinWidth="170">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        <v:Glyph Grid.Column="1" Kind="Check" IsVisible="{Binding Selected}" Foreground="{DynamicResource Accent}"/>
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+            <v:ScrollEdges/>
+          </Grid>
+          <Border Classes="rule"/>
+          <Button Classes="flat menuChoice" RenderTransform="scale(1)" Click="HidePicker" Command="{Binding LaunchCommand}"
+                  IsEnabled="{Binding CanLaunch}" Content="{Binding LaunchLabel}"/>
+          <Button Classes="flat menuChoice" RenderTransform="scale(1)" Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:Section.Profiles}"
+                  Click="HidePicker">
+            <StackPanel Orientation="Horizontal" Spacing="10"><v:Glyph Kind="Layers" Classes="small"/><TextBlock Text="Manage profiles" VerticalAlignment="Center"/></StackPanel>
+          </Button>
+        </StackPanel>
+      </Flyout>
+    </Button.Flyout>
+  </Button>
+</UserControl>

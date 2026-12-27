@@ -21,6 +21,8 @@ public class FakeBootstrapper : IBootstrapper
     public long[] Recents { get; set; } = [];
     public long[] RecentPlaces() => Recents;
     public (long Place, Guid? Server)? Joined { get; private set; }
+    public Graphics? Configured { get; private set; }
+    public void Configure(Player player, Graphics graphics, Toolkit tools, string directory) => Configured = graphics;
     public Player? JoinedPlayer { get; private set; }
     public void Join(Player player, long placeId, Guid? server)
     {

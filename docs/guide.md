@@ -54,7 +54,9 @@ Scroll down or select **Browse games** to reveal both grids. Cards ease in from 
 
 ## Experience pages
 
-Open a card from Home, recent games or Spotlight, or select the name in Quick Play. The details panel shows the creator, description, playing count, visits, favourites, server size and dates when available. Use the gallery arrows to slide through up to five available images. The current cover also fills the window as a softly blurred backdrop until you leave the game page. **Pin** saves a Quick Play shortcut. **Back** or **Esc** restores your previous position.
+Open a card from Home, recent games or Spotlight, or select the name in Quick Play. The details panel shows the creator, description, playing count, visits, favourites, server size and dates when available. For games with multiple images, move near either edge of the gallery to reveal the arrows. You can also swipe horizontally or use Shift + mouse wheel over the image. The dots show your position among up to five images. The current cover also fills the window as a softly blurred backdrop until you leave the game page. **Pin** saves a Quick Play shortcut. **Back** or **Esc** restores your previous position.
+
+Choose a profile beside **Play** (below it in narrow windows). Home and game details share the selection. Close any running Roblox Player before pressing **Play** to apply new graphics settings on launch.
 
 **Servers** opens two rows of cards in game details and Quick Play. **Show All** enables smooth scrolling (instant with Reduce motion) and loads up to 50 servers at a time. Scroll near the end for another batch. **Show less** returns to the preview. Choose **Most players**, **Least players** or **Best ping**. Ping compares the values Roblox reports across loaded servers. Your own latency can differ. Clear **Exclude full servers** to see full servers with joining disabled.
 
