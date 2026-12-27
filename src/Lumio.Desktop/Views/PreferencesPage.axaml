@@ -186,6 +186,12 @@
           <ToggleSwitch Grid.Column="1" IsChecked="{Binding RotateTheme, Mode=TwoWay}" AutomationProperties.Name="Cycle colour themes"/>
         </Grid>
         <Border Classes="rule"/>
+        <Grid Classes="row" ColumnDefinitions="*,Auto">
+          <TextBlock Text="Close to system tray"/>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding CloseToTray, Mode=TwoWay}" AutomationProperties.Name="Close to system tray"
+                        ToolTip.Tip="To quit, right-click the tray icon and choose Exit Lumio."/>
+        </Grid>
+        <Border Classes="rule"/>
         <Grid Classes="row" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
           <TextBlock Text="Window title"/>
           <TextBox Grid.Column="1" Width="192" MaxLength="32" CornerRadius="{x:Static v:SurfaceGeometry.ControlRadius}"

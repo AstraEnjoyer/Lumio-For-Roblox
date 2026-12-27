@@ -214,7 +214,7 @@ public partial class MainWindow : Window
         _thumbnailTimer.Tick += (_, _) =>
         {
             _thumbnailTimer.Stop();
-            if (WindowState == WindowState.Minimized) return;
+            if (!IsVisible || WindowState == WindowState.Minimized) return;
             if (model.Experience is { } game)
                 _ = model.Browse.SetThumbnailWindow(_homeViewport.Append(game.SourceCard));
             else if (!model.Home)
@@ -267,13 +267,16 @@ public partial class MainWindow : Window
                 Shell.CornerRadius = WindowState is WindowState.Maximized or WindowState.FullScreen ? default : new CornerRadius(14);
             }
         };
-        Opened += (_, _) =>
+        Opened += FirstOpen;
+        void FirstOpen(object? sender, EventArgs args)
         {
+            // Showing the window again must not start more Player and Home polling loops.
+            Opened -= FirstOpen;
             UpdateTray();
             ScheduleThumbnails();
             if (model.CheckUpdates && model.Installed) model.CheckVersionCommand.Execute(null);
             _ = RefreshHome(_lifetime.Token);
-        };
+        }
         Closed += (_, _) =>
         {
             _timer.Stop();

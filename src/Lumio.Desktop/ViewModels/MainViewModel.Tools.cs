@@ -247,6 +247,12 @@ public sealed partial class MainViewModel
     public string WindowTitle => PageInTitle ? $"{Tools.WindowTitle} · {PageTitle}" : Tools.WindowTitle;
     public bool PageInTitle { get => Tools.PageInTitle; set { if (SaveTools(Tools with { PageInTitle = value })) OnPropertyChanged(); } }
     public bool RotateTheme { get => Tools.RotateTheme; set { if (SaveTools(Tools with { RotateTheme = value })) OnPropertyChanged(); } }
+    public bool CloseToTray
+    {
+        get => Tools.CloseToTray;
+        set { if (SaveTools(Tools with { CloseToTray = value })) OnPropertyChanged(); }
+    }
+
     public bool Tray { get => Tools.Tray; set { if (SaveTools(Tools with { Tray = value })) OnPropertyChanged(); } }
     public bool ConfirmLaunch { get => Tools.ConfirmLaunch; set { if (SaveTools(Tools with { ConfirmLaunch = value })) OnPropertyChanged(); } }
     public bool ApplyProfile { get => Tools.ApplyProfile; set { if (SaveTools(Tools with { ApplyProfile = value })) OnPropertyChanged(); } }
@@ -386,7 +392,7 @@ public sealed partial class MainViewModel
             _sessionStart = null;
             _credited = 0;
             UpdateClock(Running);
-            foreach (var name in new[] { nameof(WindowTitle), nameof(RotateTheme), nameof(PageInTitle), nameof(Tray), nameof(Backdrop), nameof(Acrylic), nameof(AcrylicStrength), nameof(MotionBlur), nameof(ConfirmLaunch), nameof(ApplyProfile), nameof(ApplyMods), nameof(Minimize), nameof(ReducedMotion),
+            foreach (var name in new[] { nameof(WindowTitle), nameof(RotateTheme), nameof(PageInTitle), nameof(Tray), nameof(CloseToTray), nameof(Backdrop), nameof(Acrylic), nameof(AcrylicStrength), nameof(MotionBlur), nameof(ConfirmLaunch), nameof(ApplyProfile), nameof(ApplyMods), nameof(Minimize), nameof(ReducedMotion),
                 nameof(CheckUpdates), nameof(CurrentTheme), nameof(ThemeIndex), nameof(Highlight),
                 nameof(Colours), nameof(Tools), nameof(DirectPlay), nameof(Personalize), nameof(ShowRecent), nameof(TrackTime) })
                 OnPropertyChanged(name);
