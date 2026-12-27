@@ -221,6 +221,51 @@ public class WindowTests : Fixture
     }
 
     [AvaloniaFact]
+    public void TopBarShowsMatchingCommunityLinksWithoutPlayerStatus()
+    {
+        PlayerService.SupportsPlayer = true;
+        PlayerService.Installation = new Player("version-test");
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = true };
+        var window = new MainWindow(model);
+        window.Show();
+        try
+        {
+            foreach (var width in new[] { 1445, 720 })
+            {
+                window.Width = width;
+                PlayerService.Running = width == 720;
+                model.RefreshCommand.Execute(null);
+                window.UpdateLayout();
+                Capture(window, $"top-bar-{width}");
+                var bar = window.TopBar.GetVisualDescendants().ToArray();
+                Assert.DoesNotContain(bar.OfType<TextBlock>(), t => t.Text == model.TopStatus);
+                Assert.DoesNotContain(bar.OfType<Button>(), b => b.Command == model.RefreshCommand);
+                var discord = bar.OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Join Lumio on Discord");
+                var github = bar.OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Open Lumio on GitHub");
+                Assert.Equal(github.Bounds.Size, discord.Bounds.Size);
+                Assert.True(discord.Bounds.Right <= github.Bounds.Left);
+                foreach (var button in new[] { discord, github })
+                {
+                    Assert.True(button.IsEffectivelyVisible);
+                    Assert.IsType<PathIcon>(button.Content);
+                    window.MouseMove(button.TranslatePoint(new Rect(button.Bounds.Size).Center, window)!.Value);
+                    Dispatcher.UIThread.RunJobs();
+                    var hover = button.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>()
+                        .Single(e => e.Name == "HoverLayer");
+                    Assert.Equal(1, hover.Opacity);
+                    Assert.Equal(hover.Bounds.Width, hover.Bounds.Height);
+                }
+                ClickControl(window, "Join Lumio on Discord");
+                Assert.Equal(Destination.Discord, PlayerService.Opened);
+                Assert.Equal("https://discord.gg/7vDtaSmKhe", Bootstrapper.DestinationUrl(Destination.Discord));
+                ClickControl(window, "Open Lumio on GitHub");
+                Assert.Equal(Destination.Repository, PlayerService.Opened);
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void StatisticsUsesMainRailAndActivityUsesAdvancedRail()
     {
         var prefs = Store.Load();
@@ -236,10 +281,11 @@ public class WindowTests : Fixture
             ClickControl(window, "Statistics");
             Assert.False(model.IsAdvanced);
             Assert.Equal(7, model.WeekDays.Length);
-            var status = window.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("status"));
-            window.MouseMove(status.TranslatePoint(new Point(10, 10), window)!.Value);
+            var home = window.MainRail.GetVisualDescendants().OfType<Button>()
+                .Single(b => AutomationProperties.GetName(b) == "Home");
+            window.MouseMove(home.TranslatePoint(new Point(10, 10), window)!.Value);
             Dispatcher.UIThread.RunJobs();
-            var pill = status.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "HoverLayer");
+            var pill = home.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "HoverLayer");
             Assert.Equal(1, pill.Opacity);
             Assert.True(pill.CornerRadius.TopLeft >= pill.Bounds.Height / 2);
             Capture(window, "statistics");
