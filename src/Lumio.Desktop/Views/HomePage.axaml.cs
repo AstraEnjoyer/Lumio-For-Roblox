@@ -14,6 +14,14 @@ public partial class HomePage : UserControl
     {
         InitializeComponent();
         Caption.DataContext = null;
+        _previewDelay.Tick += (_, _) =>
+        {
+            _previewDelay.Stop();
+            if (_preview is { IsEffectivelyVisible: true, IsPointerOver: true, DataContext: GameCard card } &&
+                card == _pendingCard) HoverChanged?.Invoke(card);
+            _pendingCard = null;
+        };
+        Unloaded += (_, _) => CancelPreview();
         FeatureCopy.Margin = new Thickness(0, 10, 0, 4);
     }
 
@@ -60,7 +68,7 @@ public partial class HomePage : UserControl
 
     internal void ShowHistory(bool open)
     {
-        _preview = null;
+        CancelPreview();
         Classes.Remove("peeking");
         Landing.IsVisible = !open;
         History.IsVisible = open;
@@ -144,7 +152,16 @@ public partial class HomePage : UserControl
     internal event Action<int>? StepRequested;
     internal event Action? BrowseRequested;
     internal event Action<GameCard?>? HoverChanged;
+    private readonly DispatcherTimer _previewDelay = new() { Interval = TimeSpan.FromMilliseconds(50) };
     private Button? _preview;
+    private GameCard? _pendingCard;
+
+    internal void CancelPreview()
+    {
+        _previewDelay.Stop();
+        _pendingCard = null;
+        _preview = null;
+    }
 
     private bool NearFeature(ScrollViewer viewport) =>
         !InHistory && viewport.Offset.Y < viewport.Bounds.Height;
@@ -170,14 +187,16 @@ public partial class HomePage : UserControl
     private void PreviewCard(object? sender, PointerEventArgs e)
     {
         if (sender is not Button { DataContext: GameCard card } button) return;
+        _previewDelay.Stop();
         _preview = button;
-        HoverChanged?.Invoke(card);
+        _pendingCard = card;
+        _previewDelay.Start();
     }
 
     private void LeaveCard(object? sender, PointerEventArgs e)
     {
         if (sender != _preview) return;
-        _preview = null;
+        CancelPreview();
         HoverChanged?.Invoke(null);
     }
 

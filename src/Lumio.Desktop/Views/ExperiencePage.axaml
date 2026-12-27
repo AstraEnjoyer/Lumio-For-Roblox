@@ -62,10 +62,19 @@
     </v:ServerPanel>
     <Border Name="Stats" Classes="group" Padding="18">
       <UniformGrid Columns="4">
-        <StackPanel><TextBlock Classes="sub" Text="Playing"/><v:RollingText Classes="metric" Text="{Binding Playing}"/></StackPanel>
-        <StackPanel><TextBlock Classes="sub" Text="Visits"/><v:RollingText Classes="metric" Text="{Binding Visits}" ToolTip.Tip="{Binding Visits}"/></StackPanel>
+        <StackPanel><StackPanel Orientation="Horizontal" Spacing="6">
+          <v:Glyph Kind="Playing" Width="15" Height="15" Foreground="{DynamicResource Secondary}"/>
+          <TextBlock Classes="sub" Text="Playing"/>
+        </StackPanel><v:RollingText Classes="metric" Text="{Binding Playing}"/></StackPanel>
+        <StackPanel><StackPanel Orientation="Horizontal" Spacing="6">
+          <v:Glyph Kind="Visits" Width="15" Height="15" Foreground="{DynamicResource Secondary}"/>
+          <TextBlock Classes="sub" Text="Visits"/>
+        </StackPanel><v:RollingText Classes="metric" Text="{Binding Visits}" ToolTip.Tip="{Binding Visits}"/></StackPanel>
         <StackPanel><TextBlock Classes="sub" Text="Favourites"/><v:RollingText Classes="metric" Text="{Binding Favorites}"/></StackPanel>
-        <StackPanel><TextBlock Classes="sub" Text="Server size"/><v:RollingText Classes="metric" Text="{Binding Capacity}"/></StackPanel>
+        <StackPanel><StackPanel Orientation="Horizontal" Spacing="6">
+          <v:Glyph Kind="Players" Width="15" Height="15" Foreground="{DynamicResource Secondary}"/>
+          <TextBlock Classes="sub" Text="Server size"/>
+        </StackPanel><v:RollingText Classes="metric" Text="{Binding Capacity}"/></StackPanel>
       </UniformGrid>
     </Border>
     </StackPanel>

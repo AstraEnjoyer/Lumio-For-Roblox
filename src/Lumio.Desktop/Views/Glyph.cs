@@ -18,6 +18,9 @@ public class Glyph : Control
 
     private static readonly Dictionary<string, StreamGeometry> Icons = new Dictionary<string, string>
     {
+        ["Players"] = "M8 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M4 21V19Q4 14 12 14Q20 14 20 19V21Z",
+        ["Visits"] = "M2 12Q12 -3 22 12Q12 27 2 12Z M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+        ["Playing"] = "M3 10V14M7.5 6V18M12 3V21M16.5 8V16M21 10V14",
         ["Home"] = "M3 10L12 2.8 21 10V19Q21 21 19 21H15V14H9V21H5Q3 21 3 19Z",
         ["Layers"] = "M2 7L12 2L22 7L12 12Z M2 12L12 17L22 12 M2 17L12 22L22 17",
         ["Sliders"] = "M3 6H7 M11 6H21 M3 12H14 M18 12H21 M3 18H5 M9 18H21 M7 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M14 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M5 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",

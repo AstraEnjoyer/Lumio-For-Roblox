@@ -13,6 +13,20 @@ public sealed partial class GameCard : ObservableObject
     public Game Game { get; }
     [ObservableProperty] private bool _flagged;
     public GameDetails? Details { get; private set; }
+    public string Genre => string.IsNullOrWhiteSpace(Details?.Genre) ? Game.Genre : Details.Genre;
+    public string Playing => Compact(Details?.Playing);
+    public string Visits => Compact(Details?.Visits);
+    public string Capacity => Details?.MaxPlayers?.ToString() ?? "—";
+
+    private static string Compact(long? count) => count switch
+    {
+        null => "—",
+        >= 999_950_000 => $"{count / 1e9:0.#}B",
+        >= 999_950 => $"{count / 1e6:0.#}M",
+        >= 1000 => $"{count / 1e3:0.#}K",
+        _ => count.Value.ToString()
+    };
+
     private long _updated;
     internal GameDetails? FreshDetails => Details is { Thumbnail: not null } &&
         Environment.TickCount64 - _updated < 30_000 ? Details : null;
@@ -36,12 +50,17 @@ public sealed partial class GameCard : ObservableObject
 
     public void Apply(GameDetails details)
     {
+        var previous = Details;
         Details = details;
+        if (previous?.Genre != details.Genre) OnPropertyChanged(nameof(Genre));
+        if (previous?.Playing != details.Playing) OnPropertyChanged(nameof(Playing));
+        if (previous?.Visits != details.Visits) OnPropertyChanged(nameof(Visits));
+        if (previous?.MaxPlayers != details.MaxPlayers) OnPropertyChanged(nameof(Capacity));
         _updated = Environment.TickCount64;
         if (Name != details.Name || (details.RootPlaceId > 0 && details.RootPlaceId != Game.PlaceId))
             Flagged |= GameFilter.Matches(details.RootPlaceId, details.Name);
         Name = details.Name;
-        Detail = $"{(string.IsNullOrWhiteSpace(details.Genre) ? Game.Genre : details.Genre)}  ·  {details.Playing:N0} playing";
+        Detail = $"{Genre}  ·  {details.Playing:N0} playing";
     }
 
     public void ReplaceThumbnail(Bitmap? image, Uri? url = null)
@@ -281,7 +300,7 @@ public sealed partial class DiscoveryViewModel : ObservableObject, IDisposable
     {
         if (Loading || _service == null || _lifetime.IsCancellationRequested) return;
         if (RecentLoad.IsCompleted) RefreshRecent();
-        if (VisibleGames.Count == 0 || Paused) { await More(); return; }
+        if (VisibleGames.Count == 0) { await More(); return; }
         Loading = true;
         try
         {
@@ -289,6 +308,8 @@ public sealed partial class DiscoveryViewModel : ObservableObject, IDisposable
                 if (!await UpdateDetails(batch, _lifetime.Token)) break;
         }
         finally { Loading = false; }
+        // Retry a paused feed after refreshing the cards already on screen.
+        if (Paused) await More();
     }
 
     // A metadata outage should not discard genuine Roblox search results.

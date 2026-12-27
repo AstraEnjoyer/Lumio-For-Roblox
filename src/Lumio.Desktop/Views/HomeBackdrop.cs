@@ -23,15 +23,20 @@ internal sealed class HomeBackdrop(MainWindow window, MainViewModel model)
         window.HomeView.Caption.RenderTransform = _captionShift;
         window.HomeView.HoverChanged += card =>
         {
+            if (card == _hover) return;
             _hover = card;
             if (card != null) _previewingGrid = true;
-            // Coalesce exit and enter when the pointer crosses directly between tiles.
+            // Let pending layout updates settle before fading the old cover.
             if (card == null) Dispatcher.UIThread.Post(UpdateArt, DispatcherPriority.Background);
             else UpdateArt();
         };
     }
 
-    internal void ClearHover() => _hover = null;
+    internal void ClearHover()
+    {
+        window.HomeView.CancelPreview();
+        _hover = null;
+    }
 
     internal void ScrollingUp()
     {
