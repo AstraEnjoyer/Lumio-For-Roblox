@@ -418,6 +418,8 @@ public partial class MainWindow : Window
                 default: return;
             }
         }
+        else if (e.Key == Key.Escape && FloatingLayer.Children.OfType<MusicPlayer>()
+            .FirstOrDefault() is { IsVisible: true, Expanded: true, Docked: false } player) player.Collapse();
         else if (e.Key == Key.Escape && !_collapsed) SetCollapsed(true);
         else if (e.Key == Key.Escape && _model.ViewingGame) _model.CloseExperience();
         else if (e.Key == Key.Escape && _model.Home && HomeView.InHistory)

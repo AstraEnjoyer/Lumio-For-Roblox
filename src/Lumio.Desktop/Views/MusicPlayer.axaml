@@ -17,30 +17,48 @@
   <Grid Name="Body">
     <Border Name="Shadow" BoxShadow="0 6 22 0 #40000000"/>
     <Border Name="Shell" ClipToBounds="True" Background="Transparent">
-      <Grid>
+      <Grid Name="Stage">
         <Grid Name="Backdrop">
           <v:MusicGlass Name="Glass" IsHitTestVisible="False"/>
           <Image Name="Wash" Stretch="UniformToFill" IsHitTestVisible="False"/>
           <Border Background="#62090A13" IsHitTestVisible="False"/>
-          <Border Name="Shade" IsHitTestVisible="False">
-            <Border.Background>
-              <LinearGradientBrush StartPoint="10%,20%" EndPoint="95%,100%">
-                <GradientStop Offset="0" Color="#00000000"/>
-                <GradientStop Offset="0.6" Color="#48000000"/>
-                <GradientStop Offset="1" Color="#FF000000"/>
-              </LinearGradientBrush>
-            </Border.Background>
-          </Border>
         </Grid>
         <Canvas IsHitTestVisible="False">
           <Border Name="Sleeve" ClipToBounds="True" Background="#36FFFFFF">
             <Grid>
               <Image Name="Cover" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              <Grid Name="Shade" IsHitTestVisible="False">
+                <Grid Name="FrostBand" Background="#15141C">
+                  <Grid.OpacityMask>
+                    <LinearGradientBrush StartPoint="50%,0%" EndPoint="50%,100%">
+                      <GradientStop Offset="0.32" Color="Transparent"/>
+                      <GradientStop Offset="0.46" Color="#79FFFFFF"/>
+                      <GradientStop Offset="0.59" Color="White"/>
+                    </LinearGradientBrush>
+                  </Grid.OpacityMask>
+                  <Image Name="Mist" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                </Grid>
+                <Border>
+                  <Border.Background>
+                    <LinearGradientBrush StartPoint="50%,0%" EndPoint="50%,100%">
+                      <GradientStop Offset="0" Color="#63000000"/>
+                      <GradientStop Offset="0.16" Color="#00000000"/>
+                      <GradientStop Offset="0.37" Color="#00000000"/>
+                      <GradientStop Offset="0.64" Color="#71000000"/>
+                      <GradientStop Offset="1" Color="#99000000"/>
+                    </LinearGradientBrush>
+                  </Border.Background>
+                </Border>
+              </Grid>
               <v:Glyph Name="Fallback" Foreground="White" Kind="Music" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Grid>
           </Border>
         </Canvas>
         <Canvas Name="Face">
+          <Button Name="CollapsePlayer" Classes="transport" AutomationProperties.Name="Collapse music player"
+                  ToolTip.Tip="Collapse player  ·  Esc" Click="CollapseClick">
+            <Path Data="M2 3L12 9L22 3" Stroke="White" StrokeThickness="2.5" StrokeLineCap="Round" StrokeJoin="Round"/>
+          </Button>
           <Grid Name="TitlePort" ClipToBounds="True" IsHitTestVisible="False">
             <Canvas Name="Soft">
               <TextBlock Name="BlurredTitle" Foreground="White" FontWeight="SemiBold">

@@ -60,6 +60,7 @@ public partial class MusicPlayer
         var ink = window.Heading.Foreground ?? Brushes.White;
         Title.Foreground = BlurredTitle.Foreground = PlayIcon.Fill = PauseIcon.Fill = ink;
         BackIcon.Ink = NextIcon.Ink = ink;
+        CollapsePlayer.IsVisible = false;
         Face.Opacity = TransportRow.Opacity = 1;
         TransportRow.Width = Width;
         TransportRow.Height = Height;
