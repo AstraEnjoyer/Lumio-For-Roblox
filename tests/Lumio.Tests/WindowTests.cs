@@ -1,3 +1,4 @@
+using Lumio.Desktop.Services;
 using Lumio.Core;
 using Lumio.Desktop;
 using Lumio.Desktop.ViewModels;
@@ -25,6 +26,202 @@ public static class TestApp
 
 public class WindowTests : Fixture
 {
+    [AvaloniaFact]
+    public async Task MusicSpringSettlesOnScreenAndHiddenWindowReleasesTheSession()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = false, MusicSize = 120 };
+        var window = new MainWindow(model) { Width = 720, Height = 590 };
+        var first = new TestMedia();
+        var second = new TestMedia();
+        int starts = 0;
+        new MusicHost(window, model, () => ++starts == 1 ? first : second).Attach();
+        window.Show();
+        try
+        {
+            var publish = await first.Ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var song = new Playback("Afterglow", "Violet Ridge", true, 30, 100, DateTimeOffset.UtcNow, 1, true, true, true, true);
+            publish(song, true, TestCover());
+            Capture(window, "music-small");
+            var player = Assert.IsType<MusicPlayer>(Assert.Single(window.FloatingLayer.Children));
+            for (int i = 0; i < 30 && (player.Cover.RenderTransform as RotateTransform)?.Angle == 0; i++)
+            {
+                await Task.Delay(20);
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+            }
+            Assert.True(Assert.IsType<RotateTransform>(player.Cover.RenderTransform).Angle > 0);
+            ClickAt(window, player.Artist);
+            Assert.True(player.Expanded);
+            for (int i = 0; i < 50 && (player.Height != 464 || player.Shell.RenderTransform != null); i++)
+            {
+                await Task.Delay(25);
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+            }
+            Capture(window, "music-small-expanded");
+            Assert.Equal(464, player.Height);
+            var edge = player.TranslatePoint(new Point(player.Width, player.Height), window)!.Value;
+            Assert.InRange(edge.Y, 570, 590);
+            Assert.InRange(edge.X, 700, 720);
+            window.Hide();
+            Assert.True(first.Lifetime.IsCancellationRequested);
+            Assert.Null(player.Cover.Source);
+            window.Show();
+            var resume = await second.Ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            resume(song with { Title = "Second session" }, true, null);
+            publish(song, true, null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("Second session", player.Title.Text);
+            Assert.Equal(2, starts);
+        }
+        finally { window.Close(); }
+        Assert.True(second.Lifetime.IsCancellationRequested);
+    }
+
+    private sealed class TestMedia : IMediaSession
+    {
+        public readonly TaskCompletionSource<Action<Playback?, bool, MediaArt?>> Ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly System.Collections.Concurrent.ConcurrentQueue<(MediaAction Action, double Position)> Sent = new();
+        public CancellationToken Lifetime;
+        public Task WatchAsync(Action<Playback?, bool, MediaArt?> publish, CancellationToken stop)
+        {
+            Lifetime = stop;
+            Ready.TrySetResult(publish);
+            return Task.Delay(Timeout.Infinite, stop);
+        }
+
+        public Task<bool> SendAsync(MediaAction action, double position)
+        {
+            Sent.Enqueue((action, position));
+            return Task.FromResult(true);
+        }
+    }
+
+    private static MediaArt TestCover()
+    {
+        using var cover = new RenderTargetBitmap(new PixelSize(512, 512));
+        using (var dc = cover.CreateDrawingContext())
+        {
+            dc.FillRectangle(new LinearGradientBrush
+            {
+                StartPoint = RelativePoint.TopLeft, EndPoint = RelativePoint.BottomRight,
+                GradientStops = { new(Color.Parse("#352D80"), 0), new(Color.Parse("#B05092"), .47), new(Color.Parse("#FFAC56"), 1) }
+            }, new Rect(0, 0, 512, 512));
+            dc.DrawEllipse(Brushes.LemonChiffon, null, new Point(310, 218), 98, 98);
+            dc.DrawGeometry(Brush.Parse("#FB766B"), null, Geometry.Parse("M0 272L138 164L255 280L348 236L512 290V512H0Z"));
+            dc.DrawGeometry(Brush.Parse("#8C3162"), null, Geometry.Parse("M0 334L145 222L303 333L460 241L512 270V512H0Z"));
+            dc.DrawGeometry(Brush.Parse("#262040"), null, Geometry.Parse("M0 335Q216 467 512 281V512H0Z"));
+        }
+        using var bytes = new MemoryStream();
+        cover.Save(bytes);
+        return Assert.IsType<MediaArt>(MediaArt.Decode(bytes.ToArray()));
+    }
+
+    [AvaloniaFact]
+    public async Task MusicPlayerControlsSeekDragAndFollowSessionLifetime()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = true, ThemeIndex = 1 };
+        var window = new MainWindow(model);
+        var session = new TestMedia();
+        new MusicHost(window, model, () => session).Attach();
+        window.Show();
+        try
+        {
+            var publish = await session.Ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Empty(window.FloatingLayer.Children);
+            var song = new Playback("Afterglow", "Violet Ridge", true, 74, 210, DateTimeOffset.UtcNow, 1, true, true, true, true);
+            Assert.Equal(75, song.At(song.Updated.AddSeconds(1)));
+            Assert.Equal(210, song.At(song.Updated.AddHours(1)));
+            publish(song, true, TestCover());
+            Capture(window, "music-pill");
+            var player = Assert.IsType<MusicPlayer>(Assert.Single(window.FloatingLayer.Children));
+            Assert.True(player.IsEffectivelyVisible);
+            Assert.Equal(song.Title, player.Title.Text);
+            Assert.False(player.Expanded);
+            ClickControl(window, "Play or pause");
+            ClickControl(window, "Previous track");
+            ClickControl(window, "Next track");
+            ClickAt(window, player.Seek);
+            for (int i = 0; i < 50 && session.Sent.Count < 4; i++) await Task.Delay(20);
+            Assert.Equal(4, session.Sent.Count);
+            Assert.Contains((MediaAction.Toggle, 0d), session.Sent);
+            Assert.Contains((MediaAction.Next, 0d), session.Sent);
+            Assert.Contains((MediaAction.Previous, 0d), session.Sent);
+            Assert.InRange(session.Sent.Single(s => s.Action == MediaAction.Seek).Position, 103, 107);
+            Assert.False(player.Expanded);
+
+            var start = player.TranslatePoint(new Point(40, 40), window)!.Value;
+            var end = start - new Vector(130, 120);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(end, MouseButton.Left);
+            Capture(window, "music-moved");
+            var options = Store.Load().Tools.Music;
+            Assert.InRange(options.X, .1, .99);
+            Assert.InRange(options.Y, .1, .99);
+            Assert.False(player.Expanded);
+            ClickAt(window, player.Sleeve);
+            Capture(window, "music-expanded");
+            Assert.True(player.Expanded);
+            Assert.True(player.Height > player.Width);
+            ClickAt(window, player.TitlePort);
+            Assert.False(player.Expanded);
+            model.MusicLocked = true;
+            model.MusicSize = 115;
+            model.MusicTint = 60;
+            model.MusicHidePaused = true;
+            publish(song with { Playing = false }, false, null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(player.IsVisible);
+            model.MusicHidePaused = false;
+            Assert.True(player.IsVisible);
+            Assert.True(player.PlayIcon.IsVisible);
+            Assert.NotNull(player.Cover.Source);
+            publish(song with { Seek = false, Next = false, Title = "A very long song title that must scroll across the pill" }, true, null);
+            Capture(window, "music-fallback");
+            Assert.False(player.Next.IsEnabled);
+            Assert.False(player.Seek.IsEnabled);
+            Assert.True(player.Fallback.IsVisible);
+            model.ReducedMotion = false;
+            Capture(window, "music-marquee");
+            Assert.True(player.Soft.IsVisible);
+            model.ResetMusicPositionCommand.Execute(null);
+            Assert.False(model.Music.Locked);
+            Assert.Equal(1, model.Music.X);
+            publish(null, true, null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(player.IsVisible);
+            model.MusicEnabled = false;
+            Assert.True(session.Lifetime.IsCancellationRequested);
+            publish(song, false, null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(player.IsVisible);
+            Assert.Equal(model.Music, Store.Load().Tools.Music);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void MusicSettingsHaveTheirOwnRailSectionAndPersist()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = true };
+        var window = new MainWindow(model) { Width = 720, Height = 610 };
+        window.Show();
+        try
+        {
+            model.Page = Section.Settings;
+            Capture(window, "music-settings-top");
+            ClickControl(window, "Go to Music Player");
+            Capture(window, "music-settings");
+            Assert.True(model.MusicSection);
+            ClickControl(window, "Spin cover while playing");
+            Assert.False(Store.Load().Tools.Music.Spin);
+            ClickControl(window, "Go to Roblox Player");
+            Assert.True(model.PlayerSection);
+            Assert.False(model.MusicSection);
+            Assert.False((model.Tools with { Music = model.Music with { X = double.NaN } }).Valid());
+        }
+        finally { window.Close(); }
+    }
+
     [Theory]
     [InlineData("12h 59m 59s", "13h 00m 00s", 1, "1,4,5,8,9")]
     [InlineData("129 FPS", "130 FPS", 1, "1,2")]

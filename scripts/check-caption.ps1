@@ -58,7 +58,7 @@ public static class CaptionCheck {
     }
 }
 '@
-$app = Start-Process -FilePath "$PSScriptRoot/../src/Lumio.Desktop/bin/Release/net10.0/Lumio.exe" -PassThru
+$app = Start-Process -FilePath "$PSScriptRoot/../src/Lumio.Desktop/bin/Release/net10.0-windows10.0.19041.0/Lumio.exe" -PassThru
 try {
     for ($i = 0; $i -lt 100; $i++) {
         $app.Refresh()

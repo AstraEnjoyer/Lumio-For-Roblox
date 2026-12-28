@@ -28,12 +28,13 @@ public sealed class RailGlass : Control
         context.DrawRectangle(Background, null, new Rect(Bounds.Size), 26, 26);
     }
 
-    private sealed class Frost(Rect bounds, double radius) : ICustomDrawOperation
+    internal sealed class Frost(Rect bounds, double radius) : ICustomDrawOperation
     {
         public Rect Bounds => bounds;
         public bool HitTest(Point p) => Bounds.Contains(p);
         public void Dispose() { }
-        public bool Equals(ICustomDrawOperation? other) => other is Frost frost && frost.Bounds == Bounds;
+        public bool Equals(ICustomDrawOperation? other) => other is Frost frost && frost.Bounds == Bounds && frost.Radius == radius;
+        private double Radius => radius;
 
         public void Render(ImmediateDrawingContext context)
         {

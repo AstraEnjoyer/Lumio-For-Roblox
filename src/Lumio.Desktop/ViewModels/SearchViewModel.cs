@@ -148,7 +148,7 @@ public sealed partial class SearchViewModel : ObservableObject
         }
         foreach (var label in new[] { "Cursor", "Shift Lock", "Death sound", "Game font · Builder Sans Regular", "Emoji font" })
             yield return Setting(label, Section.Customize);
-        foreach (var name in new[] { "Appearance", "Roblox Player", "Window title", "Dynamic title", "Close to system tray", "Cycle colour themes",
+        foreach (var name in new[] { "Appearance", "Music Player", "Roblox Player", "Window title", "Dynamic title", "Close to system tray", "Cycle colour themes",
                      "Spotlight game search shortcut", "Interface font", "Motion blur", "Window backdrop", "Acrylic strength", "Theme", "Highlight colour", "Reduce motion", "Minimize on launch" })
             yield return Setting(name, Section.Settings);
         foreach (var name in new[] { "Graphics renderer", "Texture quality", "Anti-aliasing", "Use gray sky", "Hide terrain grass" })

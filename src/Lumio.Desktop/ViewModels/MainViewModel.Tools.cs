@@ -391,6 +391,7 @@ public sealed partial class MainViewModel
             ColourB = Tools.CursorEnd;
             OnPropertyChanged(nameof(MatchCursorTheme));
             NotifyCursorColours();
+            RefreshMusic();
             if (!ShowRecent) Browse.SetRecent([]);
             Browse.Personalize = Personalize;
             _sessionStart = null;

@@ -7,6 +7,10 @@ public sealed record AssetPack(Guid Id, string Name, ModTarget Target = ModTarge
     public ThemedCursor? Cursor { get; init; }
 }
 public sealed record Shortcut(long Place, string Name);
+public sealed record MusicOptions(bool Enabled = true, bool HidePaused = false, bool Spin = true,
+    bool Marquee = true, bool Expanded = false, bool Locked = false, int Size = 100, int Tint = 75,
+    double X = 1, double Y = 1);
+
 public sealed record Toolkit
 {
     public Dictionary<string, string> Globals { get; init; } = [];
@@ -15,6 +19,7 @@ public sealed record Toolkit
     public string Channel { get; init; } = "LIVE";
     public string StudioBuild { get; init; } = "";
     public string PlayerBuild { get; init; } = "";
+    public MusicOptions Music { get; init; } = new();
     public bool MatchCursorTheme { get; init; }
     public string CursorStart { get; init; } = "#FFFFFF";
     public string CursorEnd { get; init; } = "#9577FF";
@@ -45,6 +50,7 @@ public sealed record Toolkit
         value is { Length: 7 } && value[0] == '#' && value.AsSpan(1).IndexOfAnyExcept("0123456789abcdefABCDEF") < 0;
 
     public bool Valid() => IsColour(CursorStart) && IsColour(CursorEnd) && DailySeconds != null && DailySeconds.Values.All(seconds => seconds >= 0 && seconds <= Seconds)
+        && Music is { Size: >= 80 and <= 120, Tint: >= 0 and <= 100, X: >= 0 and <= 1, Y: >= 0 and <= 1 }
         && Globals != null && PlayerOptions.Valid(PlayerOptions.Globals, Globals)
         && Packs is { Length: <= 100 } && Packs.All(p => p is { Name.Length: > 0 and <= 100 } && Enum.IsDefined(p.Target)
             && p.Cursor is null or { Pointer: >= 0 and <= 3, Shift: >= 0 and <= 3 })

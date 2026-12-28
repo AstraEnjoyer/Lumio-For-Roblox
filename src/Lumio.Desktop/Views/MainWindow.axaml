@@ -265,11 +265,18 @@
             </Button>
             <Border Classes="rule" Margin="10,10,10,14"/>
             <StackPanel IsVisible="{Binding SettingsMenu}" Spacing="4">
-              <Button Name="AppearanceLink" Classes="nav" Classes.current="{Binding !PlayerSection}" Click="GoToSetting"
+              <Button Name="AppearanceLink" Classes="nav" Classes.current="{Binding AppearanceSection}" Click="GoToSetting"
                       ToolTip.Tip="Appearance" AutomationProperties.Name="Go to Appearance">
                 <Grid ColumnDefinitions="Auto,*">
-                  <v:Glyph Kind="Sun" Filled="{Binding !PlayerSection}"/>
+                  <v:Glyph Kind="Sun" Filled="{Binding AppearanceSection}"/>
                   <TextBlock Classes="wide" Grid.Column="1" Margin="13,0,0,0" Text="Appearance"/>
+                </Grid>
+              </Button>
+              <Button Name="MusicLink" Classes="nav" Classes.current="{Binding MusicSection}" Click="GoToSetting"
+                      ToolTip.Tip="Music Player" AutomationProperties.Name="Go to Music Player">
+                <Grid ColumnDefinitions="Auto,*">
+                  <v:Glyph Kind="Music" Filled="{Binding MusicSection}"/>
+                  <TextBlock Classes="wide" Grid.Column="1" Margin="13,0,0,0" Text="Music Player"/>
                 </Grid>
               </Button>
               <Button Name="PlayerLink" Classes="nav" Classes.current="{Binding PlayerSection}" Click="GoToSetting"
@@ -311,6 +318,7 @@
       </Grid>
     </Border>
 
+    <Canvas Name="FloatingLayer" Grid.ColumnSpan="2" ClipToBounds="True"/>
     <Grid Grid.ColumnSpan="2" Background="#630A0A16" IsVisible="{Binding AwaitingLaunch}" KeyboardNavigation.TabNavigation="Cycle">
       <Border Width="390" VerticalAlignment="Center" HorizontalAlignment="Center" Background="{DynamicResource Surface}"
               BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="{x:Static v:SurfaceGeometry.RoomyRadius}" Padding="{x:Static v:SurfaceGeometry.RoomyPadding}">
