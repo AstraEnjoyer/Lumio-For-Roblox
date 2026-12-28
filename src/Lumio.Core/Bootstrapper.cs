@@ -49,6 +49,7 @@ public interface IBootstrapper
 
 public sealed class Bootstrapper(ClientSettings settings) : IBootstrapper
 {
+    public Func<ThemedCursor, Dictionary<string, byte[]>>? RenderCursor { get; set; }
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(10) };
     public bool SupportsPlayer => OperatingSystem.IsWindows();
 
@@ -133,7 +134,7 @@ public sealed class Bootstrapper(ClientSettings settings) : IBootstrapper
         var globals = new GlobalSettings(directory);
         settings.Validate(player.Directory, profile);
         globals.Validate(Root, tools.Globals, profile.MaxQuality);
-        new AssetLibrary(directory).Apply(player.Directory, tools.ApplyMods ? tools.Packs : [], ModTarget.Player);
+        new AssetLibrary(directory).Apply(player.Directory, tools.ApplyMods ? tools.Packs : [], ModTarget.Player, RenderCursor);
         EnsureClosed(player);
         globals.Apply(Root, tools.Globals, profile.MaxQuality);
         Apply(player, profile);
@@ -145,11 +146,12 @@ public sealed class Bootstrapper(ClientSettings settings) : IBootstrapper
         return builds.FirstOrDefault(b => Path.GetFileName(b) == preferred) ?? builds.FirstOrDefault();
     }
 
-    public static void Studio(string directory, Toolkit tools, bool restore)
+    public static void Studio(string directory, Toolkit tools, bool restore,
+        Func<ThemedCursor, Dictionary<string, byte[]>>? renderCursor = null)
     {
         var build = StudioPath(tools.StudioBuild) ?? throw new InvalidOperationException("Install Roblox Studio first.");
         if (Running("RobloxStudioBeta")) throw new InvalidOperationException("Close Studio before applying mods.");
-        new AssetLibrary(directory).Apply(build, !restore && tools.ApplyMods ? tools.Packs : [], ModTarget.Studio);
+        new AssetLibrary(directory).Apply(build, !restore && tools.ApplyMods ? tools.Packs : [], ModTarget.Studio, renderCursor);
         if (restore) return;
         using var process = Process.Start(new ProcessStartInfo(Path.Combine(build, "RobloxStudioBeta.exe"))
             { WorkingDirectory = build, UseShellExecute = false }) ?? throw new InvalidOperationException("Studio failed to start.");

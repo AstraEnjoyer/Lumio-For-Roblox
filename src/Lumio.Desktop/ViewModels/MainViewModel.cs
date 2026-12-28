@@ -22,10 +22,16 @@ public sealed partial class MainViewModel : ObservableObject
         {
             Notice = e.Message;
         }
+        _colourA = Tools.CursorStart;
+        _colourB = Tools.CursorEnd;
         _library = new(store.Folder);
         _discovery = discovery;
         Browse = new DiscoveryViewModel(discovery, OpenGame, () => Tools.Personalize ? _preferences.Interests ?? [] : [], () => Tools.Shortcuts) { Personalize = Tools.Personalize, Inspect = ShowExperience, SlopMode = _preferences.SlopMode };
-        if (_bootstrapper is Bootstrapper client) client.PreferredBuild = Tools.PlayerBuild;
+        if (_bootstrapper is Bootstrapper client)
+        {
+            client.PreferredBuild = Tools.PlayerBuild;
+            client.RenderCursor = RenderCursor;
+        }
         var links = NavigationItem.Pages.Select(page => new NavigationItem(page, Navigate)).ToArray();
         PrimaryPages = links.Where(link => !NavigationItem.IsFooter(link.Page) && !NavigationItem.Advanced(link.Page)).ToArray();
         AdvancedPages = links.Where(link => NavigationItem.Advanced(link.Page)).ToArray();

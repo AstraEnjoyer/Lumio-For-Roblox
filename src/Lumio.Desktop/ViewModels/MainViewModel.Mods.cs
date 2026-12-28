@@ -35,8 +35,46 @@ public sealed partial class MainViewModel
     [ObservableProperty, NotifyPropertyChangedFor(nameof(NoPacks))] private PackRow[] _packs = [];
     [ObservableProperty] private PackListing[] _community = [];
     [ObservableProperty] private string _setName = "My cursor set";
-    [ObservableProperty] private string _colourA = "#FFFFFF";
-    [ObservableProperty] private string _colourB = "#9577FF";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CursorStart))] private string _colourA;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CursorEnd))] private string _colourB;
+    [ObservableProperty] private string _cursorAccent = "#337BEB";
+
+    partial void OnCursorAccentChanged(string value)
+    {
+        if (MatchCursorTheme) NotifyCursorColours();
+    }
+
+    private void NotifyCursorColours()
+    {
+        OnPropertyChanged(nameof(CursorStart));
+        OnPropertyChanged(nameof(CursorEnd));
+    }
+
+    public string CursorStart => MatchCursorTheme ? CursorAccent : ColourA;
+    public string CursorEnd => MatchCursorTheme ? CursorAccent : ColourB;
+    public bool MatchCursorTheme
+    {
+        get => Tools.MatchCursorTheme;
+        set
+        {
+            if (value == MatchCursorTheme || !SaveTools(CursorSettings() with { MatchCursorTheme = value })) return;
+            OnPropertyChanged();
+            NotifyCursorColours();
+        }
+    }
+
+    private Toolkit CursorSettings() => Tools with
+    {
+        CursorStart = Toolkit.IsColour(ColourA) ? ColourA : Tools.CursorStart,
+        CursorEnd = Toolkit.IsColour(ColourB) ? ColourB : Tools.CursorEnd
+    };
+
+    internal Dictionary<string, byte[]> RenderCursor(ThemedCursor cursor)
+    {
+        var accent = CursorAccent;
+        return CursorArt.Set(cursor.Pointer, cursor.Shift, accent, accent);
+    }
+
     [ObservableProperty] private int _pointer;
     [ObservableProperty] private int _shift = 3;
     public string[] Shapes { get; } = ["Arrow", "Dot", "Cross", "Ring"];
@@ -75,17 +113,17 @@ public sealed partial class MainViewModel
         RefreshPacks();
     }
 
-    private void AddPack(AssetPack pack)
+    private void AddPack(AssetPack pack, Toolkit? settings = null)
     {
         if (Tools.Packs.Length >= 100) throw new InvalidDataException("Remove a pack before adding another.");
-        if (SaveTools(Tools with { Packs = [..Tools.Packs, pack] })) RefreshPacks();
+        if (SaveTools((settings ?? Tools) with { Packs = [..Tools.Packs, pack] })) RefreshPacks();
     }
 
     [RelayCommand] private Task TintWheel() => ToolAction(async () =>
     {
         var build = _player?.Directory ?? throw new InvalidOperationException("Install Windows Player first.");
-        var from = ColourA;
-        var to = ColourB;
+        var from = CursorStart;
+        var to = CursorEnd;
         var pack = await Task.Run(() =>
         {
             var images = AssetLibrary.WheelImages(build);
@@ -97,7 +135,10 @@ public sealed partial class MainViewModel
 
     [RelayCommand] private Task CreateSet() => ToolAction(() =>
     {
-        AddPack(_library.Save(SetName.Trim(), CursorArt.Set(Pointer, Shift, ColourA, ColourB)));
+        var images = CursorArt.Set(Pointer, Shift, CursorStart, CursorEnd);
+        var pack = _library.Save(SetName.Trim(), images);
+        if (MatchCursorTheme) pack = pack with { Cursor = new(Pointer, Shift) };
+        AddPack(pack, CursorSettings());
         return Task.CompletedTask;
     }, "Saved and enabled. Manage this cursor set in Advanced → Mods.");
 

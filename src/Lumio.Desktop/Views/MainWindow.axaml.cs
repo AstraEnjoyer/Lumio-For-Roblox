@@ -459,6 +459,12 @@ public partial class MainWindow : Window
         else Shell.Background = surface;
     }
 
+    internal static IBrush Contrast(Color fill)
+    {
+        static double Linear(byte channel) => channel <= 10 ? channel / 3294.6 : Math.Pow((channel / 255d + .055) / 1.055, 2.4);
+        return .2126 * Linear(fill.R) + .7152 * Linear(fill.G) + .0722 * Linear(fill.B) > .179 ? Brushes.Black : Brushes.White;
+    }
+
     private void ApplyPalette()
     {
         var dark = _model.Dark = ActualThemeVariant == ThemeVariant.Dark;
@@ -468,11 +474,8 @@ public partial class MainWindow : Window
         var family = _model.CurrentTheme;
         var palette = dark ? family.Dark : family.Light;
         if (_model.Mono) ink = solid = ((ISolidColorBrush)palette.Ink).Color;
+        _model.CursorAccent = $"#{solid.R:X2}{solid.G:X2}{solid.B:X2}";
         Dictionary<string, IBrush> targets = new();
-        // Pair both light and dark accents with a legible foreground.
-        static double Linear(byte channel) => channel <= 10 ? channel / 3294.6 : Math.Pow((channel / 255d + .055) / 1.055, 2.4);
-        static IBrush Contrast(Color fill) =>
-            .2126 * Linear(fill.R) + .7152 * Linear(fill.G) + .0722 * Linear(fill.B) > .179 ? Brushes.Black : Brushes.White;
         targets["OnAccent"] = Contrast(solid);
         // Give Play a touch of the selected theme's ink, preserving the hue of the user's highlight.
         var tone = ((ISolidColorBrush)palette.Ink).Color;

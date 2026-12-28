@@ -21,6 +21,10 @@ Lumio looks for the newest Player executable under `%LOCALAPPDATA%\Roblox\Versio
 
 **Customize** brings together a cursor and Shift Lock designer, custom sound and font files, and the Shift Lock preference. **Quick Play** finds games by name, place ID or URL. Pin your favourites, save a Windows shortcut, browse available servers or reopen a game.
 
+In **Cursor studio**, click either colour square to mix red, green and blue, or enter a six-digit hex colour. **Use one colour** copies the start colour to the end. Turn on **Match theme colour** to preview your accent on both the cursor and Shift Lock. Mono uses its light or dark foreground. Turn the switch off to return to your manual colours.
+
+Click **Save cursor set** to enable the new set. Sets saved with theme matching follow the current accent each time you launch through Lumio with mods enabled. Earlier sets keep their own settings. If Roblox is running, close it first. Exported ZIPs contain the images from when you saved the set.
+
 **Advanced** slides a second menu over the main sidebar. The Roblox website and Server status links sit below Activity. Open Bootstrapper, Deployment, Mods, FastFlags, Global settings, Integrations or Activity. Use the back arrow or Esc to return. To change the FPS limit, open **Advanced → Global settings**, check **FPS limit**, drag the slider or use the arrow keys to set a value, then choose **Apply now** with Roblox closed.
 
 **Statistics** is on the main sidebar. Turn on **Track playtime** to count time while Roblox Player and Lumio are both open. Current session updates every second while Statistics is visible. Hover a calendar square or bar for exact times. Click a day or use the arrows to review earlier weeks. Daily totals use local dates and remain on this device. Earlier versions recorded only a lifetime total, so those hours stay in Total recorded. Reset playtime clears both the total and daily records after confirmation.

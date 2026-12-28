@@ -322,9 +322,19 @@
                 <ComboBox Width="NaN" HorizontalAlignment="Stretch" ItemsSource="{Binding Shapes}" SelectedIndex="{Binding Pointer, Mode=TwoWay}" AutomationProperties.Name="Cursor"/>
                 <ComboBox Width="NaN" HorizontalAlignment="Stretch" Grid.Column="1" ItemsSource="{Binding Shapes}" SelectedIndex="{Binding Shift, Mode=TwoWay}" AutomationProperties.Name="Shift Lock"/>
               </Grid>
-              <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="12">
-                <TextBox Text="{Binding ColourA}" MaxLength="7" Watermark="#FFFFFF" AutomationProperties.Name="Start colour"/>
-                <TextBox Grid.Column="1" Text="{Binding ColourB}" MaxLength="7" Watermark="#9577FF" AutomationProperties.Name="End colour"/>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel VerticalAlignment="Center" Spacing="3">
+                  <TextBlock Text="Match theme colour" FontWeight="SemiBold"/>
+                  <TextBlock Classes="sub" Text="Sets saved with this on follow your accent on each launch." TextWrapping="Wrap"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
+                  <Border Width="22" Height="22" CornerRadius="11" Background="{DynamicResource SolidAccent}" IsVisible="{Binding MatchCursorTheme}"/>
+                  <ToggleSwitch IsChecked="{Binding MatchCursorTheme, Mode=TwoWay}" AutomationProperties.Name="Match theme colour"/>
+                </StackPanel>
+              </Grid>
+              <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="12" IsVisible="{Binding !MatchCursorTheme}">
+                <v:CursorColour Hex="{Binding ColourA, Mode=TwoWay}" Label="Start colour"/>
+                <v:CursorColour Grid.Column="1" Hex="{Binding ColourB, Mode=TwoWay}" Label="End colour"/>
                 <Button Grid.Column="2" MinHeight="38" Content="Use one colour" Click="SolidColour"/>
               </Grid>
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
