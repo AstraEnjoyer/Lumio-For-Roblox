@@ -20,6 +20,7 @@ internal sealed record Playback(string Title, string Artist, bool Playing, doubl
 
 internal interface IMediaSession
 {
+    TimeSpan InterruptionGrace { get; }
     // A metadata update transfers artwork ownership to the receiver. Timeline events reuse it.
     Task WatchAsync(Action<Playback?, bool, MediaArt?> publish, CancellationToken stop);
     Task<bool> SendAsync(MediaAction action, double seconds);
@@ -58,6 +59,8 @@ internal sealed record MediaArt(Bitmap Cover, Bitmap Frost) : IDisposable
 // One watcher per visible player. All WinRT work and artwork decoding happen off the UI thread.
 internal sealed class WindowsMediaSession : IMediaSession
 {
+    // Windows can briefly report stopped playback or no session between tracks.
+    public TimeSpan InterruptionGrace => TimeSpan.FromSeconds(1.5);
     private volatile Session? _session;
 
     public async Task WatchAsync(Action<Playback?, bool, MediaArt?> publish, CancellationToken stop)

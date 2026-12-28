@@ -14,12 +14,19 @@ public partial class MusicPlayer : UserControl
 {
     private readonly ScaleTransform _scale = new();
     private readonly RotateTransform _spin = new();
-    private readonly TranslateTransform _scroll = new();
+    private readonly Marquee _title, _artist;
+    private MusicSkip? _rolling;
+    private readonly ScaleTransform _play = new(), _pause = new(), _shrink = new();
+    private readonly BlurEffect _blur = new();
+    private long _exit, _skip, _toggle;
+    private double _pauseStart;
+    private Action? _dismissed;
+    internal bool Dismissing => _exit != 0;
     private readonly DispatcherTimer _progress = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private MusicOptions? _options;
     private Playback? _track;
     private bool _reduced, _expanded, _pending, _moving;
-    private double _open, _start, _offset, _overflow;
+    private double _open, _start;
     private long _spring, _last;
     private Point? _press;
     private Point _origin;
@@ -32,7 +39,12 @@ public partial class MusicPlayer : UserControl
         InitializeComponent();
         RenderTransform = _scale;
         Cover.RenderTransform = _spin;
-        Title.RenderTransform = BlurredTitle.RenderTransform = _scroll;
+        _title = new(TitlePort, Soft, Sharp, Title, BlurredTitle, Animate);
+        _artist = new(ArtistPort, ArtistSoft, ArtistSharp, Artist, BlurredArtist, Animate);
+        Body.RenderTransform = _shrink;
+        BackIcon.RenderTransform = new ScaleTransform(-1, 1);
+        PlayIcon.RenderTransform = _play;
+        PauseIcon.RenderTransform = _pause;
         Seek.Seek += fraction => Command?.Invoke(MediaAction.Seek, fraction * (_track?.Duration ?? 0));
         _progress.Tick += (_, _) => Progress();
         DetachedFromVisualTree += (_, _) => _progress.Stop();
@@ -40,16 +52,25 @@ public partial class MusicPlayer : UserControl
         Shell.PointerMoved += Drag;
         Shell.PointerReleased += Release;
         Shell.PointerCaptureLost += (_, _) => _press = null;
-        Title.SizeChanged += (_, _) => MeasureTitle();
-        TitlePort.SizeChanged += (_, _) => MeasureTitle();
     }
 
     internal void Configure(MusicOptions options, bool reduced)
     {
+        if (_options is { } old && _reduced == reduced && (old with { X = options.X, Y = options.Y }) == options)
+        {
+            _options = options;
+            Place();
+            return;
+        }
         if (_options?.Expanded != options.Expanded) _expanded = options.Expanded;
         _options = options;
         _reduced = reduced;
         if (reduced || !options.Spin) _spin.Angle = 0;
+        if (reduced)
+        {
+            ResetIcons();
+            if (Dismissing) _dismissed?.Invoke();
+        }
         Wash.Opacity = options.Tint / 100d;
         Settle();
         Visibility();
@@ -57,12 +78,26 @@ public partial class MusicPlayer : UserControl
 
     internal void Update(Playback? state, MediaArt? art)
     {
+        if (Dismissing)
+        {
+            _exit = 0;
+            _dismissed = null;
+            Body.Effect = null;
+            Body.Opacity = _shrink.ScaleX = _shrink.ScaleY = 1;
+        }
         if (_track?.Title != state?.Title || _track?.Artist != state?.Artist)
         {
-            _offset = _scroll.X = _spin.Angle = 0;
+            _spin.Angle = 0;
+            _title.Reset();
+            _artist.Reset();
             Title.Text = BlurredTitle.Text = state?.Title;
-            Artist.Text = state?.Artist;
+            Artist.Text = BlurredArtist.Text = state?.Artist;
             ToolTip.SetTip(this, state?.Title);
+        }
+        if (!_reduced && IsVisible && state != null && _track?.Playing != state.Playing)
+        {
+            _pauseStart = PauseIcon.Opacity;
+            _toggle = Stopwatch.GetTimestamp();
         }
         _track = state;
         Cover.Source = art?.Cover;
@@ -76,8 +111,7 @@ public partial class MusicPlayer : UserControl
             PlayPause.IsEnabled = state.Toggle;
             Seek.IsEnabled = state.Seek;
             Seek.Opacity = state.Seek ? 1 : .55;
-            PlayIcon.IsVisible = !state.Playing;
-            PauseIcon.IsVisible = state.Playing;
+            if (_toggle == 0) ShowPause(state.Playing ? 1 : 0);
             Length.Text = state.Duration > 0 ? Clock(state.Duration) : "—";
             Progress();
         }
@@ -92,6 +126,7 @@ public partial class MusicPlayer : UserControl
         if (!IsVisible)
         {
             _last = 0;
+            ResetIcons();
             if (_spring != 0) Settle();
         }
         else Animate();
@@ -108,8 +143,44 @@ public partial class MusicPlayer : UserControl
         if (_expanded) Elapsed.Text = Clock(Seek.Fraction * _track.Duration);
     }
 
-    private void Transport(object? sender, RoutedEventArgs e) =>
+    private void ResetIcons()
+    {
+        _skip = _toggle = 0;
+        _rolling?.Roll(0);
+        if (_track != null) ShowPause(_track.Playing ? 1 : 0);
+    }
+
+    private void ShowPause(double amount)
+    {
+        PlayIcon.IsVisible = amount < 1;
+        PauseIcon.IsVisible = amount > 0;
+        PlayIcon.Opacity = 1 - amount;
+        PauseIcon.Opacity = amount;
+        _play.ScaleX = _play.ScaleY = 1 - .65 * amount;
+        _pause.ScaleX = _pause.ScaleY = .35 + .65 * amount;
+    }
+
+    private void Transport(object? sender, RoutedEventArgs e)
+    {
+        if (!_reduced && sender != PlayPause)
+        {
+            _rolling?.Roll(0);
+            _rolling = sender == Previous ? BackIcon : NextIcon;
+            _skip = Stopwatch.GetTimestamp();
+            Animate();
+        }
         Command?.Invoke(sender == Previous ? MediaAction.Previous : sender == Next ? MediaAction.Next : MediaAction.Toggle, 0);
+    }
+
+    internal void Dismiss(Action completed)
+    {
+        if (_reduced || !IsVisible) { completed(); return; }
+        _exit = Stopwatch.GetTimestamp();
+        _dismissed = completed;
+        _blur.Radius = 0;
+        Body.Effect = _blur;
+        Animate();
+    }
 
     private void Press(object? sender, PointerPressedEventArgs e)
     {
@@ -166,7 +237,7 @@ public partial class MusicPlayer : UserControl
     {
         if (_options == null || Parent is not Canvas layer) return;
         _scale.ScaleX = _scale.ScaleY = Math.Min(_options.Size / 100d,
-            Math.Max(.1, Math.Min((layer.Bounds.Width - 16) / 366, (layer.Bounds.Height - 16) / 464)));
+            Math.Max(.1, Math.Min((layer.Bounds.Width - 16) / 366, (layer.Bounds.Height - 16) / Math.Max(464, Height))));
         var room = Room(layer);
         Canvas.SetLeft(this, room.X + room.Width * _options.X);
         Canvas.SetTop(this, room.Y + room.Height * _options.Y);
@@ -175,7 +246,8 @@ public partial class MusicPlayer : UserControl
     private bool Spin => _options?.Spin == true && _track?.Playing == true && !_expanded && Cover.Source != null;
     private void Animate()
     {
-        if (!IsVisible || _pending || _reduced || (_spring == 0 && !Spin && _overflow == 0)) return;
+        if (!IsVisible || _pending || _reduced ||
+            (_spring == 0 && _skip == 0 && _toggle == 0 && !Dismissing && !Spin && !_title.Active && !_artist.Active)) return;
         if (TopLevel.GetTopLevel(this) is not { } top) return;
         _pending = true;
         top.RequestAnimationFrame(Frame);
@@ -200,14 +272,31 @@ public partial class MusicPlayer : UserControl
             }
         }
         if (Spin) _spin.Angle = (_spin.Angle + dt * 18) % 360;
-        if (_overflow > 0 && _spring == 0)
+        if (_spring == 0)
         {
-            // Pause with the first and last letters inside the clear part of the mask.
-            double edge = TitlePort.Width * .105;
-            double distance = _overflow + 2 * edge;
-            double travel = distance + 32;
-            _offset = (_offset + dt * 30) % (2 * travel);
-            _scroll.X = edge - Math.Clamp(travel - Math.Abs(_offset - travel) - 16, 0, distance);
+            _title.Advance(dt);
+            _artist.Advance(dt);
+        }
+        if (_skip != 0)
+        {
+            double t = Math.Min(1, Stopwatch.GetElapsedTime(_skip, now).TotalSeconds / .28);
+            _rolling!.Roll(t == 1 ? 0 : t * t * (3 - 2 * t));
+            if (t == 1) _skip = 0;
+        }
+        if (_toggle != 0)
+        {
+            double t = Math.Min(1, Stopwatch.GetElapsedTime(_toggle, now).TotalSeconds / .2);
+            double target = _track!.Playing ? 1 : 0;
+            ShowPause(target + (_pauseStart - target) * Math.Pow(1 - t, 3));
+            if (t == 1) _toggle = 0;
+        }
+        if (Dismissing)
+        {
+            double t = Math.Min(1, Stopwatch.GetElapsedTime(_exit, now).TotalSeconds / .24);
+            _shrink.ScaleX = _shrink.ScaleY = 1 - .28 * t * t;
+            _blur.Radius = 16 * t * t;
+            Body.Opacity = 1 - t * t;
+            if (t == 1) _dismissed?.Invoke();
         }
         Animate();
     }
@@ -217,22 +306,58 @@ public partial class MusicPlayer : UserControl
         _spring = 0;
         _open = _expanded ? 1 : 0;
         LayoutPlayer();
-        MeasureTitle();
+        _title.Measure(!_reduced && _options!.Marquee);
+        _artist.Measure(!_reduced && _options!.Marquee);
     }
 
-    private void MeasureTitle()
+    private sealed class Marquee
     {
-        if (_options == null) return;
-        _offset = _scroll.X = 0;
-        bool marquee = !_reduced && _options.Marquee;
-        Title.MaxWidth = marquee ? double.PositiveInfinity : TitlePort.Width;
-        Title.TextTrimming = marquee ? TextTrimming.None : TextTrimming.CharacterEllipsis;
-        _overflow = marquee ? Math.Max(0, Title.Bounds.Width - TitlePort.Width) : 0;
-        if (_overflow > 0) _scroll.X = TitlePort.Width * .105;
-        Soft.IsVisible = _overflow > 0;
-        Sharp.OpacityMask = Soft.IsVisible ? ClearCentre : null;
-        Soft.OpacityMask = SoftEdges;
-        Animate();
+        private readonly TranslateTransform _scroll = new();
+        private readonly Grid _port;
+        private readonly Canvas _soft, _sharp;
+        private readonly TextBlock _label;
+        private readonly Action _animate;
+        private double _offset, _overflow;
+        private bool _enabled;
+        internal bool Active => _overflow > 0;
+
+        internal Marquee(Grid port, Canvas soft, Canvas sharp, TextBlock label, TextBlock blurred, Action animate)
+        {
+            (_port, _soft, _sharp, _label, _animate) = (port, soft, sharp, label, animate);
+            label.RenderTransform = blurred.RenderTransform = _scroll;
+            label.SizeChanged += (_, _) => Measure(_enabled);
+            port.SizeChanged += (_, _) => Measure(_enabled);
+            soft.OpacityMask = SoftEdges;
+        }
+
+        internal void Reset()
+        {
+            _offset = 0;
+            _scroll.X = Active ? _port.Width * .105 : 0;
+        }
+
+        internal void Measure(bool enabled)
+        {
+            _enabled = enabled;
+            _label.MaxWidth = enabled ? double.PositiveInfinity : _port.Width;
+            _label.TextTrimming = enabled ? TextTrimming.None : TextTrimming.CharacterEllipsis;
+            _overflow = enabled ? Math.Max(0, _label.Bounds.Width - _port.Width) : 0;
+            _soft.IsVisible = Active;
+            _sharp.OpacityMask = Active ? ClearCentre : null;
+            Reset();
+            if (Active) _animate();
+        }
+
+        internal void Advance(double dt)
+        {
+            if (!Active) return;
+            // Pause with the first and last letters inside the clear part of the mask.
+            double edge = _port.Width * .105;
+            double distance = _overflow + 2 * edge;
+            double travel = distance + 32;
+            _offset = (_offset + dt * 30) % (2 * travel);
+            _scroll.X = edge - Math.Clamp(travel - Math.Abs(_offset - travel) - 16, 0, distance);
+        }
     }
 
     private static readonly IBrush ClearCentre = Mask(false), SoftEdges = Mask(true);
@@ -260,34 +385,34 @@ public partial class MusicPlayer : UserControl
         double t = Math.Clamp(_open, 0, 1);
         double Mix(double a, double b) => a + (b - a) * t;
         Width = Mix(366, 320);
-        Height = Mix(84, 464);
+        // Keep the spring inside the measured bounds, including at the window edges.
+        double extra = Math.Abs(_open - t) * Mix(30, 150);
+        Height = Mix(84, 464) + extra;
+        Face.RenderTransform = extra == 0 ? null : new TranslateTransform(0, extra / 2);
         Glass.Radius = Mix(42, 44);
         Shadow.CornerRadius = Rim.CornerRadius = Shell.CornerRadius = new(Glass.Radius);
         Shade.Opacity = t;
-        double side = Mix(60, 276);
-        Box(Sleeve, Mix(12, 22), Mix(12, 22), side, side);
+        double side = Mix(60, 264);
+        Box(Sleeve, Mix(12, 28), Mix(12, 22), side, side);
         Sleeve.Clip = Superellipse(side, t);
         Cover.RenderTransform = t == 0 ? _spin : null;
         Fallback.Width = Fallback.Height = side * .46;
         Groove.Opacity = Spindle.Opacity = 1 - t;
-        Box(TitlePort, Mix(84, 26), Mix(12, 312), Mix(148, 268), Mix(23, 31));
+        Box(TitlePort, Mix(84, 26), Mix(12, 300), Mix(148, 268), Mix(23, 31));
         Title.FontSize = BlurredTitle.FontSize = Mix(15, 22);
-        Box(Artist, Mix(84, 26), Mix(34, 343), Mix(148, 268), Mix(19, 25));
-        Artist.FontSize = Mix(12, 15);
+        Box(ArtistPort, Mix(84, 26), Mix(34, 331), Mix(148, 268), Mix(19, 25));
+        Artist.FontSize = BlurredArtist.FontSize = Mix(12, 15);
         double button = Mix(34, 44), play = Mix(38, 52);
-        Box(Previous, Mix(236, 64), Mix(17, 399), button, button);
-        Box(PlayPause, Mix(273, 134), Mix(15, 395), play, play);
-        Box(Next, Mix(314, 212), Mix(17, 399), button, button);
-        BackIcon.Width = NextIcon.Width = BackIcon.Height = NextIcon.Height = Mix(15, 21);
+        Box(Previous, Mix(236, 64), Mix(17, 387), button, button);
+        Box(PlayPause, Mix(273, 134), Mix(15, 383), play, play);
+        Box(Next, Mix(314, 212), Mix(17, 387), button, button);
+        BackIcon.Width = NextIcon.Width = BackIcon.Height = NextIcon.Height = Mix(19, 27);
         PlayIcon.Width = PauseIcon.Width = PlayIcon.Height = PauseIcon.Height = Mix(16, 22);
-        Box(Seek, Mix(80, 22), Mix(52, 365), Mix(252, 276), Mix(20, 26));
+        Box(Seek, Mix(80, 22), Mix(52, 353), Mix(252, 276), Mix(20, 26));
         Elapsed.Opacity = Length.Opacity = t;
-        Box(Elapsed, 26, 389, 58, 18);
-        Box(Length, 237, 389, 57, 18);
+        Box(Elapsed, 26, 377, 58, 18);
+        Box(Length, 237, 377, 57, 18);
         Place();
-        // Let the spring overshoot without making the collapsed layout smaller than its controls.
-        var bounce = 1 + Math.Abs(_open - t) * .38;
-        Shell.RenderTransform = bounce == 1 ? null : new ScaleTransform(bounce, bounce);
     }
 
     private static StreamGeometry Superellipse(double side, double t)

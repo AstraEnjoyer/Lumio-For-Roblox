@@ -80,7 +80,7 @@ Start playback in an app that shares its current session with Windows. Lumio sho
 
 - Drag the artwork, title or background to move the player. Lumio saves the position relative to the window. Click the same areas to expand or collapse it.
 - Use previous, play/pause and next to control the source app. Click the seek bar or drag and release to jump to a position.
-- Open **Settings → Music Player** to control visibility, hiding on pause, rotation, scrolling titles, initial view, position lock, size and cover tint. Right-click the player to hide it or reset its position and unlock it. **Reduce motion** stops the rotation and marquee and makes resizing immediate.
+- Open **Settings → Music Player** to control visibility, hiding on pause, rotation, scrolling titles and artist names, initial view, position lock, size and cover tint. Right-click the player to hide it or reset its position and unlock it. The player waits 1.5 seconds through gaps between tracks before shrinking and fading away. **Reduce motion** keeps this delay but skips the exit animation, rotation, scrolling and animated resizing.
 
 The player is enabled by default and hides when there is no active track. Lumio uses the Windows media session locally. It does not save track details or artwork. Minimizing Lumio, sending it to the tray or switching off the player stops monitoring and leaves playback in the source app alone.
 

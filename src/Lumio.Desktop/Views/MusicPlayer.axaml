@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:v="using:Lumio.Desktop.Views" x:Class="Lumio.Desktop.Views.MusicPlayer"
-             IsVisible="False" RenderTransformOrigin="0%,0%" AutomationProperties.Name="Now playing">
+             IsVisible="False" ClipToBounds="False" RenderTransformOrigin="0%,0%" AutomationProperties.Name="Now playing">
   <UserControl.Styles>
     <Style Selector="Button.transport">
       <Setter Property="MinWidth" Value="0"/>
@@ -14,7 +14,7 @@
     <Style Selector="Button.transport:disabled"><Setter Property="Opacity" Value="0.38"/></Style>
     <Style Selector="Button#PlayPause:pointerover"><Setter Property="Opacity" Value="0.86"/></Style>
   </UserControl.Styles>
-  <Grid>
+  <Grid Name="Body">
     <Border Name="Shadow" BoxShadow="0 6 22 0 #40000000"/>
     <Border Name="Shell" ClipToBounds="True" Background="Transparent">
       <Grid>
@@ -46,18 +46,25 @@
             </Canvas>
             <Canvas Name="Sharp"><TextBlock Name="Title" Foreground="White" FontWeight="SemiBold"/></Canvas>
           </Grid>
-          <TextBlock Name="Artist" Foreground="#D6FFFFFF" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
+          <Grid Name="ArtistPort" ClipToBounds="True" IsHitTestVisible="False">
+            <Canvas Name="ArtistSoft">
+              <TextBlock Name="BlurredArtist" Foreground="#D6FFFFFF">
+                <TextBlock.Effect><BlurEffect Radius="3"/></TextBlock.Effect>
+              </TextBlock>
+            </Canvas>
+            <Canvas Name="ArtistSharp"><TextBlock Name="Artist" Foreground="#D6FFFFFF"/></Canvas>
+          </Grid>
           <Button Name="Previous" Classes="transport" AutomationProperties.Name="Previous track" Click="Transport">
-            <Path Name="BackIcon" Fill="White" Stretch="Uniform" Data="M1 2H4V18H1Z M18 2Q19 1 19 3V17Q19 19 17 18L5 11Q3 10 5 9Z"/>
+            <v:MusicSkip Name="BackIcon"/>
           </Button>
           <Button Name="PlayPause" Classes="transport" Background="White" AutomationProperties.Name="Play or pause" Click="Transport">
             <Grid>
-              <Path Name="PlayIcon" Fill="#181820" Stretch="Uniform" Margin="2,0,0,0" Data="M2 2Q2 0 4 1L18 9Q20 10 18 11L4 19Q2 20 2 18Z"/>
-              <Path Name="PauseIcon" Fill="#181820" Stretch="Uniform" Data="M2 2H8V18H2Z M12 2H18V18H12Z"/>
+              <Path Name="PlayIcon" Fill="#181820" Stretch="Uniform" Margin="2,0,0,0" Data="M1 3Q1 0 4 1.5L17 9Q19 10.5 17 12L4 19.5Q1 21 1 18Z"/>
+              <Path Name="PauseIcon" Fill="#181820" Stretch="Uniform" Data="M0 2Q0 0 2 0H5Q7 0 7 2V18Q7 20 5 20H2Q0 20 0 18Z M11 2Q11 0 13 0H16Q18 0 18 2V18Q18 20 16 20H13Q11 20 11 18Z"/>
             </Grid>
           </Button>
           <Button Name="Next" Classes="transport" AutomationProperties.Name="Next track" Click="Transport">
-            <Path Name="NextIcon" Fill="White" Stretch="Uniform" Data="M16 2H19V18H16Z M2 2Q1 1 1 3V17Q1 19 3 18L15 11Q17 10 15 9Z"/>
+            <v:MusicSkip Name="NextIcon"/>
           </Button>
           <v:MusicSeek Name="Seek" Focusable="True" Cursor="Hand" AutomationProperties.Name="Seek in track"/>
           <TextBlock Name="Elapsed" FontSize="12" Foreground="#DAFFFFFF" IsHitTestVisible="False"/>
