@@ -61,7 +61,11 @@ public partial class MainWindow : Window
         });
     }
 
-    public MainWindow() : this(App.CreateMainViewModel()) { }
+    public MainWindow() : this(App.CreateMainViewModel())
+    {
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763))
+            new MusicHost(this, _model, () => new Services.WindowsMediaSession()).Attach();
+    }
 
     internal CancellationToken Lifetime => _lifetime.Token;
     internal HttpClient Previews { get; }
@@ -361,9 +365,9 @@ public partial class MainWindow : Window
 
     private void Reveal(string name)
     {
-        if (_model.Settings && name is "Appearance" or "Roblox Player")
+        if (_model.Settings && name is "Appearance" or "Music Player" or "Roblox Player")
         {
-            ScrollToSetting(name == "Roblox Player");
+            ScrollToSetting(name);
             return;
         }
         if (name == "Acrylic strength" && !_model.Acrylic) name = "Window backdrop";
@@ -532,35 +536,31 @@ public partial class MainWindow : Window
         FadePalette(targets);
     }
 
-    private void GoToSetting(object? sender, RoutedEventArgs args) => ScrollToSetting(sender == PlayerLink);
+    private void GoToSetting(object? sender, RoutedEventArgs args) =>
+        ScrollToSetting(sender == PlayerLink ? "Roblox Player" : sender == MusicLink ? "Music Player" : "Appearance");
 
-    private double PlayerAnchor
-    {
-        get
-        {
-            var heading = PreferencesView.PlayerHeading.TranslatePoint(default, Pages);
-            return Math.Clamp((heading?.Y ?? 0) - 30, 0, MaxScroll);
-        }
-    }
+    private double MusicAnchor => Math.Clamp((PreferencesView.MusicHeading.TranslatePoint(default, Pages)?.Y ?? 0) - 30,
+        0, Math.Max(0, MaxScroll - 100));
 
     private void TrackSection()
     {
-        var anchor = PlayerAnchor;
-        if (anchor > 0) SelectSection(Scroll.Offset.Y >= anchor - 2);
+        if (MaxScroll <= 0) return;
+        SelectSection(Scroll.Offset.Y >= MaxScroll - 2 ? "Roblox Player" :
+            Scroll.Offset.Y >= MusicAnchor - 2 && Scroll.Offset.Y > 0 ? "Music Player" : "Appearance");
     }
 
-    private void SelectSection(bool player)
+    private void SelectSection(string category)
     {
-        if (_model.PlayerSection == player) return;
-        _model.PlayerSection = player;
+        if (_model.SettingsCategory == category) return;
+        _model.SettingsCategory = category;
         _navigation.PositionPage();
     }
 
-    private void ScrollToSetting(bool player)
+    private void ScrollToSetting(string category)
     {
         Scroll.UpdateLayout();
-        SelectSection(player);
-        ScrollTo(player ? PlayerAnchor : 0);
+        SelectSection(category);
+        ScrollTo(category == "Roblox Player" ? MaxScroll : category == "Music Player" ? MusicAnchor : 0);
     }
 
     private void BackToTop(object? sender, RoutedEventArgs args)

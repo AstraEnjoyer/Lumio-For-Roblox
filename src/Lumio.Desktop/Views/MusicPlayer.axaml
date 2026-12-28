@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Lumio.Desktop.Views" x:Class="Lumio.Desktop.Views.MusicPlayer"
+             IsVisible="False" RenderTransformOrigin="0%,0%" AutomationProperties.Name="Now playing">
+  <UserControl.Styles>
+    <Style Selector="Button.transport">
+      <Setter Property="MinWidth" Value="0"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="CornerRadius" Value="40"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.transport:pointerover"><Setter Property="Background" Value="#26FFFFFF"/></Style>
+    <Style Selector="Button.transport:disabled"><Setter Property="Opacity" Value="0.38"/></Style>
+    <Style Selector="Button#PlayPause:pointerover"><Setter Property="Opacity" Value="0.86"/></Style>
+  </UserControl.Styles>
+  <Grid>
+    <Border Name="Shadow" BoxShadow="0 6 22 0 #40000000"/>
+    <Border Name="Shell" ClipToBounds="True" Background="Transparent">
+      <Grid>
+        <v:MusicGlass Name="Glass" IsHitTestVisible="False"/>
+        <Image Name="Wash" Stretch="UniformToFill" IsHitTestVisible="False"/>
+        <Border Background="#62090A13" IsHitTestVisible="False"/>
+        <Border Name="Shade" IsHitTestVisible="False">
+          <Border.Background>
+            <LinearGradientBrush StartPoint="10%,20%" EndPoint="95%,100%">
+              <GradientStop Offset="0" Color="#00000000"/>
+              <GradientStop Offset="0.6" Color="#48000000"/>
+              <GradientStop Offset="1" Color="#FF000000"/>
+            </LinearGradientBrush>
+          </Border.Background>
+        </Border>
+        <Canvas Name="Face">
+          <Grid Name="Sleeve" Background="#4DFFFFFF" IsHitTestVisible="False">
+            <Image Name="Cover" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+            <v:Glyph Name="Fallback" Foreground="White" Kind="Music" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Ellipse Name="Groove" Stroke="#50FFFFFF" StrokeThickness="1" Margin="2"/>
+            <Ellipse Name="Spindle" Fill="#E4101016" Stroke="#83FFFFFF" StrokeThickness="1.5"
+                     Width="11" Height="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Grid>
+          <Grid Name="TitlePort" ClipToBounds="True" IsHitTestVisible="False">
+            <Canvas Name="Soft">
+              <TextBlock Name="BlurredTitle" Foreground="White" FontWeight="SemiBold">
+                <TextBlock.Effect><BlurEffect Radius="3"/></TextBlock.Effect>
+              </TextBlock>
+            </Canvas>
+            <Canvas Name="Sharp"><TextBlock Name="Title" Foreground="White" FontWeight="SemiBold"/></Canvas>
+          </Grid>
+          <TextBlock Name="Artist" Foreground="#D6FFFFFF" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
+          <Button Name="Previous" Classes="transport" AutomationProperties.Name="Previous track" Click="Transport">
+            <Path Name="BackIcon" Fill="White" Stretch="Uniform" Data="M1 2H4V18H1Z M18 2Q19 1 19 3V17Q19 19 17 18L5 11Q3 10 5 9Z"/>
+          </Button>
+          <Button Name="PlayPause" Classes="transport" Background="White" AutomationProperties.Name="Play or pause" Click="Transport">
+            <Grid>
+              <Path Name="PlayIcon" Fill="#181820" Stretch="Uniform" Margin="2,0,0,0" Data="M2 2Q2 0 4 1L18 9Q20 10 18 11L4 19Q2 20 2 18Z"/>
+              <Path Name="PauseIcon" Fill="#181820" Stretch="Uniform" Data="M2 2H8V18H2Z M12 2H18V18H12Z"/>
+            </Grid>
+          </Button>
+          <Button Name="Next" Classes="transport" AutomationProperties.Name="Next track" Click="Transport">
+            <Path Name="NextIcon" Fill="White" Stretch="Uniform" Data="M16 2H19V18H16Z M2 2Q1 1 1 3V17Q1 19 3 18L15 11Q17 10 15 9Z"/>
+          </Button>
+          <v:MusicSeek Name="Seek" Focusable="True" Cursor="Hand" AutomationProperties.Name="Seek in track"/>
+          <TextBlock Name="Elapsed" FontSize="12" Foreground="#DAFFFFFF" IsHitTestVisible="False"/>
+          <TextBlock Name="Length" FontSize="12" Foreground="#DAFFFFFF" TextAlignment="Right" IsHitTestVisible="False"/>
+        </Canvas>
+        <Border Name="Rim" BorderBrush="#46FFFFFF" BorderThickness="1" IsHitTestVisible="False"/>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

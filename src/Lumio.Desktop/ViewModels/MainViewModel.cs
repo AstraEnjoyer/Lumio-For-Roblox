@@ -81,7 +81,11 @@ public sealed partial class MainViewModel : ObservableObject
     // Keep the outgoing rail intact until its slide has completed.
     [ObservableProperty, NotifyPropertyChangedFor(nameof(SubmenuTitle))] private bool _settingsMenu;
     public string SubmenuTitle => SettingsMenu ? "Settings" : "Advanced";
-    [ObservableProperty] private bool _playerSection;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(AppearanceSection), nameof(PlayerSection), nameof(MusicSection))]
+    private string _settingsCategory = "Appearance";
+    public bool AppearanceSection => SettingsCategory == "Appearance";
+    public bool MusicSection => SettingsCategory == "Music Player";
+    public bool PlayerSection => SettingsCategory == "Roblox Player";
 
     [RelayCommand] private void Back() => Navigate(_returnPage);
 
@@ -103,7 +107,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (InSubmenu)
         {
             SettingsMenu = Settings;
-            PlayerSection = false;
+            SettingsCategory = "Appearance";
         }
         PrepareTools(value);
     }

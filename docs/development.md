@@ -47,6 +47,12 @@ Register each internal sidebar page in `Section` and wire its view into `MainWin
 
 Use `Views/SurfaceGeometry.cs` for rounded cards containing another rounded surface. The outer radius equals the inner radius plus the distance between the outer edges, including the border stroke. The `group inset`, `group roomy` and `group panel` styles provide 8, 12 and 16 units of inset around a 10-unit inner radius. Put gaps between siblings on their panel so the first and last items keep the same edge spacing. Check the hover and expanded states at compact and full widths.
 
+### Music Player
+
+The desktop and UI test projects target the Windows SDK for the media session APIs. The default window starts a Windows watcher only on supported Windows systems. The injectable window constructor keeps headless tests independent of the machine's real playback. `MusicHost` connects the visible window to `IMediaSession` and owns the cover bitmaps. `MusicPlayer` renders the two layouts, handles gestures and emits commands. Media events update the timeline independently of artwork. At release, seeking sends a single position to the source app.
+
+On Windows, start a track with a long title. Try pause, resume, previous, next and a seek in both views. Switch the active app, check a non-seekable stream and stop playback. Check position after resizing and reopening Lumio. Verify Reduce motion, minimize, tray restore and reopening with a different track.
+
 ### Windows verification checklist
 
 Use a standard Windows account with the desktop Player. Confirm setup passes signature verification, refresh detects the installation, and Launch opens Player with the selected profile. Check the Windows tray, title, backdrops, Studio detection and Discord status if available. Test reversible global settings and media packs against a backup. Check that another launch while Player is open leaves the client settings untouched. After closing Player, restore the settings and compare with the original JSON. Also check the native window controls, scaling and minimize-on-launch behavior. Switch between a preset and a custom profile from Home, reopen the picker, then restart Lumio and check the saved selection. On a high-refresh display, try rapid scroll reversals and sidebar navigation with different window backdrops.

@@ -74,9 +74,19 @@ Open **Statistics** to review your current session, daily playtime and activity 
 
 ![Lumio Statistics with sample playtime data](statistics.png)
 
+## Music Player
+
+Start playback in an app that shares its current session with Windows. Lumio shows the title, artist and available artwork at the bottom right. Windows chooses the current session, which can include browser videos. Missing controls are dimmed. For live streams or apps that do not share a timeline, seeking is unavailable.
+
+- Drag the artwork, title or background to move the player. Lumio saves the position relative to the window. Click the same areas to expand or collapse it.
+- Use previous, play/pause and next to control the source app. Click the seek bar or drag and release to jump to a position.
+- Open **Settings → Music Player** to control visibility, hiding on pause, rotation, scrolling titles, initial view, position lock, size and cover tint. Right-click the player to hide it or reset its position and unlock it. **Reduce motion** stops the rotation and marquee and makes resizing immediate.
+
+The player is enabled by default and hides when there is no active track. Lumio uses the Windows media session locally. It does not save track details or artwork. Minimizing Lumio, sending it to the tray or switching off the player stops monitoring and leaves playback in the source app alone.
+
 ## Appearance
 
-Open **Settings** to reveal a second sidebar. Choose **Appearance** or **Roblox Player** to scroll to that section. The back arrow or Esc returns to your previous page. **Reduce motion** makes section changes immediate.
+Open **Settings** to reveal a second sidebar. Choose **Appearance**, **Music Player** or **Roblox Player** to scroll to that section. The back arrow or Esc returns to your previous page. **Reduce motion** makes section changes immediate.
 
 The navigation icons float in frosted groups. Select the Lumio logo in the top left to expand the labels. Select it again or use **Esc** to collapse them. The page stays in place.
 
