@@ -59,7 +59,72 @@ public class WindowTests : Fixture
         finally { window.Close(); }
     }
 
-    private sealed class HoldClock : TimeProvider
+    private static async Task WaitForEntrance(MusicPlayer player)
+    {
+        for (int i = 0; i < 60 && player.Body.Effect != null; i++)
+        {
+            await Task.Delay(20);
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+        }
+        Assert.Null(player.Body.Effect);
+        Assert.Equal(1, player.Body.Opacity);
+        Assert.Equal(1, Assert.IsType<ScaleTransform>(player.Body.RenderTransform).ScaleX);
+    }
+
+    [AvaloniaFact]
+    public async Task MusicBounceScalesTheWholeCardWithoutMovingItsContents()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = false };
+        var window = new MainWindow(model);
+        var clock = new MotionClock();
+        var player = new MusicPlayer { Clock = clock };
+        window.FloatingLayer.Children.Add(player);
+        window.Show();
+        try
+        {
+            window.UpdateLayout();
+            player.Configure(new MusicOptions(), false);
+            player.Update(new Playback("Afterglow", "Violet Ridge", true, 74, 210, DateTimeOffset.UtcNow, 0,
+                true, true, true, true), null);
+            async Task Step(int milliseconds, Func<bool> reached)
+            {
+                clock.Now += milliseconds;
+                for (int i = 0; i < 40 && !reached(); i++)
+                {
+                    await Task.Delay(20);
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                    window.UpdateLayout();
+                }
+                Assert.True(reached());
+            }
+
+            Assert.Equal(0, player.Body.Opacity);
+            await Step(120, () => player.Body.Opacity > 0);
+            Assert.Equal(.75, player.Body.Opacity, 3);
+            Assert.Equal(4, Assert.IsType<BlurEffect>(player.Body.Effect).Radius, 3);
+            await Step(120, () => player.Body.Effect == null);
+            Assert.Equal(1, player.Body.Opacity);
+
+            var scale = Assert.IsType<ScaleTransform>(player.RenderTransform);
+            foreach (var height in new[] { 464, 84 })
+            {
+                ClickAt(window, player.Sleeve);
+                await Step(360, () => scale.ScaleX > 1 && player.Height == height);
+                var controls = new Control[] { player.Sleeve, player.TitlePort, player.ArtistPort,
+                    player.Previous, player.PlayPause, player.Next, player.Seek };
+                var layout = controls.Select(c => c.Bounds).ToArray();
+                await Step(80, () => scale.ScaleX < 1);
+                Assert.Equal(layout, controls.Select(c => c.Bounds).ToArray());
+                Assert.Equal(scale.ScaleX, scale.ScaleY);
+                await Step(140, () => scale.ScaleX == 1);
+                Assert.Equal(layout, controls.Select(c => c.Bounds).ToArray());
+                Assert.Null(player.Cover.RenderTransform);
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    private sealed class MotionClock : TimeProvider
     {
         public long Now = 1;
         public override long TimestampFrequency => 1000;
@@ -83,8 +148,9 @@ public class WindowTests : Fixture
             publish(song, true, TestCover());
             Capture(window, "dock-start");
             var player = Assert.IsType<MusicPlayer>(Assert.Single(window.FloatingLayer.Children));
-            var clock = new HoldClock();
-            player.HoldClock = clock;
+            await WaitForEntrance(player);
+            var clock = new MotionClock();
+            player.Clock = clock;
             async Task Step(int milliseconds)
             {
                 clock.Now += milliseconds;
@@ -241,14 +307,17 @@ public class WindowTests : Fixture
             var publish = await first.Ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
             var song = new Playback("Afterglow", "Violet Ridge", true, 30, 100, DateTimeOffset.UtcNow, 1, true, true, true, true);
             publish(song, true, TestCover());
-            Capture(window, "music-small");
+            Dispatcher.UIThread.RunJobs();
             var player = Assert.IsType<MusicPlayer>(Assert.Single(window.FloatingLayer.Children));
-            for (int i = 0; i < 30 && (player.Cover.RenderTransform as RotateTransform)?.Angle == 0; i++)
-            {
-                await Task.Delay(20);
-                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-            }
-            Assert.True(Assert.IsType<RotateTransform>(player.Cover.RenderTransform).Angle > 0);
+            Assert.IsType<BlurEffect>(player.Body.Effect);
+            Assert.True(player.Body.Opacity < 1);
+            await WaitForEntrance(player);
+            Capture(window, "music-small");
+            Assert.Null(player.Cover.RenderTransform);
+            Assert.Equal(10, player.Sleeve.Bounds.Top);
+            Assert.Equal(34, player.Shell.CornerRadius.TopLeft);
+            Assert.Equal(24, player.Sleeve.CornerRadius.TopLeft);
+            Assert.Equal(Brushes.Transparent.Color, Assert.IsAssignableFrom<ISolidColorBrush>(player.PlayPause.Background).Color);
             ClickAt(window, player.Artist);
             Assert.True(player.Expanded);
             for (int i = 0; i < 50 && (player.Height != 464 || player.Shell.RenderTransform != null); i++)
@@ -258,6 +327,11 @@ public class WindowTests : Fixture
             }
             Capture(window, "music-small-expanded");
             Assert.Equal(464, player.Height);
+            Assert.Null(player.Cover.RenderTransform);
+            Assert.Equal(28, player.Sleeve.Bounds.Top);
+            Assert.Equal(player.Sleeve.Bounds.Left, player.Sleeve.Bounds.Top);
+            Assert.Equal(player.Width - player.Sleeve.Bounds.Right, player.Sleeve.Bounds.Top);
+            Assert.Equal(player.Shell.CornerRadius.TopLeft - player.Sleeve.Bounds.Left, player.Sleeve.CornerRadius.TopLeft);
             Assert.True(player.Height - player.PlayPause.Bounds.Bottom >= 28);
             Assert.Equal(player.Previous.Bounds.Center.Y, player.Next.Bounds.Center.Y);
             var edge = player.TranslatePoint(new Point(player.Width, player.Height), window)!.Value;
@@ -415,8 +489,10 @@ public class WindowTests : Fixture
             ClickControl(window, "Go to Music Player");
             Capture(window, "music-settings");
             Assert.True(model.MusicSection);
-            ClickControl(window, "Spin cover while playing");
-            Assert.False(Store.Load().Tools.Music.Spin);
+            Assert.DoesNotContain(window.GetVisualDescendants().OfType<ToggleSwitch>(),
+                toggle => AutomationProperties.GetName(toggle) == "Spin cover while playing");
+            ClickControl(window, "Scroll long titles and artists");
+            Assert.False(Store.Load().Tools.Music.Marquee);
             ClickControl(window, "Go to Roblox Player");
             Assert.True(model.PlayerSection);
             Assert.False(model.MusicSection);

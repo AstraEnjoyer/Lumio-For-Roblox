@@ -220,11 +220,6 @@
         </Grid>
         <Border Classes="rule"/>
         <Grid Classes="row" ColumnDefinitions="*,Auto" ColumnSpacing="10">
-          <TextBlock Text="Spin cover while playing"/>
-          <ToggleSwitch Grid.Column="1" IsChecked="{Binding MusicSpin, Mode=TwoWay}" AutomationProperties.Name="Spin cover while playing"/>
-        </Grid>
-        <Border Classes="rule"/>
-        <Grid Classes="row" ColumnDefinitions="*,Auto" ColumnSpacing="10">
           <TextBlock Text="Scroll long titles and artists"/>
           <ToggleSwitch Grid.Column="1" IsChecked="{Binding MusicMarquee, Mode=TwoWay}" AutomationProperties.Name="Scroll long titles and artists"/>
         </Grid>

@@ -7,8 +7,6 @@ namespace Lumio.Desktop.Views;
 
 public partial class MusicPlayer
 {
-    internal TimeProvider HoldClock { get; set; } = TimeProvider.System;
-    private static readonly IBrush PlayInk = Brush.Parse("#181820");
     private const double HoldSeconds = 2;
     private long _holdStart;
     private bool _committed, _landing;
@@ -35,8 +33,7 @@ public partial class MusicPlayer
             Seek.IsVisible = Elapsed.IsVisible = Length.IsVisible = !Docked;
         if (Docked) return;
         Title.Foreground = BlurredTitle.Foreground = BackIcon.Ink = NextIcon.Ink = Brushes.White;
-        PlayIcon.Fill = PauseIcon.Fill = PlayInk;
-        PlayPause.Background = Brushes.White;
+        PlayIcon.Fill = PauseIcon.Fill = Brushes.White;
     }
 
     private Rect Destination(MainWindow window)
@@ -63,7 +60,9 @@ public partial class MusicPlayer
         var ink = window.Heading.Foreground ?? Brushes.White;
         Title.Foreground = BlurredTitle.Foreground = PlayIcon.Fill = PauseIcon.Fill = ink;
         BackIcon.Ink = NextIcon.Ink = ink;
-        PlayPause.Background = Brushes.Transparent;
+        Face.Opacity = TransportRow.Opacity = 1;
+        TransportRow.Width = Width;
+        TransportRow.Height = Height;
         Title.FontSize = BlurredTitle.FontSize = 13;
         Box(TitlePort, 0, 8, Width - 104, 20);
         Box(Previous, Width - 96, 2, 32, 32);
@@ -82,7 +81,7 @@ public partial class MusicPlayer
         double edge = BarEdge(window, layer);
         if (Canvas.GetTop(this) > edge + 10) { CancelHold(); return; }
         if (_holdStart != 0) return;
-        _holdStart = HoldClock.GetTimestamp();
+        _holdStart = Clock.GetTimestamp();
         Trace.BorderBrush = Halo.BorderBrush = _sweep;
         Trace.CornerRadius = Halo.CornerRadius = Dim.CornerRadius = Shell.CornerRadius;
         Hold.IsVisible = true;

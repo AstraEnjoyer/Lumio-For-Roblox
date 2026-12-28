@@ -17,7 +17,6 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(Music));
         OnPropertyChanged(nameof(MusicEnabled));
         OnPropertyChanged(nameof(MusicHidePaused));
-        OnPropertyChanged(nameof(MusicSpin));
         OnPropertyChanged(nameof(MusicMarquee));
         OnPropertyChanged(nameof(MusicExpanded));
         OnPropertyChanged(nameof(MusicLocked));
@@ -30,7 +29,6 @@ public sealed partial class MainViewModel
 
     public bool MusicEnabled { get => Music.Enabled; set => SetMusic(Music with { Enabled = value }); }
     public bool MusicHidePaused { get => Music.HidePaused; set => SetMusic(Music with { HidePaused = value }); }
-    public bool MusicSpin { get => Music.Spin; set => SetMusic(Music with { Spin = value }); }
     public bool MusicMarquee { get => Music.Marquee; set => SetMusic(Music with { Marquee = value }); }
     public bool MusicExpanded { get => Music.Expanded; set => SetMusic(Music with { Expanded = value }); }
     public bool MusicLocked { get => Music.Locked; set => SetMusic(Music with { Locked = value }); }
