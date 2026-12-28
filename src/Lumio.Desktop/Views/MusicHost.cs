@@ -14,9 +14,15 @@ internal sealed class MusicHost(MainWindow window, MainViewModel model, Func<IMe
     private MusicPlayer? _player;
     private MediaArt? _art;
     private bool _opened;
+    private readonly DispatcherTimer _gap = new();
 
     internal void Attach()
     {
+        _gap.Tick += (_, _) =>
+        {
+            _gap.Stop();
+            _player?.Dismiss(Clear);
+        };
         window.Opened += (_, _) => { _opened = true; Sync(); };
         window.PropertyChanged += (_, e) =>
         {
@@ -56,9 +62,24 @@ internal sealed class MusicHost(MainWindow window, MainViewModel model, Func<IMe
         void Publish(Playback? state, bool reload, MediaArt? art) => Dispatcher.UIThread.Post(() =>
         {
             if (stop.IsCancellationRequested) { art?.Dispose(); return; }
+            if (state == null)
+            {
+                art?.Dispose();
+                if (_player is { IsVisible: true } && source.InterruptionGrace > TimeSpan.Zero)
+                {
+                    if (!_gap.IsEnabled && !_player.Dismissing)
+                    {
+                        _gap.Interval = source.InterruptionGrace;
+                        _gap.Start();
+                    }
+                }
+                else Clear();
+                return;
+            }
+            _gap.Stop();
             var previous = _art;
             if (reload) _art = art;
-            if (_player == null && state != null)
+            if (_player == null)
             {
                 var reset = new MenuItem { Header = "Reset position and unlock", Command = model.ResetMusicPositionCommand };
                 var hide = new MenuItem { Header = "Hide music player" };
@@ -69,7 +90,7 @@ internal sealed class MusicHost(MainWindow window, MainViewModel model, Func<IMe
                 window.FloatingLayer.Children.Add(_player);
                 _player.Configure(model.Music, model.ReducedMotion);
             }
-            _player?.Update(state, _art);
+            _player.Update(state, _art);
             if (reload) previous?.Dispose();
         });
         try { await Task.Run(() => source.WatchAsync(Publish, stop), stop); }
@@ -98,6 +119,12 @@ internal sealed class MusicHost(MainWindow window, MainViewModel model, Func<IMe
         _watch?.Dispose();
         _watch = null;
         _source = null;
+        Clear();
+    }
+
+    private void Clear()
+    {
+        _gap.Stop();
         _player?.Update(null, null);
         _art?.Dispose();
         _art = null;

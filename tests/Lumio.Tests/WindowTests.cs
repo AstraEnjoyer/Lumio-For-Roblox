@@ -27,6 +27,77 @@ public static class TestApp
 public class WindowTests : Fixture
 {
     [AvaloniaFact]
+    public async Task MusicMarqueesSurviveDragAndWindowsTrackGapsCanBeInterrupted()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = false };
+        var window = new MainWindow(model);
+        var session = new TestMedia { InterruptionGrace = new WindowsMediaSession().InterruptionGrace };
+        new MusicHost(window, model, () => session).Attach();
+        window.Show();
+        try
+        {
+            var publish = await session.Ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var song = new Playback("A title longer than the whole music player", "Violet Ridge and the Mountain Orchestra",
+                true, 5, 180, DateTimeOffset.UtcNow, 1, true, true, true, true);
+            publish(song, true, TestCover());
+            Capture(window, "music-duet");
+            var player = Assert.IsType<MusicPlayer>(Assert.Single(window.FloatingLayer.Children));
+            Assert.True(player.ArtistSoft.IsVisible);
+            var title = Assert.IsType<TranslateTransform>(player.Title.RenderTransform);
+            var artist = Assert.IsType<TranslateTransform>(player.Artist.RenderTransform);
+            Assert.Same(artist, player.BlurredArtist.RenderTransform);
+
+            async Task Until(Func<bool> ready)
+            {
+                for (int i = 0; !ready() && i < 150; i++)
+                {
+                    await Task.Delay(20);
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                }
+                Assert.True(ready());
+            }
+
+            await Until(() => title.X < -2 && artist.X < -2);
+            var start = player.TranslatePoint(new Point(40, 40), window)!.Value;
+            var end = start - new Vector(100, 100);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(end, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(model.Music.X < 1);
+            Assert.True(title.X < 0 && artist.X < 0);
+            publish(song with { Playing = false }, false, null);
+            await Until(() => player.PlayIcon.Opacity == 1 && !player.PauseIcon.IsVisible);
+            var art = player.Cover.Source;
+            ClickAt(window, player.Next);
+            publish(null, true, null);
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(150);
+            Assert.True(player.IsVisible);
+            Assert.False(player.Dismissing);
+            Assert.Same(art, player.Cover.Source);
+            publish(song with { Title = "Second" }, true, TestCover());
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("Second", player.Title.Text);
+            Assert.True(player.IsVisible);
+
+            publish(null, true, null);
+            await Until(() => player.Dismissing);
+            Assert.IsType<BlurEffect>(player.Body.Effect);
+            publish(song, true, TestCover());
+            Dispatcher.UIThread.RunJobs();
+            Assert.Null(player.Body.Effect);
+            Assert.Equal(1, player.Body.Opacity);
+            Assert.False(player.Dismissing);
+            publish(null, true, null);
+            await Until(() => !player.IsVisible);
+            Assert.Null(player.Cover.Source);
+            Assert.Null(player.Body.Effect);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public async Task MusicSpringSettlesOnScreenAndHiddenWindowReleasesTheSession()
     {
         var model = new MainViewModel(Store, PlayerService) { ReducedMotion = false, MusicSize = 120 };
@@ -58,6 +129,8 @@ public class WindowTests : Fixture
             }
             Capture(window, "music-small-expanded");
             Assert.Equal(464, player.Height);
+            Assert.True(player.Height - player.PlayPause.Bounds.Bottom >= 28);
+            Assert.Equal(player.Previous.Bounds.Center.Y, player.Next.Bounds.Center.Y);
             var edge = player.TranslatePoint(new Point(player.Width, player.Height), window)!.Value;
             Assert.InRange(edge.Y, 570, 590);
             Assert.InRange(edge.X, 700, 720);
@@ -78,6 +151,7 @@ public class WindowTests : Fixture
 
     private sealed class TestMedia : IMediaSession
     {
+        public TimeSpan InterruptionGrace { get; init; }
         public readonly TaskCompletionSource<Action<Playback?, bool, MediaArt?>> Ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public readonly System.Collections.Concurrent.ConcurrentQueue<(MediaAction Action, double Position)> Sent = new();
         public CancellationToken Lifetime;
