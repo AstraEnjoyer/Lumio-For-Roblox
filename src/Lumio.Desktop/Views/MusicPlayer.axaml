@@ -32,14 +32,15 @@
             </Border.Background>
           </Border>
         </Grid>
+        <Canvas IsHitTestVisible="False">
+          <Border Name="Sleeve" ClipToBounds="True" Background="#36FFFFFF">
+            <Grid>
+              <Image Name="Cover" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              <v:Glyph Name="Fallback" Foreground="White" Kind="Music" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
+          </Border>
+        </Canvas>
         <Canvas Name="Face">
-          <Grid Name="Sleeve" Background="#4DFFFFFF" IsHitTestVisible="False">
-            <Image Name="Cover" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
-            <v:Glyph Name="Fallback" Foreground="White" Kind="Music" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            <Ellipse Name="Groove" Stroke="#50FFFFFF" StrokeThickness="1" Margin="2"/>
-            <Ellipse Name="Spindle" Fill="#E4101016" Stroke="#83FFFFFF" StrokeThickness="1.5"
-                     Width="11" Height="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-          </Grid>
           <Grid Name="TitlePort" ClipToBounds="True" IsHitTestVisible="False">
             <Canvas Name="Soft">
               <TextBlock Name="BlurredTitle" Foreground="White" FontWeight="SemiBold">
@@ -56,18 +57,20 @@
             </Canvas>
             <Canvas Name="ArtistSharp"><TextBlock Name="Artist" Foreground="#D6FFFFFF"/></Canvas>
           </Grid>
-          <Button Name="Previous" Classes="transport" AutomationProperties.Name="Previous track" Click="Transport">
-            <v:MusicSkip Name="BackIcon"/>
-          </Button>
-          <Button Name="PlayPause" Classes="transport" Background="White" AutomationProperties.Name="Play or pause" Click="Transport">
-            <Grid>
-              <Path Name="PlayIcon" Fill="#181820" Stretch="Uniform" Margin="2,0,0,0" Data="M1 3Q1 0 4 1.5L17 9Q19 10.5 17 12L4 19.5Q1 21 1 18Z"/>
-              <Path Name="PauseIcon" Fill="#181820" Stretch="Uniform" Data="M0 2Q0 0 2 0H5Q7 0 7 2V18Q7 20 5 20H2Q0 20 0 18Z M11 2Q11 0 13 0H16Q18 0 18 2V18Q18 20 16 20H13Q11 20 11 18Z"/>
-            </Grid>
-          </Button>
-          <Button Name="Next" Classes="transport" AutomationProperties.Name="Next track" Click="Transport">
-            <v:MusicSkip Name="NextIcon"/>
-          </Button>
+          <Canvas Name="TransportRow">
+            <Button Name="Previous" Classes="transport" AutomationProperties.Name="Previous track" Click="Transport">
+              <v:MusicSkip Name="BackIcon"/>
+            </Button>
+            <Button Name="PlayPause" Classes="transport" AutomationProperties.Name="Play or pause" Click="Transport">
+              <Grid>
+                <Path Name="PlayIcon" Fill="White" Stretch="Uniform" Margin="2,0,0,0" Data="M1 3Q1 0 4 1.5L17 9Q19 10.5 17 12L4 19.5Q1 21 1 18Z"/>
+                <Path Name="PauseIcon" Fill="White" Stretch="Uniform" Data="M0 2Q0 0 2 0H5Q7 0 7 2V18Q7 20 5 20H2Q0 20 0 18Z M11 2Q11 0 13 0H16Q18 0 18 2V18Q18 20 16 20H13Q11 20 11 18Z"/>
+              </Grid>
+            </Button>
+            <Button Name="Next" Classes="transport" AutomationProperties.Name="Next track" Click="Transport">
+              <v:MusicSkip Name="NextIcon"/>
+            </Button>
+          </Canvas>
           <v:MusicSeek Name="Seek" Focusable="True" Cursor="Hand" AutomationProperties.Name="Seek in track"/>
           <TextBlock Name="Elapsed" FontSize="12" Foreground="#DAFFFFFF" IsHitTestVisible="False"/>
           <TextBlock Name="Length" FontSize="12" Foreground="#DAFFFFFF" TextAlignment="Right" IsHitTestVisible="False"/>

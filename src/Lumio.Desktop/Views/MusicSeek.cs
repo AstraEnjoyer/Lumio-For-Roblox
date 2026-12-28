@@ -82,14 +82,10 @@ public sealed class MusicSeek : Control
     {
         context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
         double width = Math.Max(0, Bounds.Width - 8), y = Bounds.Height / 2;
-        var h = Bounds.Height / 6;
+        double h = Bounds.Height < 24 ? 4 : 6;
+        if (IsEnabled && (_dragging || IsPointerOver || IsFocused)) h += _dragging ? 4 : 2;
         context.DrawRectangle(Track, null, new Rect(4, y - h / 2, width, h), h, h);
         if (_fraction > 0)
             context.DrawRectangle(Brushes.White, null, new Rect(4, y - h / 2, width * _fraction, h), h, h);
-        if (IsEnabled)
-        {
-            double r = _dragging || IsPointerOver || IsFocused ? 6 : 4;
-            context.DrawEllipse(Brushes.White, null, new Point(4 + width * _fraction, y), r, r);
-        }
     }
 }

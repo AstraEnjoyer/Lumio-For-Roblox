@@ -80,8 +80,8 @@ Start playback in an app that shares its current session with Windows. Lumio sho
 
 - Drag the artwork, title or background to move the player. Lumio saves the position relative to the window. Click the same areas to expand or collapse it.
 - Drag the player to the top bar and hold for two seconds. Release early or pull away to cancel. The title and controls settle beside Discord. Click the title to return to the last floating position or pull it down to place it elsewhere. Unlock the player first if its position is locked.
-- Use previous, play/pause and next to control the source app. Click the seek bar or drag and release to jump to a position.
-- Open **Settings → Music Player** to control visibility, hiding on pause, rotation, scrolling titles and artist names, initial view, position lock, size and cover tint. Right-click the player to hide it or reset its position and unlock it. The player waits 1.5 seconds through gaps between tracks before shrinking and fading away. **Reduce motion** keeps this delay but skips the exit animation, rotation, scrolling and animated resizing.
+- Use previous, play/pause and next to control the source app. The filled part of the bar shows elapsed time. Click or drag anywhere on it to seek, or focus it and use the arrow keys.
+- Open **Settings → Music Player** to control visibility, hiding on pause, scrolling titles and artist names, initial view, position lock, size and cover tint. Right-click the player to hide it or reset its position and unlock it. The player waits 1.5 seconds through gaps between tracks before shrinking and fading away. **Reduce motion** keeps this delay but skips the entrance and exit animations, scrolling and animated resizing.
 
 The player is enabled by default and hides when there is no active track. Lumio uses the Windows media session locally. It does not save track details or artwork. Minimizing Lumio, sending it to the tray or switching off the player stops monitoring and leaves playback in the source app alone.
 
