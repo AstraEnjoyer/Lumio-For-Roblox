@@ -9,7 +9,7 @@ public sealed record AssetPack(Guid Id, string Name, ModTarget Target = ModTarge
 public sealed record Shortcut(long Place, string Name);
 public sealed record MusicOptions(bool Enabled = true, bool HidePaused = false, bool Spin = true,
     bool Marquee = true, bool Expanded = false, bool Locked = false, int Size = 100, int Tint = 75,
-    double X = 1, double Y = 1);
+    double X = 1, double Y = 1, bool Docked = false);
 
 public sealed record Toolkit
 {

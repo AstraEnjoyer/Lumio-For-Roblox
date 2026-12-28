@@ -133,8 +133,10 @@
             <v:Glyph Kind="Search"/>
           </Button>
           </Grid>
-          <TextBlock Grid.Column="1" Name="Heading" Text="{Binding PageTitle}" TextTrimming="CharacterEllipsis" FontSize="26" FontWeight="SemiBold"
+          <Grid Grid.Column="1" Name="MusicSpace">
+            <TextBlock Name="Heading" Text="{Binding PageTitle}" TextTrimming="CharacterEllipsis" FontSize="26" FontWeight="SemiBold"
                      LetterSpacing="-0.8" VerticalAlignment="Center"/>
+          </Grid>
           <Button Grid.Column="2" Classes="icon" Command="{Binding OpenCommand}" CommandParameter="{x:Static c:Destination.Discord}"
                   ToolTip.Tip="Join Lumio on Discord" AutomationProperties.Name="Join Lumio on Discord">
             <PathIcon Width="20" Height="16"
