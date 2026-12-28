@@ -29,6 +29,7 @@ public partial class MusicPlayer : UserControl
     private double _open, _start;
     private long _spring, _last;
     private Point? _press;
+    private IPointer? _pointer;
     private Point _origin;
     internal event Action<double, double>? Moved;
     internal event Action<MediaAction, double>? Command;
@@ -41,6 +42,7 @@ public partial class MusicPlayer : UserControl
         Cover.RenderTransform = _spin;
         _title = new(TitlePort, Soft, Sharp, Title, BlurredTitle, Animate);
         _artist = new(ArtistPort, ArtistSoft, ArtistSharp, Artist, BlurredArtist, Animate);
+        Title.SizeChanged += (_, _) => AlignDock();
         Body.RenderTransform = _shrink;
         BackIcon.RenderTransform = new ScaleTransform(-1, 1);
         PlayIcon.RenderTransform = _play;
@@ -51,7 +53,12 @@ public partial class MusicPlayer : UserControl
         Shell.PointerPressed += Press;
         Shell.PointerMoved += Drag;
         Shell.PointerReleased += Release;
-        Shell.PointerCaptureLost += (_, _) => _press = null;
+        Shell.PointerCaptureLost += (_, _) =>
+        {
+            _press = null;
+            _pointer = null;
+            if (!_committed) CancelHold();
+        };
     }
 
     internal void Configure(MusicOptions options, bool reduced)
@@ -62,6 +69,7 @@ public partial class MusicPlayer : UserControl
             Place();
             return;
         }
+        if (!_landing) CancelHold();
         if (_options?.Expanded != options.Expanded) _expanded = options.Expanded;
         _options = options;
         _reduced = reduced;
@@ -121,10 +129,13 @@ public partial class MusicPlayer : UserControl
     private void Visibility()
     {
         IsVisible = _track != null && (_track.Playing || _options?.HidePaused == false);
-        if (IsVisible && _track is { Playing: true, Duration: > 0 }) _progress.Start();
+        if (Docked) AlignDock();
+        if (IsVisible && !Docked && _track is { Playing: true, Duration: > 0 }) _progress.Start();
         else _progress.Stop();
         if (!IsVisible)
         {
+            CancelHold();
+            _pointer?.Capture(null);
             _last = 0;
             ResetIcons();
             if (_spring != 0) Settle();
@@ -137,7 +148,7 @@ public partial class MusicPlayer : UserControl
 
     private void Progress()
     {
-        if (_track == null) return;
+        if (_track == null || Docked) return;
         var seconds = _track.At(DateTimeOffset.UtcNow);
         Seek.Show(_track.Duration > 0 ? seconds / _track.Duration : 0);
         if (_expanded) Elapsed.Text = Clock(Seek.Fraction * _track.Duration);
@@ -175,6 +186,7 @@ public partial class MusicPlayer : UserControl
     internal void Dismiss(Action completed)
     {
         if (_reduced || !IsVisible) { completed(); return; }
+        CancelHold();
         _exit = Stopwatch.GetTimestamp();
         _dismissed = completed;
         _blur.Radius = 0;
@@ -184,13 +196,14 @@ public partial class MusicPlayer : UserControl
 
     private void Press(object? sender, PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || Parent is not Canvas layer) return;
+        if (_committed || Dismissing || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || Parent is not Canvas layer) return;
         var point = e.GetPosition(Face);
         if (Previous.Bounds.Contains(point) || Next.Bounds.Contains(point) ||
-            PlayPause.Bounds.Contains(point) || Seek.Bounds.Contains(point)) return;
+            PlayPause.Bounds.Contains(point) || (!Docked && Seek.Bounds.Contains(point))) return;
         _moving = false;
         _press = e.GetPosition(layer);
         _origin = new(Canvas.GetLeft(this), Canvas.GetTop(this));
+        _pointer = e.Pointer;
         e.Pointer.Capture(Shell);
         e.Handled = true;
     }
@@ -203,9 +216,18 @@ public partial class MusicPlayer : UserControl
         if (_spring != 0) Settle();
         _moving = true;
         if (_options!.Locked) return;
+        if (_committed || Dismissing) return;
+        if (Docked)
+        {
+            if (delta.Y < 16) return;
+            DockRequested?.Invoke(false);
+            if (Docked) return;
+            _origin = new Point(start.X - Width * _scale.ScaleX / 2, start.Y - 32);
+        }
         var room = Room(layer);
         Canvas.SetLeft(this, Math.Clamp(_origin.X + delta.X, room.X, room.Right));
         Canvas.SetTop(this, Math.Clamp(_origin.Y + delta.Y, room.Y, room.Bottom));
+        CheckHold(layer);
     }
 
     private void Release(object? sender, PointerReleasedEventArgs e)
@@ -214,6 +236,13 @@ public partial class MusicPlayer : UserControl
         _press = null;
         e.Pointer.Capture(null);
         e.Handled = true;
+        if (_committed) return;
+        CancelHold();
+        if (Docked)
+        {
+            if (!_moving && !_options!.Locked) DockRequested?.Invoke(false);
+            return;
+        }
         if (_moving)
         {
             if (_options!.Locked) return;
@@ -236,6 +265,7 @@ public partial class MusicPlayer : UserControl
     internal void Place()
     {
         if (_options == null || Parent is not Canvas layer) return;
+        if (Docked) { AlignDock(); return; }
         _scale.ScaleX = _scale.ScaleY = Math.Min(_options.Size / 100d,
             Math.Max(.1, Math.Min((layer.Bounds.Width - 16) / 366, (layer.Bounds.Height - 16) / Math.Max(464, Height))));
         var room = Room(layer);
@@ -243,11 +273,12 @@ public partial class MusicPlayer : UserControl
         Canvas.SetTop(this, room.Y + room.Height * _options.Y);
     }
 
-    private bool Spin => _options?.Spin == true && _track?.Playing == true && !_expanded && Cover.Source != null;
+    private bool Spin => !Docked && _options?.Spin == true && _track?.Playing == true && !_expanded && Cover.Source != null;
     private void Animate()
     {
-        if (!IsVisible || _pending || _reduced ||
-            (_spring == 0 && _skip == 0 && _toggle == 0 && !Dismissing && !Spin && !_title.Active && !_artist.Active)) return;
+        if (!IsVisible || _pending) return;
+        bool motion = _spring != 0 || _skip != 0 || _toggle != 0 || Dismissing || Spin || _title.Active || _artist.Active;
+        if (_holdStart == 0 && (_reduced || !motion)) return;
         if (TopLevel.GetTopLevel(this) is not { } top) return;
         _pending = true;
         top.RequestAnimationFrame(Frame);
@@ -256,8 +287,10 @@ public partial class MusicPlayer : UserControl
     private void Frame(TimeSpan _)
     {
         _pending = false;
-        if (!IsVisible || _reduced) return;
+        if (!IsVisible) return;
         long now = Stopwatch.GetTimestamp();
+        if (_holdStart != 0) AdvanceHold(HoldClock.GetElapsedTime(_holdStart).TotalSeconds);
+        if (_reduced) { Animate(); return; }
         var dt = Math.Min(.05, Stopwatch.GetElapsedTime(_last, now).TotalSeconds);
         _last = now;
         if (_spring != 0)
@@ -307,7 +340,7 @@ public partial class MusicPlayer : UserControl
         _open = _expanded ? 1 : 0;
         LayoutPlayer();
         _title.Measure(!_reduced && _options!.Marquee);
-        _artist.Measure(!_reduced && _options!.Marquee);
+        _artist.Measure(!Docked && !_reduced && _options!.Marquee);
     }
 
     private sealed class Marquee
@@ -339,7 +372,7 @@ public partial class MusicPlayer : UserControl
         internal void Measure(bool enabled)
         {
             _enabled = enabled;
-            _label.MaxWidth = enabled ? double.PositiveInfinity : _port.Width;
+            _label.MaxWidth = enabled || double.IsNaN(_port.Width) ? double.PositiveInfinity : _port.Width;
             _label.TextTrimming = enabled ? TextTrimming.None : TextTrimming.CharacterEllipsis;
             _overflow = enabled ? Math.Max(0, _label.Bounds.Width - _port.Width) : 0;
             _soft.IsVisible = Active;
@@ -382,6 +415,8 @@ public partial class MusicPlayer : UserControl
 
     private void LayoutPlayer()
     {
+        SetDockAppearance();
+        if (Docked) { AlignDock(); return; }
         double t = Math.Clamp(_open, 0, 1);
         double Mix(double a, double b) => a + (b - a) * t;
         Width = Mix(366, 320);

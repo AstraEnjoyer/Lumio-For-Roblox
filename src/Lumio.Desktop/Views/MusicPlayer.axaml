@@ -18,18 +18,20 @@
     <Border Name="Shadow" BoxShadow="0 6 22 0 #40000000"/>
     <Border Name="Shell" ClipToBounds="True" Background="Transparent">
       <Grid>
-        <v:MusicGlass Name="Glass" IsHitTestVisible="False"/>
-        <Image Name="Wash" Stretch="UniformToFill" IsHitTestVisible="False"/>
-        <Border Background="#62090A13" IsHitTestVisible="False"/>
-        <Border Name="Shade" IsHitTestVisible="False">
-          <Border.Background>
-            <LinearGradientBrush StartPoint="10%,20%" EndPoint="95%,100%">
-              <GradientStop Offset="0" Color="#00000000"/>
-              <GradientStop Offset="0.6" Color="#48000000"/>
-              <GradientStop Offset="1" Color="#FF000000"/>
-            </LinearGradientBrush>
-          </Border.Background>
-        </Border>
+        <Grid Name="Backdrop">
+          <v:MusicGlass Name="Glass" IsHitTestVisible="False"/>
+          <Image Name="Wash" Stretch="UniformToFill" IsHitTestVisible="False"/>
+          <Border Background="#62090A13" IsHitTestVisible="False"/>
+          <Border Name="Shade" IsHitTestVisible="False">
+            <Border.Background>
+              <LinearGradientBrush StartPoint="10%,20%" EndPoint="95%,100%">
+                <GradientStop Offset="0" Color="#00000000"/>
+                <GradientStop Offset="0.6" Color="#48000000"/>
+                <GradientStop Offset="1" Color="#FF000000"/>
+              </LinearGradientBrush>
+            </Border.Background>
+          </Border>
+        </Grid>
         <Canvas Name="Face">
           <Grid Name="Sleeve" Background="#4DFFFFFF" IsHitTestVisible="False">
             <Image Name="Cover" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
@@ -73,5 +75,14 @@
         <Border Name="Rim" BorderBrush="#46FFFFFF" BorderThickness="1" IsHitTestVisible="False"/>
       </Grid>
     </Border>
+    <Grid Name="Hold" IsHitTestVisible="False" IsVisible="False">
+      <Border Name="Dim" Background="Black"/>
+      <Border Name="Halo" BorderThickness="5" Margin="1">
+        <Border.Effect><BlurEffect Radius="8"/></Border.Effect>
+      </Border>
+      <Border Name="Trace" BorderThickness="2"/>
+      <TextBlock Name="Prompt" Foreground="White" FontSize="15" FontWeight="SemiBold"
+                 HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    </Grid>
   </Grid>
 </UserControl>

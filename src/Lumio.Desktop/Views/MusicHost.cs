@@ -86,7 +86,14 @@ internal sealed class MusicHost(MainWindow window, MainViewModel model, Func<IMe
                 hide.Click += (_, _) => model.MusicEnabled = false;
                 _player = new MusicPlayer { ContextMenu = new ContextMenu { Items = { reset, hide } } };
                 _player.Moved += (x, y) => model.SetMusic(model.Music with { X = x, Y = y });
+                _player.DockRequested += dock => model.SetMusic(model.Music with { Docked = dock });
                 _player.Command += Send;
+                window.MusicSpace.SizeChanged += (_, _) => _player.AlignDock();
+                window.TopBar.SizeChanged += (_, _) => _player.AlignDock();
+                window.Heading.PropertyChanged += (_, e) =>
+                {
+                    if (e.Property == TextBlock.ForegroundProperty) _player.AlignDock();
+                };
                 window.FloatingLayer.Children.Add(_player);
                 _player.Configure(model.Music, model.ReducedMotion);
             }

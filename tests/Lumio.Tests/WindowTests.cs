@@ -27,6 +27,135 @@ public static class TestApp
 public class WindowTests : Fixture
 {
     [AvaloniaFact]
+    public async Task DockRestoresWithLongTitlesAndResetBringsBackThePlayer()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = false, ThemeIndex = 1 };
+        model.SetMusic(model.Music with { Docked = true, Locked = true, Expanded = true });
+        var window = new MainWindow(model) { Width = 720, Height = 590 };
+        var session = new TestMedia();
+        new MusicHost(window, model, () => session).Attach();
+        window.Show();
+        try
+        {
+            var publish = await session.Ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var song = new Playback("A very long song title that needs to keep scrolling in the top bar",
+                "Violet Ridge", true, 30, 100, DateTimeOffset.UtcNow, 1, true, true, true, true);
+            publish(song, true, TestCover());
+            Capture(window, "dock-restored");
+            var player = Assert.IsType<MusicPlayer>(Assert.Single(window.FloatingLayer.Children));
+            Assert.True(player.Docked);
+            Assert.True(player.Soft.IsVisible);
+            Assert.False(player.ArtistPort.IsVisible);
+            ClickAt(window, player.TitlePort);
+            Assert.True(model.Music.Docked);
+            model.ResetMusicPositionCommand.Execute(null);
+            Capture(window, "dock-reset");
+            Assert.False(player.Docked);
+            Assert.False(model.Music.Locked);
+            Assert.Equal(464, player.Height);
+            Assert.True(player.ArtistPort.IsVisible);
+            Assert.Equal(default, window.Heading.Margin);
+        }
+        finally { window.Close(); }
+    }
+
+    private sealed class HoldClock : TimeProvider
+    {
+        public long Now = 1;
+        public override long TimestampFrequency => 1000;
+        public override long GetTimestamp() => Now;
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MusicDockRequiresHoldAndCanBePulledOut(bool reduced)
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = reduced };
+        var window = new MainWindow(model) { Width = 1000, Height = 620 };
+        var session = new TestMedia();
+        new MusicHost(window, model, () => session).Attach();
+        window.Show();
+        try
+        {
+            var publish = await session.Ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var song = new Playback("Afterglow", "Violet Ridge", true, 30, 100, DateTimeOffset.UtcNow, 1, true, true, true, true);
+            publish(song, true, TestCover());
+            Capture(window, "dock-start");
+            var player = Assert.IsType<MusicPlayer>(Assert.Single(window.FloatingLayer.Children));
+            var clock = new HoldClock();
+            player.HoldClock = clock;
+            async Task Step(int milliseconds)
+            {
+                clock.Now += milliseconds;
+                await Task.Delay(35);
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+            }
+            var start = player.TranslatePoint(new Point(40, 40), window)!.Value;
+            var contact = new Point(112, 116);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(contact, RawInputModifiers.LeftMouseButton);
+            await Step(600);
+            Assert.True(player.Hold.IsVisible);
+            Assert.Equal("Hold it there to merge into top bar...", player.Prompt.Text);
+            window.MouseMove(start, RawInputModifiers.LeftMouseButton);
+            await Step(2200);
+            Assert.False(player.Hold.IsVisible);
+            Assert.False(model.Music.Docked);
+            window.MouseMove(contact, RawInputModifiers.LeftMouseButton);
+            await Step(1400);
+            Assert.Equal("Just a little longer...", player.Prompt.Text);
+            window.MouseUp(contact, MouseButton.Left);
+            await Step(900);
+            Assert.False(model.Music.Docked);
+            Assert.False(player.Hold.IsVisible);
+
+            window.MouseDown(contact, MouseButton.Left);
+            window.MouseMove(contact + new Vector(12, 0), RawInputModifiers.LeftMouseButton);
+            await Step(650);
+            if (!reduced) Capture(window, "dock-hold");
+            await Step(900);
+            if (!reduced) Capture(window, "dock-longer");
+            await Step(500);
+            window.MouseUp(contact + new Vector(12, 0), MouseButton.Left);
+            if (!reduced)
+            {
+                await Step(465);
+                Capture(window, "dock-melt");
+                await Step(335);
+                Capture(window, "dock-slide");
+                await Step(650);
+            }
+            Capture(window, "dock-finish");
+            Assert.True(player.Docked);
+            Assert.True(Store.Load().Tools.Music.Docked);
+            Assert.Single(window.FloatingLayer.Children);
+            Assert.False(player.Backdrop.IsVisible);
+            Assert.False(player.Seek.IsVisible);
+            Assert.Equal(song.Title, player.Title.Text);
+            ClickAt(window, player.Next);
+            for (int i = 0; i < 50 && session.Sent.IsEmpty; i++) await Task.Delay(20);
+            Assert.Contains((MediaAction.Next, 0d), session.Sent);
+            window.Width = 720;
+            Capture(window, "dock-small");
+            var right = window.MusicSpace.TranslatePoint(new Point(window.MusicSpace.Bounds.Width, 0), window.FloatingLayer)!.Value;
+            Assert.Equal(right.X - 10, Canvas.GetLeft(player) + player.Width, 1);
+            var grip = player.TitlePort.TranslatePoint(new Point(12, 10), window)!.Value;
+            var drop = grip + new Vector(-60, 190);
+            window.MouseDown(grip, MouseButton.Left);
+            window.MouseMove(drop, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(drop, MouseButton.Left);
+            Assert.False(model.Music.Docked);
+            Assert.True(player.Seek.IsVisible);
+            Assert.True(player.Backdrop.IsVisible);
+            Assert.Equal(366, player.Width);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public async Task MusicMarqueesSurviveDragAndWindowsTrackGapsCanBeInterrupted()
     {
         var model = new MainViewModel(Store, PlayerService) { ReducedMotion = false };
