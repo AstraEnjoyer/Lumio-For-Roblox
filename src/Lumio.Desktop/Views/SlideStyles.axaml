@@ -1,0 +1,37 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style Selector="Button.profilePicker">
+    <Setter Property="Height" Value="42"/><Setter Property="CornerRadius" Value="21"/>
+    <Setter Property="Padding" Value="16,0"/>
+  </Style>
+  <Style Selector="Button.featureAction">
+    <Setter Property="Background" Value="{DynamicResource Rail}"/>
+    <Setter Property="CornerRadius" Value="22"/>
+    <Setter Property="Height" Value="44"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+  </Style>
+  <Style Selector="Button.featureAction:pointerover"><Setter Property="Background" Value="{DynamicResource Hover}"/></Style>
+  <Style Selector="Button.slideArrow">
+    <Setter Property="Width" Value="44"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="Background" Value="#55000000"/>
+    <Setter Property="BorderBrush" Value="#42FFFFFF"/>
+  </Style>
+  <Style Selector="Window.motion Button.slideArrow">
+    <Setter Property="Opacity" Value="0"/>
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.32" Easing="CubicEaseOut"/>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.14" Easing="CubicEaseOut"/>
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.slideArrow:pointerover"><Setter Property="Background" Value="#88000000"/></Style>
+  <Style Selector="Window.motion Grid.hint Button.slideArrow, Window.motion Button.slideArrow.near, Window.motion Button.slideArrow:focus-visible, Window.motion Button.slideArrow:pointerover, Window.motion Button.slideArrow:pressed">
+    <Setter Property="Opacity" Value="1"/>
+  </Style>
+  <Style Selector="Window.motion Button.slideArrow:pressed"><Setter Property="RenderTransform" Value="scale(0.92)"/></Style>
+  <Style Selector="TextBlock#PickerLabel"><Setter Property="MaxWidth" Value="130"/></Style>
+  <Style Selector="Window.small TextBlock#PickerLabel"><Setter Property="MaxWidth" Value="88"/></Style>
+</Styles>

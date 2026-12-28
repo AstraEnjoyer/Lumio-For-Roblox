@@ -38,6 +38,7 @@ public interface IBootstrapper
     bool IsRunning();
     long[] RecentPlaces();
     void OpenGame(long placeId);
+    void Configure(Player player, Graphics graphics, Toolkit tools, string directory);
     void Join(Player player, long placeId, Guid? server);
     void Open(Destination destination);
     void Launch(Player player, Graphics graphics);

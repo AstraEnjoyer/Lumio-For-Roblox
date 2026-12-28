@@ -439,6 +439,61 @@ public class WindowTests : Fixture
         finally { window.Close(); }
     }
 
+    [AvaloniaFact]
+    public async Task DetailsPickerAppliesTheSelectedProfileAndGalleryTracksNavigation()
+    {
+        PlayerService.SupportsPlayer = true;
+        PlayerService.Installation = new Player("version-test");
+        var model = new MainViewModel(Store, PlayerService, new GalleryGames()) { ReducedMotion = true, Minimize = false };
+        var window = new MainWindow(model);
+        window.Show();
+        try
+        {
+            var card = model.Browse.Catalog.First();
+            card.Open.Execute(null);
+            var game = Assert.IsType<ExperienceViewModel>(model.Experience);
+            await game.Pending;
+            var page = window.ExperienceView;
+            Capture(window, "details-wide");
+            Assert.True(page.SlideControls.IsEffectivelyVisible);
+            Assert.Equal((2, 0), page.GalleryMeter.Position);
+            Assert.DoesNotContain(page.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == game.Counter);
+            ClickControl(window, "Next game image");
+            Assert.Equal((2, 1), page.GalleryMeter.Position);
+            ClickControl(window, "Next game image");
+            Assert.Equal((2, 0), page.GalleryMeter.Position);
+            ClickControl(window, "Previous game image");
+            Assert.Equal((2, 1), page.GalleryMeter.Position);
+            var centre = page.Artwork.TranslatePoint(new Rect(page.Artwork.Bounds.Size).Center, window)!.Value;
+            window.MouseMove(centre);
+            window.MouseWheel(centre, new Vector(0, -1), RawInputModifiers.Shift);
+            Assert.Equal((2, 0), page.GalleryMeter.Position);
+
+            Assert.Same(model, page.Selector.DataContext);
+            ClickControl(window, "Choose launch profile");
+            var flyout = Assert.IsType<Flyout>(page.Selector.Picker.Flyout);
+            Assert.True(flyout.IsOpen);
+            var menu = Assert.IsAssignableFrom<Control>(flyout.Content);
+            var popup = TopLevel.GetTopLevel(menu)!;
+            popup.UpdateLayout();
+            var option = menu.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Performance");
+            ClickAt(popup, option.FindAncestorOfType<Button>()!);
+            Assert.False(flyout.IsOpen);
+            Assert.Equal("Performance", Store.Load().Current.Name);
+            Assert.Equal("Performance", page.Selector.PickerLabel.Text);
+            Assert.Equal("Performance", window.HomeView.Selector.PickerLabel.Text);
+            window.Width = 720;
+            window.Height = 590;
+            Capture(window, "details-compact");
+            Assert.True(page.Selector.IsEffectivelyVisible);
+            ClickControl(window, "Play experience");
+            if (game.PlayCommand.ExecutionTask is { } task) await task;
+            Assert.Equal(Profile.Create(Preset.Performance).Graphics, PlayerService.Configured);
+            Assert.Equal(card.Game.PlaceId, PlayerService.Joined?.Place);
+        }
+        finally { window.Close(); }
+    }
+
     private sealed class GalleryGames : IDiscovery
     {
         public Task<GameDetails[]> FetchAsync(Game[] games, CancellationToken token) =>
@@ -711,6 +766,7 @@ public class WindowTests : Fixture
             ClickControl(window, "View featured game");
             Assert.Equal(91L, model.Experience?.Place);
             Capture(window, "game-statistics");
+            Assert.False(window.ExperienceView.SlideControls.IsVisible);
             foreach (var kind in new[] { "Playing", "Visits", "Players" })
                 Assert.Contains(window.ExperienceView.Stats.GetVisualDescendants().OfType<Glyph>(), icon => icon.Kind == kind);
             Press(window, PhysicalKey.Escape);

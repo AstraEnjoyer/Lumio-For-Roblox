@@ -32,41 +32,7 @@
         </DataTemplate>
   </UserControl.Resources>
   <UserControl.Styles>
-    <Style Selector="Button.profilePicker">
-      <Setter Property="Height" Value="42"/><Setter Property="CornerRadius" Value="21"/>
-      <Setter Property="Padding" Value="16,0"/>
-    </Style>
-    <Style Selector="Button.featureAction">
-      <Setter Property="Background" Value="{DynamicResource Rail}"/>
-      <Setter Property="CornerRadius" Value="22"/>
-      <Setter Property="Height" Value="44"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
-    </Style>
-    <Style Selector="Button.featureAction:pointerover"><Setter Property="Background" Value="{DynamicResource Hover}"/></Style>
-    <Style Selector="Button.slideArrow">
-      <Setter Property="Width" Value="44"/>
-      <Setter Property="Padding" Value="0"/>
-      <Setter Property="HorizontalContentAlignment" Value="Center"/>
-      <Setter Property="Background" Value="#55000000"/>
-      <Setter Property="BorderBrush" Value="#42FFFFFF"/>
-    </Style>
-    <Style Selector="Window.motion Button.slideArrow">
-      <Setter Property="Opacity" Value="0"/>
-      <Setter Property="Transitions">
-        <Transitions>
-          <DoubleTransition Property="Opacity" Duration="0:0:0.32" Easing="CubicEaseOut"/>
-          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.14" Easing="CubicEaseOut"/>
-        </Transitions>
-      </Setter>
-    </Style>
-    <Style Selector="Button.slideArrow:pointerover"><Setter Property="Background" Value="#88000000"/></Style>
-    <Style Selector="Window.motion Grid.hint Button.slideArrow, Window.motion Button.slideArrow.near, Window.motion Button.slideArrow:focus-visible, Window.motion Button.slideArrow:pointerover, Window.motion Button.slideArrow:pressed">
-      <Setter Property="Opacity" Value="1"/>
-    </Style>
-    <Style Selector="Window.motion Button.slideArrow:pressed"><Setter Property="RenderTransform" Value="scale(0.92)"/></Style>
-    <Style Selector="TextBlock#PickerLabel"><Setter Property="MaxWidth" Value="130"/></Style>
-    <Style Selector="Window.small TextBlock#PickerLabel"><Setter Property="MaxWidth" Value="88"/></Style>
+    <StyleInclude Source="/Views/SlideStyles.axaml"/>
     <Style Selector="TextBlock#GameTitle"><Setter Property="FontSize" Value="56"/></Style>
     <Style Selector="Window.small TextBlock#GameTitle"><Setter Property="FontSize" Value="40"/></Style>
     <Style Selector="Window.short TextBlock#GameTitle"><Setter Property="FontSize" Value="38"/></Style>
@@ -158,44 +124,7 @@
               <TextBlock Text="Play" FontSize="16" VerticalAlignment="Center"/>
             </StackPanel>
           </Button>
-          <Button Name="Picker" Classes="profilePicker featureAction" ToolTip.Tip="Choose launch profile" AutomationProperties.Name="Choose launch profile">
-            <StackPanel Orientation="Horizontal" Spacing="9">
-              <v:Glyph Kind="Layers" Classes="small"/>
-              <TextBlock Name="PickerLabel" Text="{Binding ActiveName}" TextTrimming="CharacterEllipsis"/>
-              <v:Glyph Kind="Down" Classes="small"/>
-            </StackPanel>
-            <Button.Flyout>
-              <Flyout Placement="BottomEdgeAlignedLeft" HorizontalOffset="-9">
-                <StackPanel Width="218" Spacing="4">
-                  <Grid>
-                    <ScrollViewer MaxHeight="230">
-                      <ItemsControl ItemsSource="{Binding Choices}">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="vm:ProfileChoice">
-                            <Button Classes="flat menuChoice" RenderTransform="scale(1)" Classes.current="{Binding Selected}" Command="{Binding Select}" Click="HidePicker" HorizontalAlignment="Stretch"
-                                    HorizontalContentAlignment="Stretch" MinWidth="170">
-                              <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                <v:Glyph Grid.Column="1" Kind="Check" IsVisible="{Binding Selected}" Foreground="{DynamicResource Accent}"/>
-                              </Grid>
-                            </Button>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                    </ScrollViewer>
-                    <v:ScrollEdges/>
-                  </Grid>
-                  <Border Classes="rule"/>
-                  <Button Classes="flat menuChoice" RenderTransform="scale(1)" Click="HidePicker" Command="{Binding LaunchCommand}"
-                          IsEnabled="{Binding CanLaunch}" Content="{Binding LaunchLabel}"/>
-                  <Button Classes="flat menuChoice" RenderTransform="scale(1)" Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:Section.Profiles}"
-                          Click="HidePicker">
-                    <StackPanel Orientation="Horizontal" Spacing="10"><v:Glyph Kind="Layers" Classes="small"/><TextBlock Text="Manage profiles" VerticalAlignment="Center"/></StackPanel>
-                  </Button>
-                </StackPanel>
-              </Flyout>
-            </Button.Flyout>
-          </Button>
+          <v:LaunchPicker Name="Selector"/>
           <Button Name="ViewGame" Classes="featureAction" IsVisible="False" Width="44" Padding="0" HorizontalContentAlignment="Center"
                   ToolTip.Tip="Game details and servers" AutomationProperties.Name="View featured game">
             <v:Glyph Kind="Info"/>

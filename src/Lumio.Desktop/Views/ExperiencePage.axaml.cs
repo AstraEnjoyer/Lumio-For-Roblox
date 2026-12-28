@@ -1,10 +1,27 @@
 using Avalonia.Controls;
+using Avalonia.Input;
+using Lumio.Desktop.ViewModels;
 
 namespace Lumio.Desktop.Views;
 
 public partial class ExperiencePage : UserControl
 {
-    public ExperiencePage() => this.LoadOnFirstShow(() => InitializeComponent());
+    private readonly SlideNavigation _slides = new();
+
+    public ExperiencePage() => this.LoadOnFirstShow(() =>
+    {
+        InitializeComponent();
+        _slides.Attach(SlideControls);
+        SlideControls.PointerMoved += (_, e) => SlideNavigation.Track(Previous, Next, e.GetPosition(SlideControls));
+        SlideControls.PointerExited += (_, _) => SlideNavigation.Track(Previous, Next, null);
+    });
+
+    internal bool SlideWheel(PointerWheelEventArgs e)
+    {
+        if (DataContext is not ExperienceViewModel { HasGallery: true } game || !Artwork.IsPointerOver) return false;
+        return _slides.Wheel(e, direction =>
+            (direction > 0 ? game.NextImageCommand : game.PreviousImageCommand).Execute(null));
+    }
 
     internal void Enter()
     {

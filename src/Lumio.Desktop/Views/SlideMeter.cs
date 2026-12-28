@@ -7,6 +7,21 @@ namespace Lumio.Desktop.Views;
 /// <summary>The active dot stretches into an eight-second progress track.</summary>
 public sealed class SlideMeter : TemplatedControl
 {
+    public static readonly StyledProperty<(int Count, int Index)> PositionProperty =
+        AvaloniaProperty.Register<SlideMeter, (int, int)>(nameof(Position));
+
+    public (int Count, int Index) Position
+    {
+        get => GetValue(PositionProperty);
+        set => SetValue(PositionProperty, value);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == PositionProperty) Show(Position.Count, Position.Index, 1);
+    }
+
     private int _count, _index;
     private double _progress;
     static SlideMeter() => AffectsRender<SlideMeter>(ForegroundProperty);

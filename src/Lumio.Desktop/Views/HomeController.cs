@@ -13,7 +13,7 @@ internal sealed class HomeController(MainWindow window, MainViewModel model)
     private readonly DispatcherTimer _slideshow = new() { Interval = TimeSpan.FromMilliseconds(80) };
     private bool _slideshowEligible;
     private long _lastSlideTick;
-    private bool _hintShown;
+    private readonly SlideNavigation _slides = new();
     private readonly TranslateTransform _featureShift = new(), _gridShift = new();
     private readonly HomeBackdrop _backdrop = new(window, model);
     private bool _refreshQueued;
@@ -53,20 +53,7 @@ internal sealed class HomeController(MainWindow window, MainViewModel model)
         window.HomeView.FeatureCopy.RenderTransform = _featureShift;
         window.HomeView.Library.RenderTransform = _gridShift;
         window.HomeView.Front.SizeChanged += (_, _) => SizeHero();
-        var hint = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.4) };
-        hint.Tick += (_, _) =>
-        {
-            hint.Stop();
-            window.HomeView.SlideControls.Classes.Remove("hint");
-        };
-        window.Closed += (_, _) => hint.Stop();
-        window.HomeView.SlideControls.PropertyChanged += (_, e) =>
-        {
-            if (e.Property != Visual.IsVisibleProperty || !window.HomeView.SlideControls.IsVisible || _hintShown) return;
-            _hintShown = true;
-            window.HomeView.SlideControls.Classes.Add("hint");
-            hint.Start();
-        };
+        _slides.Attach(window.HomeView.SlideControls);
         window.AddHandler(InputElement.PointerMovedEvent, (_, e) =>
         {
             if (model.Home && !model.ViewingGame && !window.HomeView.InHistory && window.HomeView.SlideControls.IsHitTestVisible)
@@ -89,7 +76,7 @@ internal sealed class HomeController(MainWindow window, MainViewModel model)
             if (!window.LiveHome || !window.IsActive || model.AwaitingLaunch || window.HomeView.Paused ||
                 window.HomeView.Previous.IsPressed || window.HomeView.Next.IsPressed ||
                 window.HomeView.Actions.IsPointerOver || window.HomeView.Actions.IsKeyboardFocusWithin ||
-                window.HomeView.Picker.Flyout?.IsOpen == true || !window.SidebarCollapsed) return;
+                window.HomeView.Selector.Picker.Flyout?.IsOpen == true || !window.SidebarCollapsed) return;
             window.HomeView.UpdateMeter(false, Math.Min(seconds, .25));
             if (window.HomeView.Progress >= 1) Advance(1);
         };
@@ -176,23 +163,9 @@ internal sealed class HomeController(MainWindow window, MainViewModel model)
         window.ScheduleThumbnails();
     }
 
-    private long _lastSwipe;
-    internal bool SlideWheel(PointerWheelEventArgs e)
-    {
-        if (window.HomeView.InHistory || !model.Home || model.ViewingGame || !window.HomeView.HasFeature ||
-            !window.HomeView.Rotation.Multiple || window.Scroll.Offset.Y > 1 ||
-            e.KeyModifiers is not (KeyModifiers.None or KeyModifiers.Shift)) return false;
-        if (e.KeyModifiers == KeyModifiers.None && Math.Abs(e.Delta.X) <= Math.Abs(e.Delta.Y)) return false;
-        double delta = e.KeyModifiers == KeyModifiers.Shift && e.Delta.X == 0 ? e.Delta.Y : e.Delta.X;
-        if (delta == 0) return false;
-        e.Handled = true;
-        // A precision trackpad emits many wheel events, including an inertia tail.
-        var now = Stopwatch.GetTimestamp();
-        var newGesture = _lastSwipe == 0 || Stopwatch.GetElapsedTime(_lastSwipe, now).TotalMilliseconds > 180;
-        _lastSwipe = now;
-        if (newGesture || e.KeyModifiers == KeyModifiers.Shift) Advance(-Math.Sign(delta));
-        return true;
-    }
+    internal bool SlideWheel(PointerWheelEventArgs e) =>
+        !window.HomeView.InHistory && model.Home && !model.ViewingGame && window.HomeView.HasFeature &&
+        window.HomeView.Rotation.Multiple && window.Scroll.Offset.Y <= 1 && _slides.Wheel(e, Advance);
 
     private void Advance(int direction)
     {
