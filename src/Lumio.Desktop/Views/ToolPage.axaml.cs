@@ -60,7 +60,7 @@ public partial class ToolPage : UserControl
 
     private void OnEdited(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(Model.ColourA) or nameof(Model.ColourB) or nameof(Model.Pointer) or nameof(Model.Shift))
+        if (e.PropertyName is nameof(Model.CursorStart) or nameof(Model.CursorEnd) or nameof(Model.Pointer) or nameof(Model.Shift))
             RenderPreview();
     }
 
@@ -71,7 +71,7 @@ public partial class ToolPage : UserControl
         catch (InvalidDataException) { /* Incomplete hex colour. Keep the last valid preview. */ }
         void Draw(Image image, int shape)
         {
-            using var data = new MemoryStream(CursorArt.Render(shape, Model.ColourA, Model.ColourB));
+            using var data = new MemoryStream(CursorArt.Render(shape, Model.CursorStart, Model.CursorEnd));
             image.RenderTransform = shape == 0 ? new TranslateTransform(-14, -21) : null;
             var previous = image.Source;
             image.Source = new Bitmap(data);

@@ -163,7 +163,8 @@ public sealed class AssetLibrary(string directory)
 
     private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
-    public void Apply(string build, IEnumerable<AssetPack> packs, ModTarget app)
+    public void Apply(string build, IEnumerable<AssetPack> packs, ModTarget app,
+        Func<ThemedCursor, Dictionary<string, byte[]>>? renderCursor = null)
     {
         var root = Path.Combine(directory, "asset-backups", Path.GetFileName(Path.TrimEndingDirectorySeparator(build)));
         var journal = Path.Combine(root, "changes.json");
@@ -172,7 +173,12 @@ public sealed class AssetLibrary(string directory)
         foreach (var pack in packs.Where(p => p.Enabled && (p.Target == app || p.Target == ModTarget.Both)))
         {
             using var stream = File.OpenRead(PackPath(pack.Id));
-            foreach (var (key, data) in ReadPack(stream))
+            var files = ReadPack(stream);
+            // Resolve the current accent without modifying the saved ZIP or changing pack priority.
+            if (pack.Cursor is { } cursor && renderCursor != null)
+                foreach (var (path, image) in renderCursor(cursor))
+                    if (files.ContainsKey(path)) files[path] = image;
+            foreach (var (key, data) in files)
             {
                 if ((size += data.Length) > 128 * 1024 * 1024) throw new InvalidDataException("Active packs exceed 128 MB.");
                 desired[key] = data;

@@ -1844,6 +1844,86 @@ public class WindowTests : Fixture
     }
 
     [AvaloniaFact]
+    public void CursorPickerPreservesManualColoursAndThemePacksFollowTheAccent()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = true, Pointer = 2 };
+        var window = new MainWindow(model);
+        window.Show();
+        try
+        {
+            Click(window, "Customize");
+            Capture(window, "cursor-manual");
+            var editors = window.GetVisualDescendants().OfType<CursorColour>().ToArray();
+            Assert.Equal(2, editors.Length);
+            ClickControl(window, "Pick start colour");
+            Assert.True(editors[0].Swatch.Flyout!.IsOpen);
+            editors[0].Red.Value = 20;
+            editors[0].Green.Value = 186;
+            editors[0].Blue.Value = 99;
+            Assert.Equal("#14BA63", model.ColourA);
+            var popup = TopLevel.GetTopLevel(editors[0].Red)!;
+            popup.UpdateLayout();
+            if (Environment.GetEnvironmentVariable("LUMIO_CAPTURE_DIR") is { } dir)
+            {
+                using var image = popup.CaptureRenderedFrame();
+                image?.Save(Path.Combine(dir, "cursor-picker.png"));
+            }
+            ClickAt(popup, editors[0].Accept);
+            Assert.False(editors[0].Swatch.Flyout!.IsOpen);
+            window.Width = 720;
+            window.Height = 590;
+            Dispatcher.UIThread.RunJobs();
+            Capture(window, "cursor-compact");
+            window.Width = 1200;
+            window.Height = 820;
+            Click(window, "Use one colour");
+            Assert.Equal("#14BA63", model.ColourB);
+            editors[1].GetVisualDescendants().OfType<TextBox>().Single().Text = "#AE3399";
+            Assert.Equal("#AE3399", model.ColourB);
+            Click(window, "Save cursor set");
+            var manual = Assert.Single(Store.Load().Tools.Packs);
+            Assert.Null(manual.Cursor);
+            ClickControl(window, "Match theme colour");
+            Assert.True(model.MatchCursorTheme);
+            Assert.False(editors[0].IsEffectivelyVisible);
+            Capture(window, "cursor-theme");
+            Click(window, "Save cursor set");
+            var saved = Store.Load().Tools;
+            Assert.True(saved.MatchCursorTheme);
+            var themed = saved.Packs.Last();
+            Assert.Equal(new ThemedCursor(2, 3), themed.Cursor);
+            model.SetHighlightCommand.Execute(Highlight.Rose);
+            Assert.Equal("#DA4780", model.CursorStart);
+            Assert.Equal(model.CursorStart, model.CursorEnd);
+            var library = new AssetLibrary(Root);
+            var build = Path.Combine(Root, "version-test");
+            var expected = Lumio.Desktop.Services.CursorArt.Set(2, 3, "#DA4780", "#DA4780");
+            foreach (var path in expected.Keys)
+            {
+                var file = Path.Combine(build, path);
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllText(file, "original");
+            }
+            library.Apply(build, saved.Packs, ModTarget.Player, model.RenderCursor);
+            foreach (var (path, bytes) in expected)
+                Assert.Equal(bytes, File.ReadAllBytes(Path.Combine(build, path)));
+            model.Themes.Single(t => t.Family.Name == ColourScheme.Mono).Choose.Execute(null);
+            Assert.Equal(model.Dark ? "#FAFAFA" : "#101010", model.CursorStart);
+            library.Apply(build, [themed, manual], ModTarget.Player, model.RenderCursor);
+            Assert.Equal(Lumio.Desktop.Services.CursorArt.Render(2, "#14BA63", "#AE3399"),
+                File.ReadAllBytes(Path.Combine(build, AssetLibrary.Arrow)));
+            ClickControl(window, "Match theme colour");
+            Assert.Equal("#14BA63", model.CursorStart);
+            Assert.Equal("#AE3399", model.CursorEnd);
+            var reopened = new MainViewModel(Store, PlayerService);
+            Assert.False(reopened.MatchCursorTheme);
+            Assert.Equal(model.CursorStart, reopened.CursorStart);
+            Assert.Equal(model.CursorEnd, reopened.CursorEnd);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void AdvancedOverlayReturnsToPriorPageAndGlobalSettingsPersist()
     {
         var model = new MainViewModel(Store, PlayerService) { ReducedMotion = true };

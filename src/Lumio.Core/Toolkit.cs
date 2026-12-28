@@ -1,7 +1,11 @@
 namespace Lumio.Core;
 
 public enum ModTarget { Player, Studio, Both }
-public sealed record AssetPack(Guid Id, string Name, ModTarget Target = ModTarget.Player, bool Enabled = true);
+public sealed record ThemedCursor(int Pointer, int Shift);
+public sealed record AssetPack(Guid Id, string Name, ModTarget Target = ModTarget.Player, bool Enabled = true)
+{
+    public ThemedCursor? Cursor { get; init; }
+}
 public sealed record Shortcut(long Place, string Name);
 public sealed record Toolkit
 {
@@ -11,6 +15,9 @@ public sealed record Toolkit
     public string Channel { get; init; } = "LIVE";
     public string StudioBuild { get; init; } = "";
     public string PlayerBuild { get; init; } = "";
+    public bool MatchCursorTheme { get; init; }
+    public string CursorStart { get; init; } = "#FFFFFF";
+    public string CursorEnd { get; init; } = "#9577FF";
     public bool ApplyProfile { get; init; } = true;
     public bool ApplyMods { get; init; } = true;
     public bool ConfirmLaunch { get; init; }
@@ -34,9 +41,13 @@ public sealed record Toolkit
     public static bool Identifier(string? value) => value is { Length: > 0 and <= 80 }
         && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
-    public bool Valid() => DailySeconds != null && DailySeconds.Values.All(seconds => seconds >= 0 && seconds <= Seconds)
+    public static bool IsColour(string? value) =>
+        value is { Length: 7 } && value[0] == '#' && value.AsSpan(1).IndexOfAnyExcept("0123456789abcdefABCDEF") < 0;
+
+    public bool Valid() => IsColour(CursorStart) && IsColour(CursorEnd) && DailySeconds != null && DailySeconds.Values.All(seconds => seconds >= 0 && seconds <= Seconds)
         && Globals != null && PlayerOptions.Valid(PlayerOptions.Globals, Globals)
-        && Packs is { Length: <= 100 } && Packs.All(p => p is { Name.Length: > 0 and <= 100 } && Enum.IsDefined(p.Target))
+        && Packs is { Length: <= 100 } && Packs.All(p => p is { Name.Length: > 0 and <= 100 } && Enum.IsDefined(p.Target)
+            && p.Cursor is null or { Pointer: >= 0 and <= 3, Shift: >= 0 and <= 3 })
         && Packs.DistinctBy(p => p.Id).Count() == Packs.Length
         && Shortcuts != null && Shortcuts.All(s => s is { Place: > 0, Name.Length: > 0 and <= 120 })
         && Identifier(Channel) && (StudioBuild == "" || Identifier(StudioBuild)) && (PlayerBuild == "" || Identifier(PlayerBuild))

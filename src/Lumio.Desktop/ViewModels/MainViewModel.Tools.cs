@@ -348,7 +348,7 @@ public sealed partial class MainViewModel
     [RelayCommand] private Task Studio(string action) => ToolAction(async () =>
     {
         var snapshot = Tools;
-        await Task.Run(() => Bootstrapper.Studio(_store.Folder, snapshot, action == "restore"));
+        await Task.Run(() => Bootstrapper.Studio(_store.Folder, snapshot, action == "restore", RenderCursor));
     }, action == "restore" ? "Studio assets restored." : "Started Studio.");
 
     [RelayCommand] private Task OpenFolder(string kind) => ToolAction(() =>
@@ -387,6 +387,10 @@ public sealed partial class MainViewModel
             PreferenceStore.Export(Path.Combine(_store.Folder, "before-restore.json"), _preferences);
             if (!Commit(next)) return Task.CompletedTask;
             foreach (var choice in Themes) choice.Selected = choice.Family.Name == next.Scheme;
+            ColourA = Tools.CursorStart;
+            ColourB = Tools.CursorEnd;
+            OnPropertyChanged(nameof(MatchCursorTheme));
+            NotifyCursorColours();
             if (!ShowRecent) Browse.SetRecent([]);
             Browse.Personalize = Personalize;
             _sessionStart = null;
