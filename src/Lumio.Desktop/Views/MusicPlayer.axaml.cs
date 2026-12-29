@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -18,6 +19,7 @@ public partial class MusicPlayer : UserControl
     private readonly ScaleTransform _play = new(), _pause = new(), _shrink = new();
     private readonly BlurEffect _blur = new();
     private long _entry, _exit, _skip, _toggle;
+    private long _seekStarted;
     private double _pauseStart;
     private Action? _dismissed;
     internal bool Dismissing => _exit != 0;
@@ -32,7 +34,7 @@ public partial class MusicPlayer : UserControl
     private Point _origin;
     internal event Action<double, double>? Moved;
     internal event Action<MediaAction, double>? Command;
-    internal bool Expanded => _expanded;
+    internal bool Expanded => !Docked && _expanded;
 
     public MusicPlayer()
     {
@@ -45,7 +47,17 @@ public partial class MusicPlayer : UserControl
         BackIcon.RenderTransform = new ScaleTransform(-1, 1);
         PlayIcon.RenderTransform = _play;
         PauseIcon.RenderTransform = _pause;
-        Seek.Seek += fraction => Command?.Invoke(MediaAction.Seek, fraction * (_track?.Duration ?? 0));
+        Seek.PreviewChanged += fraction =>
+        {
+            if (_expanded && _track != null) Elapsed.Text = FormatTime(fraction * _track.Duration);
+        };
+        Seek.Seek += fraction =>
+        {
+            if (_track is not { Seek: true } track) return;
+            _seekStarted = Clock.GetTimestamp();
+            _progress.Start();
+            Command?.Invoke(MediaAction.Seek, fraction * track.Duration);
+        };
         _progress.Tick += (_, _) => Progress();
         DetachedFromVisualTree += (_, _) => _progress.Stop();
         Shell.PointerPressed += Press;
@@ -55,7 +67,8 @@ public partial class MusicPlayer : UserControl
         {
             _press = null;
             _pointer = null;
-            if (!_committed) CancelHold();
+            ReleaseCue();
+            Withdraw();
         };
     }
 
@@ -67,8 +80,13 @@ public partial class MusicPlayer : UserControl
             Place();
             return;
         }
-        if (!_landing) CancelHold();
-        if (_options?.Expanded != options.Expanded) _expanded = options.Expanded;
+        if (!_landing) ResetDockMotion();
+        if (_preview && !options.Docked)
+        {
+            _preview = false;
+            _expanded = options.Expanded;
+        }
+        if (!_preview && _options?.Expanded != options.Expanded) _expanded = options.Expanded;
         _options = options;
         _reduced = reduced;
         if (reduced)
@@ -96,13 +114,14 @@ public partial class MusicPlayer : UserControl
             _artist.Reset();
             Title.Text = BlurredTitle.Text = state?.Title;
             Artist.Text = BlurredArtist.Text = state?.Artist;
-            ToolTip.SetTip(this, state?.Title);
+            AutomationProperties.SetName(this, state?.Title ?? "Now playing");
         }
         if (!_reduced && IsVisible && state != null && _track?.Playing != state.Playing)
         {
             _pauseStart = PauseIcon.Opacity;
             _toggle = Clock.GetTimestamp();
         }
+        if (_track != state) _seekStarted = 0;
         _track = state;
         Cover.Source = art?.Cover;
         Mist.Source = Wash.Source = art?.Frost;
@@ -133,11 +152,20 @@ public partial class MusicPlayer : UserControl
             Reveal(1);
         }
         if (Docked) AlignDock();
-        if (IsVisible && !Docked && _track is { Playing: true, Duration: > 0 }) _progress.Start();
-        else _progress.Stop();
+        if (IsVisible && !Docked && (_seekStarted != 0 || _track is { Playing: true, Duration: > 0 })) _progress.Start();
+        else
+        {
+            _seekStarted = 0;
+            _progress.Stop();
+        }
         if (!IsVisible)
         {
-            CancelHold();
+            ResetDockMotion();
+            if (_preview)
+            {
+                _preview = false;
+                Settle();
+            }
             _pointer?.Capture(null);
             _last = 0;
             ResetIcons();
@@ -152,6 +180,18 @@ public partial class MusicPlayer : UserControl
     private void Progress()
     {
         if (_track == null || Docked) return;
+        // A timer tick can arrive before Windows reports the requested position.
+        // Keep the preview until the session changes, with a bound for failed seeks.
+        if (_seekStarted != 0)
+        {
+            if (Clock.GetElapsedTime(_seekStarted).TotalSeconds < 1)
+            {
+                if (_expanded) Elapsed.Text = FormatTime(Seek.Fraction * _track.Duration);
+                return;
+            }
+            _seekStarted = 0;
+            if (!_track.Playing) _progress.Stop();
+        }
         var seconds = _track.At(DateTimeOffset.UtcNow);
         Seek.Show(_track.Duration > 0 ? seconds / _track.Duration : 0);
         if (_expanded) Elapsed.Text = FormatTime(Seek.Fraction * _track.Duration);
@@ -205,7 +245,7 @@ public partial class MusicPlayer : UserControl
     internal void Dismiss(Action completed)
     {
         if (_reduced || !IsVisible) { completed(); return; }
-        CancelHold();
+        ResetDockMotion();
         FinishEntry();
         _exit = Clock.GetTimestamp();
         _dismissed = completed;
@@ -216,11 +256,17 @@ public partial class MusicPlayer : UserControl
 
     private void Press(object? sender, PointerPressedEventArgs e)
     {
-        if (_committed || Dismissing || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || Parent is not Canvas layer) return;
+        if (InFlight || Dismissing || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || Parent is not Canvas layer) return;
         var point = e.GetPosition(Face);
         if ((CollapsePlayer.IsVisible && CollapsePlayer.Bounds.Contains(point)) ||
             Previous.Bounds.Contains(point) || Next.Bounds.Contains(point) ||
             PlayPause.Bounds.Contains(point) || (!Docked && Seek.Bounds.Contains(point))) return;
+        if (Docked && !_options!.Locked)
+        {
+            _pressedAt = Clock.GetTimestamp();
+            _cueRelease = 0;
+            Animate();
+        }
         _moving = false;
         _press = e.GetPosition(layer);
         _origin = new(Canvas.GetLeft(this), Canvas.GetTop(this));
@@ -236,19 +282,19 @@ public partial class MusicPlayer : UserControl
         if (!_moving && Math.Abs(delta.X) + Math.Abs(delta.Y) < 5) return;
         if (_spring != 0) Settle();
         _moving = true;
-        if (_options!.Locked) return;
-        if (_committed || Dismissing) return;
+        if (_options!.Locked || _preview || Dismissing || (InFlight && _transfer != Transfer.Pull)) return;
         if (Docked)
         {
-            if (delta.Y < 16) return;
-            DockRequested?.Invoke(false);
+            if (_pressedAt == 0 || delta.Y < 18 || Clock.GetElapsedTime(_pressedAt).TotalSeconds < GripSeconds) return;
+            BeginTransfer(Transfer.Pull);
             if (Docked) return;
-            _origin = new Point(start.X - Width * _scale.ScaleX / 2, start.Y - 32);
         }
         var room = Room(layer);
+        double top = _origin.Y + delta.Y;
+        if (TopLevel.GetTopLevel(this) is MainWindow window) top = Resist(top, BarEdge(window, layer));
         Canvas.SetLeft(this, Math.Clamp(_origin.X + delta.X, room.X, room.Right));
-        Canvas.SetTop(this, Math.Clamp(_origin.Y + delta.Y, room.Y, room.Bottom));
-        CheckHold(layer);
+        Canvas.SetTop(this, Math.Clamp(top, room.Y, room.Bottom));
+        if (!InFlight) CheckHold(layer, top);
     }
 
     private void Release(object? sender, PointerReleasedEventArgs e)
@@ -257,11 +303,10 @@ public partial class MusicPlayer : UserControl
         _press = null;
         e.Pointer.Capture(null);
         e.Handled = true;
-        if (_committed) return;
-        CancelHold();
-        if (Docked)
+        Withdraw();
+        if (Docked || _preview)
         {
-            if (!_moving && !_options!.Locked) DockRequested?.Invoke(false);
+            if (!_moving && !InFlight) BeginTransfer(Docked ? Transfer.Open : Transfer.Close);
             return;
         }
         if (_moving)
@@ -271,6 +316,7 @@ public partial class MusicPlayer : UserControl
             Moved?.Invoke((Canvas.GetLeft(this) - room.X) / room.Width, (Canvas.GetTop(this) - room.Y) / room.Height);
             return;
         }
+        if (_withdraw != 0) ResetDockMotion();
         Transition(!_expanded);
     }
 
@@ -278,7 +324,9 @@ public partial class MusicPlayer : UserControl
 
     internal void Collapse()
     {
-        if (_expanded && !Docked) Transition(false);
+        if (InFlight) return;
+        if (_preview) BeginTransfer(Transfer.Close);
+        else if (_expanded && !Docked) Transition(false);
     }
 
     private void Transition(bool expand)
@@ -302,6 +350,15 @@ public partial class MusicPlayer : UserControl
         if (Docked) { AlignDock(); return; }
         _scale.ScaleX = _scale.ScaleY = Math.Min(_options.Size / 100d * _bounce,
             Math.Max(.1, Math.Min((layer.Bounds.Width - 16) / 366, (layer.Bounds.Height - 16) / 464)));
+        if (_preview && TopLevel.GetTopLevel(this) is MainWindow window)
+        {
+            double top = BarEdge(window, layer) + 8;
+            _scale.ScaleX = _scale.ScaleY = Math.Max(.1, Math.Min(_scale.ScaleX, (layer.Bounds.Height - top - 8) / Height));
+            var bounds = Room(layer);
+            Canvas.SetLeft(this, Math.Clamp(Destination(window).Right - Width * _scale.ScaleX, bounds.X, bounds.Right));
+            Canvas.SetTop(this, Math.Min(top, bounds.Bottom));
+            return;
+        }
         var room = Room(layer);
         Canvas.SetLeft(this, room.X + room.Width * _options.X);
         Canvas.SetTop(this, room.Y + room.Height * _options.Y);
@@ -310,8 +367,9 @@ public partial class MusicPlayer : UserControl
     private void Animate()
     {
         if (!IsVisible || _pending) return;
-        bool motion = _spring != 0 || _skip != 0 || _toggle != 0 || Dismissing || _entry != 0 || _title.Active || _artist.Active;
-        if (_holdStart == 0 && (_reduced || !motion)) return;
+        bool cue = _cueRelease != 0 || (_pressedAt != 0 && DockCue.Opacity < .78);
+        bool motion = cue || _spring != 0 || _skip != 0 || _toggle != 0 || Dismissing || _entry != 0 || _title.Active || _artist.Active;
+        if (_holdStart == 0 && _withdraw == 0 && !InFlight && (_reduced || !motion)) return;
         if (TopLevel.GetTopLevel(this) is not { } top) return;
         _pending = true;
         top.RequestAnimationFrame(Frame);
@@ -322,8 +380,11 @@ public partial class MusicPlayer : UserControl
         _pending = false;
         if (!IsVisible) return;
         long now = Clock.GetTimestamp();
-        if (_holdStart != 0) AdvanceHold(Clock.GetElapsedTime(_holdStart, now).TotalSeconds);
+        if (InFlight) AdvanceTransfer(Clock.GetElapsedTime(_flight, now).TotalSeconds);
+        else if (_withdraw != 0) AdvanceWithdrawal(Clock.GetElapsedTime(_withdraw, now).TotalSeconds);
+        else if (_holdStart != 0) AdvanceHold(Clock.GetElapsedTime(_holdStart, now).TotalSeconds);
         if (_reduced) { Animate(); return; }
+        AdvanceCue(now);
         var dt = Math.Min(.05, Clock.GetElapsedTime(_last, now).TotalSeconds);
         _last = now;
         if (_spring != 0)

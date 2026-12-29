@@ -27,6 +27,7 @@ public sealed class MusicSeek : Control
     private double _fraction;
     internal double Fraction => _fraction;
     internal event Action<double>? Seek;
+    internal event Action<double>? PreviewChanged;
 
     internal void Show(double fraction)
     {
@@ -38,6 +39,7 @@ public sealed class MusicSeek : Control
     private void Preview(PointerEventArgs e)
     {
         _fraction = Math.Clamp((e.GetPosition(this).X - 4) / Math.Max(1, Bounds.Width - 8), 0, 1);
+        PreviewChanged?.Invoke(_fraction);
         InvalidateVisual();
     }
 
@@ -74,6 +76,7 @@ public sealed class MusicSeek : Control
     {
         if (e.Key is not (Key.Left or Key.Right)) return;
         Show(Math.Clamp(_fraction + (e.Key == Key.Left ? -.05 : .05), 0, 1));
+        PreviewChanged?.Invoke(_fraction);
         Seek?.Invoke(_fraction);
         e.Handled = true;
     }

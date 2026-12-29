@@ -96,6 +96,8 @@
         <Border Name="Rim" BorderBrush="#46FFFFFF" BorderThickness="1" IsHitTestVisible="False"/>
       </Grid>
     </Border>
+    <Border Name="DockCue" CornerRadius="18" Background="Black" BorderBrush="{DynamicResource SolidAccent}"
+            BorderThickness="1.5" IsHitTestVisible="False" Opacity="0"/>
     <Grid Name="Hold" IsHitTestVisible="False" IsVisible="False">
       <Border Name="Dim" Background="Black"/>
       <Border Name="Halo" BorderThickness="5" Margin="1">
