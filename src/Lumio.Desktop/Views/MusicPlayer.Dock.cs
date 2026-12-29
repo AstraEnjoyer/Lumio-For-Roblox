@@ -1,30 +1,32 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
-using static Lumio.Desktop.Views.MusicMelt;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Lumio.Desktop.Services;
 
 namespace Lumio.Desktop.Views;
 
 public partial class MusicPlayer
 {
     private const double HoldSeconds = 2;
-    private enum Transfer { None, Dock, Open, Close, Pull }
+    private enum Transfer { None, Dock, Pull }
     private Transfer _transfer;
     private long _holdStart, _withdraw, _flight, _pressedAt, _cueRelease;
     private double _cueOpacity;
     private const double GripSeconds = .30;
 
-    private bool _landing, _preview;
+    private bool _landing;
+    private MusicPlayer? _owner, _popover;
+    private MediaArt? _currentArt;
+    private bool IsPopover => _owner != null;
     private bool InFlight => _transfer != Transfer.None;
-    private MusicMelt? _melt;
-    private Rect _card, _slot;
-    private double _radius, _veil, _trace, _angle, _prompt;
-    private readonly MatrixTransform _unfold = new();
+    private double _veil, _trace, _angle, _prompt;
     private readonly BlurEffect _defocus = new();
     private readonly ConicGradientBrush _sweep = new();
 
     internal event Action<bool>? DockRequested;
-    internal bool Docked => _options?.Docked == true && !_preview;
+    internal bool Docked => _options?.Docked == true && !IsPopover;
 
     private void ReleaseCue()
     {
@@ -51,7 +53,7 @@ public partial class MusicPlayer
 
     private void SetDockAppearance()
     {
-        if (TopLevel.GetTopLevel(this) is MainWindow window && !Docked) window.Heading.Margin = default;
+        if (TopLevel.GetTopLevel(this) is MainWindow window && !Docked && !IsPopover) window.Heading.Margin = default;
         Shadow.IsVisible = Backdrop.IsVisible = Rim.IsVisible = Sleeve.IsVisible = ArtistPort.IsVisible =
             Seek.IsVisible = Elapsed.IsVisible = Length.IsVisible = !Docked;
         if (Docked) return;
@@ -92,6 +94,7 @@ public partial class MusicPlayer
         Box(Previous, Width - 96, 2, 32, 32);
         Box(PlayPause, Width - 64, 2, 32, 32);
         Box(Next, Width - 32, 2, 32, 32);
+        _popover?.Place();
         BackIcon.Width = NextIcon.Width = BackIcon.Height = NextIcon.Height = 16;
         PlayIcon.Width = PauseIcon.Width = PlayIcon.Height = PauseIcon.Height = 14;
     }
@@ -121,8 +124,8 @@ public partial class MusicPlayer
         var clear = Color.FromArgb(0, color.R, color.G, color.B);
         _sweep.GradientStops = [new(clear, 0), new(clear, .40), new(color, .83),
             new(Colors.White, .96), new(clear, 1)];
-        Trace.BorderBrush = Halo.BorderBrush = _sweep;
-        Trace.CornerRadius = Halo.CornerRadius = Dim.CornerRadius = Shell.CornerRadius;
+        Trace.BorderBrush = _sweep;
+        Trace.CornerRadius = Dim.CornerRadius = Shell.CornerRadius;
         _angle = _sweep.Angle;
         _prompt = Hold.IsVisible ? Prompt.Opacity : 0;
         _veil = Hold.IsVisible ? Dim.Opacity : 0;
@@ -149,7 +152,7 @@ public partial class MusicPlayer
     {
         double remaining = 1 - Ease(seconds / .30);
         _sweep.Angle = _angle + 48 * (1 - Math.Pow(1 - Math.Min(1, seconds / .30), 2));
-        Trace.Opacity = Halo.Opacity = _trace * remaining;
+        Trace.Opacity = _trace * remaining;
         Dim.Opacity = _veil * remaining;
         Prompt.Opacity = _prompt * (1 - Ease(seconds / .17));
         _defocus.Radius = 4 * remaining * _veil / .76;
@@ -163,11 +166,8 @@ public partial class MusicPlayer
         _transfer = Transfer.None;
         Hold.IsVisible = false;
         Face.IsHitTestVisible = true;
-        Body.RenderTransform = _shrink;
         Shell.Effect = null;
         Opacity = 1;
-        if (_melt?.Parent is Canvas layer) layer.Children.Remove(_melt);
-        _melt = null;
     }
 
     private void AdvanceHold(double seconds)
@@ -175,7 +175,7 @@ public partial class MusicPlayer
         if (_press == null || _options!.Locked) { Withdraw(); return; }
         double veil = _reduced ? 1 : Ease((seconds - .14) / .32);
         _sweep.Angle = _reduced ? 0 : _angle + seconds * 320;
-        Trace.Opacity = Halo.Opacity = _reduced ? 0 : _trace + (1 - _trace) * Ease(seconds / .16);
+        Trace.Opacity = _reduced ? 0 : _trace + (.65 - _trace) * Ease(seconds / .16);
         Dim.Opacity = .76 * veil + _veil * (1 - veil);
         if (!_reduced)
         {
@@ -187,29 +187,23 @@ public partial class MusicPlayer
         if (seconds >= HoldSeconds) BeginTransfer(Transfer.Dock);
     }
 
-    private Rect CardBounds() =>
-        new(Canvas.GetLeft(this), Canvas.GetTop(this), Width * _scale.ScaleX, Height * _scale.ScaleY);
+    internal static double Ease(double value)
+    {
+        double t = Math.Clamp(value, 0, 1);
+        return t * t * (3 - 2 * t);
+    }
 
     private void BeginTransfer(Transfer kind)
     {
-        if (Parent is not Canvas layer || TopLevel.GetTopLevel(this) is not MainWindow window) return;
+        RemovePopover();
         FinishEntry();
-        _pressedAt = _cueRelease = 0;
-        DockCue.Opacity = 0;
         Face.IsHitTestVisible = false;
         _transfer = kind;
         _flight = Clock.GetTimestamp();
-        _holdStart = _withdraw = 0;
-        _slot = Destination(window);
-        _card = CardBounds();
-        _radius = Glass.Radius * _scale.ScaleX;
+        _pressedAt = _cueRelease = 0;
+        DockCue.Opacity = 0;
         if (kind == Transfer.Dock) _pointer?.Capture(null);
-        if (!_reduced)
-        {
-            _melt = new MusicMelt(Accent(window)) { Opacity = 0 };
-            layer.Children.Add(_melt);
-        }
-        if (kind == Transfer.Pull)
+        else
         {
             _expanded = false;
             RequestDock(false);
@@ -217,7 +211,7 @@ public partial class MusicPlayer
             _origin = new Point(_press!.Value.X - Width * _scale.ScaleX / 2, _press.Value.Y - 32);
             Progress();
         }
-        AdvanceTransfer(_reduced ? 2 : 0);
+        AdvanceTransfer(_reduced ? 1 : 0);
         Animate();
     }
 
@@ -230,75 +224,69 @@ public partial class MusicPlayer
 
     private void AdvanceTransfer(double elapsed)
     {
+        // Switch layouts only when the outgoing card is fully transparent.
+        double intro = _transfer == Transfer.Dock ? .16 : 0;
+        Shell.Effect = _defocus;
+        if (elapsed < intro)
+        {
+            double fade = Ease(elapsed / intro);
+            Opacity = 1 - fade;
+            _defocus.Radius = 4 + 8 * fade;
+            return;
+        }
+        Hold.IsVisible = false;
+        if (_transfer == Transfer.Dock && !Docked)
+        {
+            Opacity = 0;
+            RequestDock(true);
+            if (!Docked) { ResetDockMotion(); return; }
+        }
+        Opacity = Ease((elapsed - intro) / .24);
+        _defocus.Radius = 10 * (1 - Opacity);
+        if (Opacity >= 1) ResetDockMotion();
+    }
+
+    private void TogglePopover()
+    {
+        if (_popover != null) { ClosePopover(); return; }
         if (Parent is not Canvas layer || TopLevel.GetTopLevel(this) is not MainWindow window) return;
-        bool reverse = _transfer is Transfer.Pull or Transfer.Open;
-        bool merging = _transfer == Transfer.Dock;
-        double intro = merging ? .20 : _transfer == Transfer.Pull ? 0 : .11;
-        double duration = merging ? .88 : _transfer == Transfer.Pull ? .37 : .46;
-        double t = Math.Clamp((elapsed - intro) / duration, 0, 1);
-        double fade = intro == 0 ? 1 : Ease(elapsed / intro);
-        double reveal = Ease((elapsed - intro - duration) / .20);
-        if (merging)
+        // Reuse the portrait layout and the same session. The title and playback
+        // buttons stay interactive, and the host retains ownership of the art.
+        _popover = new MusicPlayer { _owner = this, _expanded = true, Clock = Clock };
+        layer.Children.Add(_popover);
+        _popover.Command += ForwardCommand;
+        _popover.Configure(_options!, _reduced);
+        _popover.Update(_track, _currentArt);
+        window.AddHandler(PointerPressedEvent, OutsidePress, RoutingStrategies.Tunnel);
+        window.Deactivated += Deactivated;
+    }
+
+    private void ForwardCommand(MediaAction action, double position) => Command?.Invoke(action, position);
+
+    private void OutsidePress(object? sender, PointerPressedEventArgs e)
+    {
+        if (_popover is { } card && !new Rect(card.Bounds.Size).Contains(e.GetPosition(card))
+            && !new Rect(Bounds.Size).Contains(e.GetPosition(this))) ClosePopover();
+    }
+
+    private void Deactivated(object? sender, EventArgs e) => ClosePopover();
+
+    private void ClosePopover()
+    {
+        if (_popover is { Dismissing: false } card) card.Dismiss(RemovePopover);
+    }
+
+    private void RemovePopover()
+    {
+        if (_popover is not { } card) return;
+        _popover = null;
+        if (TopLevel.GetTopLevel(card) is MainWindow window)
         {
-            Prompt.Opacity = Trace.Opacity = Halo.Opacity = 1 - fade;
-            Dim.Opacity = .76 + .24 * fade;
+            window.RemoveHandler(PointerPressedEvent, OutsidePress);
+            window.Deactivated -= Deactivated;
         }
-        if (fade < 1)
-        {
-            _defocus.Radius = (merging ? 4 : 0) + 8 * fade;
-            Shell.Effect = _defocus;
-            if (!merging) Opacity = 1 - fade;
-        }
-        else
-        {
-            Hold.IsVisible = false;
-            Shell.Effect = null;
-            Opacity = reveal;
-            if (_transfer == Transfer.Open && !_preview)
-            {
-                _preview = _expanded = true;
-                Settle();
-                Progress();
-                Visibility();
-            }
-            if (t >= .8 && !Docked)
-            {
-                if (merging) RequestDock(true);
-                if (_transfer == Transfer.Close)
-                {
-                    _preview = false;
-                    Settle();
-                    Visibility();
-                }
-            }
-        }
-        if (_melt != null)
-        {
-            _melt.Width = layer.Bounds.Width;
-            _melt.Height = layer.Bounds.Height;
-            _melt.Opacity = (merging ? (fade == 1 ? 1 : 0) : fade) * (1 - reveal);
-            if (reverse && !Docked)
-            {
-                _card = CardBounds();
-                _radius = Glass.Radius * _scale.ScaleX;
-            }
-            if (Docked || merging) _slot = Destination(window);
-            Rect shape = _melt.Show(_card, _radius, BarEdge(window, layer), _slot, reverse ? 1 - t : t);
-            if (reverse && t > .76)
-            {
-                // Bring the actual artwork along with the expanding silhouette.
-                // Uniform scale keeps the cover and transport icons in register.
-                double scale = Math.Min(shape.Width / _card.Width, shape.Height / _card.Height);
-                var offset = (shape.Center - _card.Center) / _scale.ScaleX;
-                _unfold.Matrix = Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(offset.X, offset.Y);
-                Body.RenderTransform = _unfold;
-                double visible = Ease((t - .76) / .24);
-                _defocus.Radius = 10 * (1 - visible);
-                Shell.Effect = visible < 1 ? _defocus : null;
-                Opacity = 1;
-                _melt.Opacity = 1 - visible;
-            }
-        }
-        if (reverse ? t >= 1 : reveal >= 1) ResetDockMotion();
+        card.Command -= ForwardCommand;
+        card.Update(null, null);
+        if (card.Parent is Canvas layer) layer.Children.Remove(card);
     }
 }

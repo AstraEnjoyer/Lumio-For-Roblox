@@ -215,10 +215,16 @@ public class WindowTests : Fixture
             window.MouseUp(contact + new Vector(12, 0), MouseButton.Left);
             if (!reduced)
             {
-                await Step(465);
-                Capture(window, "dock-melt");
-                await Step(335);
-                Capture(window, "dock-slide");
+                await Step(80);
+                Assert.InRange(player.Opacity, .01, .99);
+                Assert.IsType<BlurEffect>(player.Shell.Effect);
+                Assert.Single(window.FloatingLayer.Children);
+                Capture(window, "dock-out");
+                await Step(180);
+                Assert.True(player.Docked);
+                Assert.InRange(player.Opacity, .01, .99);
+                Assert.IsType<BlurEffect>(player.Shell.Effect);
+                Capture(window, "dock-in");
                 await Step(650);
             }
             Capture(window, "dock-finish");
@@ -238,17 +244,38 @@ public class WindowTests : Fixture
             Assert.Equal(right.X - 10, Canvas.GetLeft(player) + player.Width, 1);
             ClickAt(window, player.TitlePort);
             await Step(850);
-            Assert.True(player.Expanded);
+            Assert.True(player.Docked);
             Assert.True(model.Music.Docked);
-            Assert.True(player.Seek.IsVisible);
-            Assert.Equal(464, player.Height);
-            Assert.True(Canvas.GetTop(player) >= window.TopBar.Bounds.Height);
-            Assert.Single(window.FloatingLayer.Children);
+            Assert.True(player.Next.IsEffectivelyVisible);
+            var card = Assert.IsType<MusicPlayer>(Assert.Single(window.FloatingLayer.Children, c => c != player));
+            Assert.True(card.Expanded);
+            Assert.True(card.Seek.IsVisible);
+            Assert.Equal(464, card.Height);
+            Assert.True(Canvas.GetTop(card) >= window.TopBar.Bounds.Height);
+            Assert.Same(player.Cover.Source, card.Cover.Source);
+            Assert.Equal(player.Title.Text, card.Title.Text);
+            ClickAt(window, card.PlayPause);
+            for (int i = 0; i < 50 && session.Sent.Count < 2; i++) await Task.Delay(20);
+            Assert.Contains((MediaAction.Toggle, 0d), session.Sent);
+            Capture(window, "dock-popover");
             Press(window, PhysicalKey.Escape);
             await Step(850);
             Assert.True(player.Docked);
             Assert.False(player.Expanded);
             Assert.False(player.Seek.IsVisible);
+            Assert.Single(window.FloatingLayer.Children);
+            ClickAt(window, player.TitlePort);
+            await Step(320);
+            Assert.Equal(2, window.FloatingLayer.Children.Count);
+            ClickAt(window, player.TitlePort);
+            await Step(320);
+            Assert.Single(window.FloatingLayer.Children);
+            ClickAt(window, player.TitlePort);
+            await Step(320);
+            Assert.Equal(2, window.FloatingLayer.Children.Count);
+            window.MouseDown(new Point(300, 575), MouseButton.Left);
+            window.MouseUp(new Point(300, 575), MouseButton.Left);
+            await Step(320);
             Assert.Single(window.FloatingLayer.Children);
             var grip = player.TitlePort.TranslatePoint(new Point(12, 10), window)!.Value;
             var drop = grip + new Vector(-60, 190);
@@ -269,7 +296,9 @@ public class WindowTests : Fixture
             if (!reduced)
             {
                 await Step(200);
-                Assert.Single(window.FloatingLayer.Children.OfType<MusicMelt>());
+                Assert.Single(window.FloatingLayer.Children);
+                Assert.IsType<BlurEffect>(player.Shell.Effect);
+                Assert.InRange(player.Opacity, .01, .99);
             }
             await Step(650);
             Assert.Single(window.FloatingLayer.Children);

@@ -81,12 +81,9 @@ public partial class MusicPlayer : UserControl
             return;
         }
         if (!_landing) ResetDockMotion();
-        if (_preview && !options.Docked)
-        {
-            _preview = false;
-            _expanded = options.Expanded;
-        }
-        if (!_preview && _options?.Expanded != options.Expanded) _expanded = options.Expanded;
+        if (!options.Docked) RemovePopover();
+        else _popover?.Configure(options, reduced);
+        if (!IsPopover && _options?.Expanded != options.Expanded) _expanded = options.Expanded;
         _options = options;
         _reduced = reduced;
         if (reduced)
@@ -123,6 +120,9 @@ public partial class MusicPlayer : UserControl
         }
         if (_track != state) _seekStarted = 0;
         _track = state;
+        _currentArt = art;
+        if (_popover is { Dismissing: true }) RemovePopover();
+        else _popover?.Update(state, art);
         Cover.Source = art?.Cover;
         Mist.Source = Wash.Source = art?.Frost;
         Fallback.IsVisible = art == null;
@@ -161,11 +161,7 @@ public partial class MusicPlayer : UserControl
         if (!IsVisible)
         {
             ResetDockMotion();
-            if (_preview)
-            {
-                _preview = false;
-                Settle();
-            }
+            RemovePopover();
             _pointer?.Capture(null);
             _last = 0;
             ResetIcons();
@@ -229,7 +225,7 @@ public partial class MusicPlayer : UserControl
     // Entry and exit share the same curve in opposite directions.
     private void Reveal(double hidden)
     {
-        _shrink.ScaleX = _shrink.ScaleY = 1 - .28 * hidden;
+        _shrink.ScaleX = _shrink.ScaleY = 1 - (IsPopover ? .045 : .28) * hidden;
         _blur.Radius = 16 * hidden;
         Body.Opacity = 1 - hidden;
     }
@@ -245,6 +241,7 @@ public partial class MusicPlayer : UserControl
     internal void Dismiss(Action completed)
     {
         if (_reduced || !IsVisible) { completed(); return; }
+        RemovePopover();
         ResetDockMotion();
         FinishEntry();
         _exit = Clock.GetTimestamp();
@@ -282,7 +279,7 @@ public partial class MusicPlayer : UserControl
         if (!_moving && Math.Abs(delta.X) + Math.Abs(delta.Y) < 5) return;
         if (_spring != 0) Settle();
         _moving = true;
-        if (_options!.Locked || _preview || Dismissing || (InFlight && _transfer != Transfer.Pull)) return;
+        if (_options!.Locked || IsPopover || Dismissing || (InFlight && _transfer != Transfer.Pull)) return;
         if (Docked)
         {
             if (_pressedAt == 0 || delta.Y < 18 || Clock.GetElapsedTime(_pressedAt).TotalSeconds < GripSeconds) return;
@@ -304,9 +301,13 @@ public partial class MusicPlayer : UserControl
         e.Pointer.Capture(null);
         e.Handled = true;
         Withdraw();
-        if (Docked || _preview)
+        if (Docked || IsPopover)
         {
-            if (!_moving && !InFlight) BeginTransfer(Docked ? Transfer.Open : Transfer.Close);
+            if (!_moving && !InFlight)
+            {
+                if (Docked) TogglePopover();
+                else _owner?.ClosePopover();
+            }
             return;
         }
         if (_moving)
@@ -325,7 +326,7 @@ public partial class MusicPlayer : UserControl
     internal void Collapse()
     {
         if (InFlight) return;
-        if (_preview) BeginTransfer(Transfer.Close);
+        if (IsPopover) _owner?.ClosePopover();
         else if (_expanded && !Docked) Transition(false);
     }
 
@@ -350,12 +351,12 @@ public partial class MusicPlayer : UserControl
         if (Docked) { AlignDock(); return; }
         _scale.ScaleX = _scale.ScaleY = Math.Min(_options.Size / 100d * _bounce,
             Math.Max(.1, Math.Min((layer.Bounds.Width - 16) / 366, (layer.Bounds.Height - 16) / 464)));
-        if (_preview && TopLevel.GetTopLevel(this) is MainWindow window)
+        if (IsPopover && TopLevel.GetTopLevel(this) is MainWindow window)
         {
-            double top = BarEdge(window, layer) + 8;
+            double top = BarEdge(window, layer) + 4;
             _scale.ScaleX = _scale.ScaleY = Math.Max(.1, Math.Min(_scale.ScaleX, (layer.Bounds.Height - top - 8) / Height));
             var bounds = Room(layer);
-            Canvas.SetLeft(this, Math.Clamp(Destination(window).Right - Width * _scale.ScaleX, bounds.X, bounds.Right));
+            Canvas.SetLeft(this, Math.Clamp(_owner!.Destination(window).Center.X - Width * _scale.ScaleX / 2, bounds.X, bounds.Right));
             Canvas.SetTop(this, Math.Min(top, bounds.Bottom));
             return;
         }
@@ -538,7 +539,7 @@ public partial class MusicPlayer : UserControl
         // through the controls and reaches full opacity before the cover ends.
         Glass.IsVisible = t < 1;
         Backdrop.Background = Glass.IsVisible ? null : Brushes.Black;
-        Shade.Opacity = MusicMelt.Ease(t / .4);
+        Shade.Opacity = Ease(t / .4);
         double inset = Mix(10, 0);
         double side = Mix(64, 320);
         Box(Sleeve, inset, inset, side, Height - 2 * inset);
@@ -548,9 +549,9 @@ public partial class MusicPlayer : UserControl
         Fallback.Margin = new Thickness(0, 0, 0, Height - 2 * inset - side);
 
         bool portrait = t > .4;
-        Face.Opacity = portrait ? MusicMelt.Ease((t - .49) / .48) : 1 - MusicMelt.Ease(t / .22);
+        Face.Opacity = portrait ? Ease((t - .49) / .48) : 1 - Ease(t / .22);
         // Wait for room below the timeline before revealing the transport row.
-        TransportRow.Opacity = portrait ? MusicMelt.Ease((t - .78) / .2) : 1;
+        TransportRow.Opacity = portrait ? Ease((t - .78) / .2) : 1;
         TransportRow.Width = Width;
         TransportRow.Height = Height;
         CollapsePlayer.IsVisible = portrait;
