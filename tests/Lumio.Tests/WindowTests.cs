@@ -52,7 +52,7 @@ public class WindowTests : Fixture
             Capture(window, "dock-reset");
             Assert.False(player.Docked);
             Assert.False(model.Music.Locked);
-            Assert.Equal(window.FloatingLayer.Bounds.Height, player.Height);
+            Assert.Equal(464, player.Height);
             Assert.True(player.ArtistPort.IsVisible);
             Assert.Equal(default, window.Heading.Margin);
         }
@@ -105,10 +105,10 @@ public class WindowTests : Fixture
             await Step(120, () => player.Body.Effect == null);
             Assert.Equal(1, player.Body.Opacity);
 
-            foreach (var height in new[] { window.FloatingLayer.Bounds.Height, 84 })
+            foreach (var height in new[] { 464, 84 })
             {
                 ClickAt(window, player.Sleeve);
-                var scale = Assert.IsType<ScaleTransform>(player.Expanded ? player.Stage.RenderTransform : player.RenderTransform);
+                var scale = Assert.IsType<ScaleTransform>(player.RenderTransform);
                 await Step(480, () => scale.ScaleX > 1 && player.Height == height);
                 var controls = new Control[] { player.Sleeve, player.TitlePort, player.ArtistPort,
                     player.Previous, player.PlayPause, player.Next, player.Seek };
@@ -320,16 +320,20 @@ public class WindowTests : Fixture
             Assert.Equal(Brushes.Transparent.Color, Assert.IsAssignableFrom<ISolidColorBrush>(player.PlayPause.Background).Color);
             ClickAt(window, player.Artist);
             Assert.True(player.Expanded);
-            for (int i = 0; i < 50 && (player.Height != window.FloatingLayer.Bounds.Height || player.Stage.RenderTransform is ScaleTransform { ScaleX: not 1 }); i++)
+            for (int i = 0; i < 50 && (player.Height != 464 || player.RenderTransform is ScaleTransform { ScaleX: not 1.2 }); i++)
             {
                 await Task.Delay(25);
                 AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
             }
             Capture(window, "music-small-expanded");
-            Assert.Equal(window.FloatingLayer.Bounds.Height, player.Height);
+            Assert.Equal(464, player.Height);
             Assert.Null(player.Cover.RenderTransform);
             Assert.Equal(0, player.Sleeve.Bounds.Top);
-            Assert.Equal(window.FloatingLayer.Bounds.Width, player.Width);
+            Assert.Equal(320, player.Width);
+            Assert.Equal(320, player.Cover.Bounds.Height);
+            Assert.Equal(0, player.Cover.Bounds.Top);
+            Assert.True(player.Height > player.Width);
+            Assert.True(player.Width < window.FloatingLayer.Bounds.Width);
             Assert.Equal(player.Height, player.Sleeve.Bounds.Height);
             Assert.Equal(1, player.Shade.Opacity);
             Assert.Same(player.Wash.Source, player.Mist.Source);
@@ -444,7 +448,9 @@ public class WindowTests : Fixture
             ClickAt(window, player.Sleeve);
             Capture(window, "music-expanded");
             Assert.True(player.Expanded);
-            Assert.Equal(window.FloatingLayer.Bounds.Size, player.Bounds.Size);
+            Assert.Equal(new Size(320, 464), player.Bounds.Size);
+            Assert.True(player.Width < window.FloatingLayer.Bounds.Width);
+            Assert.True(player.Height < window.FloatingLayer.Bounds.Height);
             Assert.True(player.CollapsePlayer.IsVisible);
             ClickAt(window, player.Seek);
             Assert.True(player.Expanded);
@@ -452,7 +458,9 @@ public class WindowTests : Fixture
             window.Width = 840;
             window.Height = 650;
             Capture(window, "music-resized");
-            Assert.Equal(window.FloatingLayer.Bounds.Size, player.Bounds.Size);
+            Assert.Equal(new Size(320, 464), player.Bounds.Size);
+            Assert.True(player.Width < window.FloatingLayer.Bounds.Width);
+            Assert.True(player.Height < window.FloatingLayer.Bounds.Height);
             Press(window, PhysicalKey.Escape);
             Assert.False(player.Expanded);
             ClickAt(window, player.Sleeve);
@@ -467,14 +475,19 @@ public class WindowTests : Fixture
             ClickAt(window, player.Sleeve);
             Assert.True(player.Expanded);
             var grip = player.TranslatePoint(new Point(240, 125), window)!.Value;
-            var drop = grip + new Vector(0, 90);
+            var drop = grip - new Vector(100, 80);
             window.MouseDown(grip, MouseButton.Left);
             window.MouseMove(drop, RawInputModifiers.LeftMouseButton);
             window.MouseUp(drop, MouseButton.Left);
             window.UpdateLayout();
+            Assert.True(player.Expanded);
+            Assert.Equal(new Size(320, 464), player.Bounds.Size);
+            Assert.True(model.Music.X < options.X && model.Music.Y < options.Y);
+            Assert.Equal(model.Music, Store.Load().Tools.Music);
+            ClickAt(window, player.TitlePort);
             Assert.False(player.Expanded);
-            Assert.Equal(saved, player.Bounds);
-            Assert.Equal(options, model.Music);
+            Assert.Equal(saved.Size, player.Bounds.Size);
+            Assert.True(player.Bounds.X < saved.X && player.Bounds.Y < saved.Y);
             model.MusicLocked = true;
             model.MusicSize = 115;
             model.MusicTint = 60;

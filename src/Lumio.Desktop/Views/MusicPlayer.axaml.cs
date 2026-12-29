@@ -12,7 +12,7 @@ namespace Lumio.Desktop.Views;
 public partial class MusicPlayer : UserControl
 {
     internal TimeProvider Clock { get; set; } = TimeProvider.System;
-    private readonly ScaleTransform _scale = new(), _rebound = new(), _bleed = new();
+    private readonly ScaleTransform _scale = new();
     private readonly Marquee _title, _artist;
     private MusicSkip? _rolling;
     private readonly ScaleTransform _play = new(), _pause = new(), _shrink = new();
@@ -38,8 +38,6 @@ public partial class MusicPlayer : UserControl
     {
         InitializeComponent();
         RenderTransform = _scale;
-        Stage.RenderTransform = _rebound;
-        Sleeve.RenderTransform = _bleed;
         _title = new(TitlePort, Soft, Sharp, Title, BlurredTitle, Animate);
         _artist = new(ArtistPort, ArtistSoft, ArtistSharp, Artist, BlurredArtist, Animate);
         Title.SizeChanged += (_, _) => AlignDock();
@@ -236,11 +234,6 @@ public partial class MusicPlayer : UserControl
         if (_press is not { } start || Parent is not Canvas layer) return;
         var delta = e.GetPosition(layer) - start;
         if (!_moving && Math.Abs(delta.X) + Math.Abs(delta.Y) < 5) return;
-        if (_expanded && !Docked)
-        {
-            _moving = true;
-            return;
-        }
         if (_spring != 0) Settle();
         _moving = true;
         if (_options!.Locked) return;
@@ -248,7 +241,6 @@ public partial class MusicPlayer : UserControl
         if (Docked)
         {
             if (delta.Y < 16) return;
-            _expanded = false;
             DockRequested?.Invoke(false);
             if (Docked) return;
             _origin = new Point(start.X - Width * _scale.ScaleX / 2, start.Y - 32);
@@ -262,7 +254,6 @@ public partial class MusicPlayer : UserControl
     private void Release(object? sender, PointerReleasedEventArgs e)
     {
         if (_press == null || Parent is not Canvas layer) return;
-        var distance = e.GetPosition(layer).Y - _press.Value.Y;
         _press = null;
         e.Pointer.Capture(null);
         e.Handled = true;
@@ -273,11 +264,6 @@ public partial class MusicPlayer : UserControl
             if (!_moving && !_options!.Locked) DockRequested?.Invoke(false);
             return;
         }
-        if (_expanded)
-        {
-            if (!_moving || distance > 52) Collapse();
-            return;
-        }
         if (_moving)
         {
             if (_options!.Locked) return;
@@ -285,7 +271,7 @@ public partial class MusicPlayer : UserControl
             Moved?.Invoke((Canvas.GetLeft(this) - room.X) / room.Width, (Canvas.GetTop(this) - room.Y) / room.Height);
             return;
         }
-        Transition(true);
+        Transition(!_expanded);
     }
 
     private void CollapseClick(object? sender, RoutedEventArgs e) => Collapse();
@@ -312,22 +298,13 @@ public partial class MusicPlayer : UserControl
 
     internal void Place()
     {
-        if (_options != null) LayoutPlayer();
-    }
-
-    private double CardScale(Canvas layer) => Math.Min(_options!.Size / 100d,
-        Math.Max(.1, Math.Min((layer.Bounds.Width - 16) / 366, (layer.Bounds.Height - 16) / 84)));
-
-    private void Position(Canvas layer)
-    {
-        // Keep the outer edge fixed in full screen. Only the content rebounds there.
-        double scale = CardScale(layer);
-        double inner = MusicMelt.Ease(_open);
-        _rebound.ScaleX = _rebound.ScaleY = 1 + (_bounce - 1) * inner;
-        _scale.ScaleX = _scale.ScaleY = (scale + (1 - scale) * _open) * (_bounce / _rebound.ScaleX);
-        double margin = 8 * (1 - _open);
-        Canvas.SetLeft(this, margin + Math.Max(0, layer.Bounds.Width - Width * _scale.ScaleX - 2 * margin) * _options!.X);
-        Canvas.SetTop(this, margin + Math.Max(0, layer.Bounds.Height - Height * _scale.ScaleY - 2 * margin) * _options.Y);
+        if (_options == null || Parent is not Canvas layer) return;
+        if (Docked) { AlignDock(); return; }
+        _scale.ScaleX = _scale.ScaleY = Math.Min(_options.Size / 100d * _bounce,
+            Math.Max(.1, Math.Min((layer.Bounds.Width - 16) / 366, (layer.Bounds.Height - 16) / 464)));
+        var room = Room(layer);
+        Canvas.SetLeft(this, room.X + room.Width * _options.X);
+        Canvas.SetTop(this, room.Y + room.Height * _options.Y);
     }
 
     private void Animate()
@@ -365,7 +342,7 @@ public partial class MusicPlayer : UserControl
                     + .082 * (1 - pulse) * Math.Sin(2 * Math.PI * pulse) * Math.Pow(Math.Sin(Math.PI * pulse), 2)
                     * Math.Abs(target - _start);
                 double next = _start + (target - _start) * progress;
-                if (_open == next && Parent is Canvas layer) Position(layer);
+                if (_open == next) Place();
                 else
                 {
                     _open = next;
@@ -490,57 +467,53 @@ public partial class MusicPlayer : UserControl
     private void LayoutPlayer()
     {
         if (Docked) { AlignDock(); return; }
-        if (Parent is not Canvas layer) return;
         double t = _open;
         double Mix(double a, double b) => a + (b - a) * t;
-        double scale = CardScale(layer);
-        Width = Mix(366 * scale, layer.Bounds.Width) / Mix(scale, 1);
-        Height = Mix(84 * scale, layer.Bounds.Height) / Mix(scale, 1);
-        Glass.Radius = Mix(34, 0);
+        Width = Mix(366, 320);
+        Height = Mix(84, 464);
+        Glass.Radius = Mix(34, 48);
         Shadow.CornerRadius = Rim.CornerRadius = Shell.CornerRadius = new(Glass.Radius);
-        Rim.Opacity = Shadow.Opacity = 1 - t;
-        Shade.Opacity = MusicMelt.Ease((t - .28) / .53);
-        // Once the artwork covers the window there is no need to sample the app behind it.
-        Glass.IsVisible = t < .82;
+        // Keep the square cover uncropped at the top. The cached blur continues
+        // through the controls and reaches full opacity before the cover ends.
+        Glass.IsVisible = t < 1;
         Backdrop.Background = Glass.IsVisible ? null : Brushes.Black;
+        Shade.Opacity = MusicMelt.Ease(t / .4);
         double inset = Mix(10, 0);
-        // The artwork unfolds from the mini player's square into a full bleed crop.
-        double reveal = MusicMelt.Ease(t / .82);
-        double coverWidth = (Width - 2 * inset) * reveal + 64 * (1 - reveal);
-        Box(Sleeve, inset, inset, coverWidth, Height - 2 * inset);
+        double side = Mix(64, 320);
+        Box(Sleeve, inset, inset, side, Height - 2 * inset);
         Sleeve.CornerRadius = new(Glass.Radius - inset);
-        _bleed.ScaleX = _bleed.ScaleY = 1 + .025 * t;
-        Fallback.Width = Fallback.Height = Mix(29, 92);
-        Fallback.Margin = new Thickness(0, 0, 0, t * Height * .28);
+        Cover.Height = side;
+        Fallback.Width = Fallback.Height = Mix(29, 80);
+        Fallback.Margin = new Thickness(0, 0, 0, Height - 2 * inset - side);
 
-        bool full = t > .4;
-        Face.Opacity = full ? MusicMelt.Ease((t - .54) / .42) : 1 - MusicMelt.Ease(t / .12);
-        TransportRow.Opacity = full ? MusicMelt.Ease((t - .68) / .29) : 1;
+        bool portrait = t > .4;
+        Face.Opacity = portrait ? MusicMelt.Ease((t - .49) / .48) : 1 - MusicMelt.Ease(t / .22);
+        // Wait for room below the timeline before revealing the transport row.
+        TransportRow.Opacity = portrait ? MusicMelt.Ease((t - .78) / .2) : 1;
         TransportRow.Width = Width;
         TransportRow.Height = Height;
-        CollapsePlayer.IsVisible = full;
-        Box(CollapsePlayer, Width / 2 - 26, 12, 52, 40);
-
-        double center = full ? Width / 2 : 292;
-        double textWidth = full ? Math.Min(620, Width * .76) : 148;
-        double left = full ? center - textWidth / 2 : 86;
-        double line = full ? Height - Math.Clamp(Height * .355, 232, 292) : 12;
-        Box(TitlePort, left, line, textWidth, full ? 38 : 23);
-        Title.FontSize = BlurredTitle.FontSize = full ? 28 : 15;
-        Box(ArtistPort, left, line + (full ? 37 : 22), textWidth, full ? 27 : 19);
-        Artist.FontSize = BlurredArtist.FontSize = full ? 18 : 12;
-        double y = full ? line + 116 + (Height - line - 116) * .43 : 34;
-        double gap = full ? Math.Min(128, textWidth / 4) : 39;
-        double button = full ? 58 : 34, play = full ? 64 : 38;
+        CollapsePlayer.IsVisible = portrait;
+        Box(CollapsePlayer, Width / 2 - 30, 2, 60, 36);
+        double line = portrait ? Height - 174 : 12;
+        double left = portrait ? 26 : inset + side + 12;
+        double textWidth = portrait ? Width - 2 * left : 234 - left;
+        Box(TitlePort, left, line, textWidth, portrait ? 29 : 23);
+        Title.FontSize = BlurredTitle.FontSize = portrait ? 21 : 15;
+        Box(ArtistPort, left, line + (portrait ? 28 : 22), textWidth, portrait ? 23 : 19);
+        Artist.FontSize = BlurredArtist.FontSize = portrait ? 15 : 12;
+        double center = portrait ? Width / 2 : 292;
+        double y = portrait ? Height - 56 : 34;
+        double gap = portrait ? 84 : 39;
+        double button = portrait ? 48 : 34, play = portrait ? 52 : 38;
         Box(Previous, center - gap - button / 2, y - button / 2, button, button);
         Box(PlayPause, center - play / 2, y - play / 2, play, play);
         Box(Next, center + gap - button / 2, y - button / 2, button, button);
-        BackIcon.Width = NextIcon.Width = BackIcon.Height = NextIcon.Height = full ? 39 : 19;
-        PlayIcon.Width = PauseIcon.Width = PlayIcon.Height = PauseIcon.Height = full ? 36 : 19;
-        Box(Seek, left - 4, full ? line + 68 : 52, full ? textWidth + 8 : 254, full ? 28 : 20);
-        Elapsed.Opacity = Length.Opacity = full ? 1 : 0;
-        Box(Elapsed, left, line + 94, 58, 18);
-        Box(Length, Width - left - 58, line + 94, 58, 18);
-        Position(layer);
+        BackIcon.Width = NextIcon.Width = BackIcon.Height = NextIcon.Height = portrait ? 33 : 19;
+        PlayIcon.Width = PauseIcon.Width = PlayIcon.Height = PauseIcon.Height = portrait ? 31 : 19;
+        Box(Seek, left - 4, portrait ? line + 48 : 52, portrait ? textWidth + 8 : 340 - left, portrait ? 26 : 20);
+        Elapsed.Opacity = Length.Opacity = portrait ? 1 : 0;
+        Box(Elapsed, left, line + 70, 58, 18);
+        Box(Length, Width - left - 58, line + 70, 58, 18);
+        Place();
     }
 }
