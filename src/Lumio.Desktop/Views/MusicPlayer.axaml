@@ -100,10 +100,7 @@
             BorderThickness="1.5" IsHitTestVisible="False" Opacity="0"/>
     <Grid Name="Hold" IsHitTestVisible="False" IsVisible="False">
       <Border Name="Dim" Background="Black"/>
-      <Border Name="Halo" BorderThickness="5" Margin="1">
-        <Border.Effect><BlurEffect Radius="8"/></Border.Effect>
-      </Border>
-      <Border Name="Trace" BorderThickness="2"/>
+      <Border Name="Trace" BorderThickness="1.25"/>
       <TextBlock Name="Prompt" Foreground="White" FontSize="15" FontWeight="SemiBold"
                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
     </Grid>
