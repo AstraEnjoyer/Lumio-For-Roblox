@@ -169,6 +169,14 @@ public sealed class ThemePreview : Control
                 Rows(84, 3, 0, 12);
                 break;
 
+            case Section.Widgets:
+                Box(c, p.Line, 0, 22, 114, 72, 10);
+                Box(c, accent, 7, 29, 100, 38, 6);
+                Box(c, p.Ring, 13, 39, 88, 18, 8);
+                Box(c, p.Ink, 9, 78, 48, 4);
+                Box(c, accent, 93, 74, 12, 12, 6);
+                break;
+
             case Section.Statistics:
                 for (int i = 0; i < 3; i++) Box(c, p.Line, i * 62, 22, 58, 18, 4);
                 for (int i = 0; i < 7; i++)

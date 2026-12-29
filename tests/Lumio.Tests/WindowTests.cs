@@ -27,6 +27,126 @@ public static class TestApp
 public class WindowTests : Fixture
 {
     [AvaloniaFact]
+    public async Task WidgetAddMovesTheLivePlayerAndHonoursLockAndNavigation()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = false, Page = Section.Widgets };
+        var window = new MainWindow(model) { Width = 1100, Height = 700 };
+        var session = new TestMedia();
+        new MusicHost(window, model, () => session).Attach();
+        window.Show();
+        try
+        {
+            var publish = await session.Ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            publish(new Playback("Afterglow", "Violet Ridge", true, 74, 210, DateTimeOffset.UtcNow, 1,
+                true, true, true, true), true, TestCover());
+            Capture(window, "widgets-live");
+            var clock = new MotionClock();
+            window.GetVisualDescendants().OfType<WidgetCatalog>().Single().Clock = clock;
+            var player = Assert.IsType<MusicPlayer>(Assert.Single(window.FloatingLayer.Children));
+            await WaitForEntrance(player);
+            model.MusicLocked = true;
+            var before = model.Music;
+            ClickControl(window, "Add Music Player");
+            Assert.Equal(before, model.Music);
+            Assert.True(player.IsHitTestVisible);
+            model.MusicLocked = false;
+            ClickControl(window, "Add Music Player");
+            Assert.False(player.IsHitTestVisible);
+            Assert.InRange(Canvas.GetLeft(player), 360, 385);
+            Assert.Equal((window.FloatingLayer.Bounds.Width - player.Width) / 2, Canvas.GetLeft(player), 2);
+            clock.Now += 240;
+            for (int i = 0; i < 30 && Canvas.GetLeft(player) < 500; i++)
+            {
+                await Task.Delay(20);
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+            }
+            Assert.Equal(8 + (window.FloatingLayer.Bounds.Width - player.Width - 16) * .75, Canvas.GetLeft(player), 2);
+            model.Page = Section.Home;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.True(player.IsHitTestVisible);
+            Assert.Equal(1, model.Music.Y);
+            model.Page = Section.Widgets;
+            for (int i = 0; i < 80 && window.Pages.Opacity != 1; i++)
+            {
+                await Task.Delay(20);
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+            }
+            Assert.Equal(1, window.Pages.Opacity);
+            Capture(window, "widgets-return");
+            window.GetVisualDescendants().OfType<WidgetCatalog>().Single().Clock = clock;
+            ClickControl(window, "Add Music Player");
+            Assert.False(player.IsHitTestVisible);
+            clock.Now += 500;
+            for (int i = 0; i < 80 && !player.IsHitTestVisible; i++)
+            {
+                await Task.Delay(20);
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+            }
+            Assert.True(player.IsHitTestVisible);
+            Assert.Same(player, Assert.Single(window.FloatingLayer.Children));
+            Assert.Equal(.5, model.Music.Y);
+            Assert.Equal(1, model.Music.X);
+            Assert.Equal("Afterglow", player.Title.Text);
+            Capture(window, "widgets-placed");
+        }
+        finally { window.Close(); }
+    }
+
+    [Fact]
+    public void WidgetPlacementPrefersUnusedSidesAndStaysInBounds()
+    {
+        Assert.Equal(new Point(1, .5), WidgetLayout.FreeSide([]));
+        Assert.Equal(new Point(0, .5), WidgetLayout.FreeSide([new Point(.96, .45)]));
+        Assert.Equal(new Point(.5, 1), WidgetLayout.FreeSide([new Point(0, .6), new Point(1, .5)]));
+        var room = WidgetLayout.Room(new Size(720, 590), new Size(366, 84));
+        Assert.Equal(new Point(1, 0), WidgetLayout.Relative(room, new Point(900, -50)));
+        Assert.Equal(new Point(346, 8), WidgetLayout.Position(room, new Point(1, 0)));
+    }
+
+    [AvaloniaFact]
+    public void WidgetsShareMusicSettingsAndSupportDragAndAdd()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = true, MusicEnabled = false, ThemeIndex = 1 };
+        var window = new MainWindow(model) { Width = 720, Height = 590 };
+        window.Show();
+        try
+        {
+            Click(window, "Widgets");
+            Capture(window, "widget-library");
+            Assert.Equal(Section.Widgets, model.Page);
+            ClickControl(window, "Add Music Player");
+            Assert.True(model.MusicEnabled);
+            Assert.Equal(.5, model.Music.Y);
+            Assert.Equal(1, model.Music.X);
+            Assert.Empty(window.FloatingLayer.Children);
+            var preview = window.GetVisualDescendants().OfType<Border>()
+                .Single(c => AutomationProperties.GetName(c) == "Drag Music Player");
+            var start = preview.TranslatePoint(new Point(90, 60), window)!.Value;
+            var drop = new Point(265, 400);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(drop, RawInputModifiers.LeftMouseButton);
+            Capture(window, "widget-drag");
+            Assert.Single(window.FloatingLayer.Children);
+            window.MouseUp(drop, MouseButton.Left);
+            Assert.Empty(window.FloatingLayer.Children);
+            Assert.InRange(model.Music.X, .1, .4);
+            Assert.InRange(model.Music.Y, .6, .8);
+            Assert.Equal(model.Music, Store.Load().Tools.Music);
+            ClickControl(window, "Music Player settings");
+            Capture(window, "widget-settings");
+            ClickControl(window, "Scroll long titles and artists");
+            Assert.False(model.MusicMarquee);
+            ClickControl(window, "All widgets");
+            Click(window, "Settings");
+            ClickControl(window, "Go to Music Player");
+            ClickControl(window, "Scroll long titles and artists");
+            Assert.True(Store.Load().Tools.Music.Marquee);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public async Task DockRestoresWithLongTitlesAndResetBringsBackThePlayer()
     {
         var model = new MainViewModel(Store, PlayerService) { ReducedMotion = false, ThemeIndex = 1 };

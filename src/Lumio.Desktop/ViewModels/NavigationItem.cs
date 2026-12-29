@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace Lumio.Desktop.ViewModels;
 
 // Adding a Section includes it in the sidebar, search and theme previews.
-public enum Section { Home, Profiles, Graphics, Customize, QuickPlay, Statistics, Bootstrapper, Deployment, Mods, FastFlags, GlobalSettings, Integrations, Activity, Settings, About }
+public enum Section { Home, Profiles, Graphics, Customize, QuickPlay, Statistics, Widgets, Bootstrapper, Deployment, Mods, FastFlags, GlobalSettings, Integrations, Activity, Settings, About }
 
 public sealed partial class NavigationItem(Section section, Action<Section> navigate) : ObservableObject
 {
@@ -42,6 +42,7 @@ public sealed partial class NavigationItem(Section section, Action<Section> navi
         Section.GlobalSettings => "Sliders",
         Section.Integrations => "Pulse",
         Section.Statistics => "Chart",
+        Section.Widgets => "Widgets",
         Section.Activity => "History",
         Section.Settings => "Settings",
         Section.About => "Info",

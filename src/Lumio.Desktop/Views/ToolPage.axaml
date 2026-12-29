@@ -26,6 +26,9 @@
     <Style Selector="Button.primary"><Setter Property="MinHeight" Value="36"/></Style>
   </UserControl.Styles>
   <UserControl.Resources>
+    <DataTemplate x:Key="Widgets" x:DataType="vm:MainViewModel">
+      <v:WidgetCatalog/>
+    </DataTemplate>
     <DataTemplate x:Key="Statistics" x:DataType="vm:MainViewModel">
       <StackPanel Spacing="16">
         <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
