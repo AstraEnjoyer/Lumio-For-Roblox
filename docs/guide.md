@@ -83,16 +83,16 @@ Select **Music Player** below its preview to adjust the same controls as **Setti
 The gallery adapts to one or two columns. It uses a local copy of your Windows wallpaper when available, with built-in artwork as a fallback. Select a widget to preview your changes. Hover over a setting to highlight its connection to the preview. Move the pointer across a card or scroll to see the layered backgrounds move. Reduce motion disables this effect. Catalog values are examples. Select a widget's name to choose large or compact size, lock it, or turn it off. You can also right-click a placed widget to remove it.
 
 - **Performance** reads Windows CPU and memory usage once a second while the widget is visible. Large adds a rolling history of up to 48 samples.
-- **Keystrokes** lights up W, A, S, D and Space while Lumio has focus. Large adds left Shift. Text boxes are excluded and key states clear on focus loss.
-- **Mouse Motion** shows pointer movement inside Lumio. Its trail fades back to the center. Reduce motion hides the trail.
+- **Keystrokes** lights up W, A, S, D and Space while held. Large adds left Shift. Lumio text boxes are excluded.
+- **Mouse Motion** shows pointer movement. Its trail fades back to the center. Reduce motion hides the trail.
 
 ### Desktop widgets
 
 With Lumio in a restored window, drag a card preview or a placed widget beyond the window edge and release. Drag it back into Lumio to bring it inside. You can also select **+** in the gallery to bring an unlocked widget back. Desktop positions and pin settings survive a restart. If you disconnect a display, Lumio fits the widget to an available work area.
 
-The three buttons above the widget open Lumio, open that widget’s settings, and toggle **Always on top**. Blue means pinned. Desktop widgets stay active when you minimize Lumio or send it to the tray. Quit Lumio to close them all.
+The three buttons above the widget open Lumio, open that widget’s settings, and toggle **Always on top**. The theme accent highlights the pin when enabled. Desktop widgets stay active when you minimize Lumio or send it to the tray. Quit Lumio to close them all.
 
-Input displays normally use Lumio window events. Desktop input widgets also show the displayed movement keys or cursor movement when Roblox Player is in front, including while its chat has focus. Lumio does not save or send input history. Games that lock the cursor may show little movement.
+Input displays normally use Lumio window events. When another app has focus, placed input widgets in a visible Lumio window or on the desktop show cursor motion or the current state of W, A, S, D, Space and optionally left Shift across other apps, including while you type. Remove them to stop background input display. Minimizing Lumio also stops its in-window input widgets. Lumio does not save or send input history. Games that lock the cursor may show little movement.
 
 Each overlay is a separate Windows window. Lumio does not inject anything into Roblox. Use windowed or borderless mode if exclusive fullscreen covers the widgets.
 

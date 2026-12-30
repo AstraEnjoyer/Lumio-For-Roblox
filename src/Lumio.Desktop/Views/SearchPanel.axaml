@@ -33,7 +33,7 @@
     </Style>
   </UserControl.Styles>
   <Grid>
-    <Border Background="#64090A17" PointerPressed="Dismiss"/>
+    <Border Background="{DynamicResource Scrim}" PointerPressed="Dismiss"/>
     <StackPanel Name="Sheet" MaxWidth="590" Margin="24,74,24,12" VerticalAlignment="Top" Spacing="9">
       <Border Background="{DynamicResource OverlaySurface}" CornerRadius="30" BoxShadow="0 6 24 0 #24000000" Padding="19,0,14,0" Height="60">
         <Grid ColumnDefinitions="Auto,*,Auto">

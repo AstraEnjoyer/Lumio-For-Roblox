@@ -8,13 +8,14 @@ namespace Lumio.Desktop.Views;
 
 // Move existing desktop windows directly. When crossing from the launcher,
 // keep capture in Lumio and draw a second control at the destination DPI.
-internal sealed class WidgetDrag
+internal sealed class WidgetDrag(Func<MainWindow, WidgetWindow?, PixelPoint, bool>? canDrop = null)
 {
+    private readonly Func<MainWindow, WidgetWindow?, PixelPoint, bool> _canDrop = canDrop ?? OverlaySurface.CanDrop;
     private Window? _preview;
     private WidgetWindow? _desktop;
     private Control? _source;
     private readonly BlurEffect _blur = new();
-    private PixelPoint _target;
+    private PixelPoint _target, _cursor;
     private Point _local;
     private bool _outside;
     internal bool Active => _source != null;
@@ -22,13 +23,20 @@ internal sealed class WidgetDrag
 
     internal void Move(MainWindow main, Control source, PixelPoint cursor, Point grab, Size size)
     {
+        _cursor = cursor;
         var model = (MainViewModel)main.DataContext!;
         var visible = main.IsVisible && main.WindowState != WindowState.Minimized;
         var point = visible ? main.PointToClient(cursor) : default;
         var distance = visible ? Math.Min(Math.Min(point.X, main.Bounds.Width - point.X),
             Math.Min(point.Y, main.Bounds.Height - point.Y)) : double.NegativeInfinity;
         _outside = distance < 0;
-        var fromDesktop = TopLevel.GetTopLevel(source) is WidgetWindow;
+        var overlay = TopLevel.GetTopLevel(source) as WidgetWindow;
+        var fromDesktop = overlay != null;
+        if (fromDesktop && !_outside && !_canDrop(main, overlay, cursor))
+        {
+            _outside = true;
+            distance = double.NegativeInfinity;
+        }
         // Keep the player's top-bar hold gesture available inside the launcher.
         bool docking = source is MusicPlayer && !_outside && point.Y <= grab.Y + 80 &&
             point.X > 32 && point.X < main.Bounds.Width - 32;
@@ -45,9 +53,9 @@ internal sealed class WidgetDrag
             cursor.Y - (int)Math.Round((grab.Y + WidgetWindow.Header) * scale));
         if (!_outside) _local = main.FloatingLayer.PointToClient(cursor) - (Vector)grab;
         _source = source;
-        if (fromDesktop)
+        if (overlay != null)
         {
-            _desktop = (WidgetWindow)TopLevel.GetTopLevel(source)!;
+            _desktop = overlay;
             _desktop.Position = _target;
         }
         else if (_preview == null)
@@ -64,15 +72,21 @@ internal sealed class WidgetDrag
                 SystemDecorations = SystemDecorations.None, Topmost = true, CanResize = false,
                 ShowActivated = false, ShowInTaskbar = false, IsHitTestVisible = false,
                 Background = Brushes.Transparent, TransparencyBackgroundFallback = Brushes.Transparent,
-                TransparencyLevelHint = [WindowTransparencyLevel.Transparent],
+                TransparencyLevelHint = OverlaySurface.Backdrops,
                 Width = size.Width + 48, Height = size.Height + 48, WindowStartupLocation = WindowStartupLocation.Manual,
                 Content = new Viewbox { Child = copy, Stretch = Stretch.Uniform, Margin = new(24), ClipToBounds = false }
             };
+            var preview = _preview;
+            void Shape() => OverlaySurface.Shape(preview, new Rect(new Point(24, 24), size),
+                source is MusicPlayer m ? m.Glass.Radius * size.Width / m.Width : 24);
+            preview.ScalingChanged += (_, _) => Shape();
+            preview.Opened += (_, _) => { Shape(); OverlaySurface.Reveal(preview, copy, main); };
+            WidgetGlass.CopyPalette(main, preview);
             source.Opacity = 0;
         }
         var amount = model.ReducedMotion ? 0 : Math.Max(0, 1 - Math.Abs(distance) / 24);
         amount *= amount * (3 - 2 * amount);
-        _blur.Radius = amount * 6;
+        _blur.Radius = amount * 16 * main.Motion.BlurScale;
         var face = _preview?.Content as Control ?? source;
         face.Effect = amount > 0 ? _blur : null;
         if (_preview == null) return;
@@ -85,6 +99,7 @@ internal sealed class WidgetDrag
     {
         if (_source == null) return false;
         bool desktop = TopLevel.GetTopLevel(_source) is WidgetWindow;
+        if (desktop && !_canDrop(main, _desktop, _cursor)) _outside = true;
         _desktop = null;
         Cancel();
         var model = (MainViewModel)main.DataContext!;

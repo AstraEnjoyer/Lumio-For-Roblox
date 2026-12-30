@@ -18,7 +18,11 @@ internal sealed class WidgetStudio : Panel
     private readonly Control _sample;
     private readonly Viewbox _stage = new() { ClipToBounds = false, IsHitTestVisible = false };
     private readonly TextBlock _state = new() { FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center };
-    private readonly Rotate3DTransform _tilt = new() { Depth = 950 };
+    private readonly Rotate3DTransform _tilt = new() { Depth = 740 };
+    private readonly TranslateTransform _lift = new();
+    internal WidgetSky Sky { get; } = new() { Opacity = .56 };
+    private readonly Border _scene;
+    private readonly Grid _holder = new();
     private readonly List<(Border Card, Point Target)> _cards = [];
     private readonly List<Action> _sync = [];
     private bool _updating;
@@ -38,11 +42,22 @@ internal sealed class WidgetStudio : Panel
         _window = window;
         _entry = entry;
         _sample = entry.Sample;
-        _stage.Child = _sample;
-        _stage.RenderTransform = _tilt;
-        Children.Add(_guides = new Guides(this) { IsHitTestVisible = false });
+        Sky.DataContext = entry;
+        _scene = new Border
+        {
+            Child = Sky, IsHitTestVisible = false, ClipToBounds = true, CornerRadius = new(42),
+            OpacityMask = new RadialGradientBrush
+            {
+                GradientStops = [new(Colors.Black, 0), new(Color.Parse("#AF000000"), .58), new(Colors.Transparent, 1)]
+            }
+        };
+        _holder.Children.Add(_sample);
+        _stage.Child = _holder;
+        _stage.RenderTransform = new TransformGroup { Children = { _tilt, _lift } };
+        Children.Add(_scene);
         Children.Add(_stage);
         Children.Add(_state);
+        Children.Add(_guides = new Guides(this) { IsHitTestVisible = false });
         Background = Brushes.Transparent;
         HorizontalAlignment = HorizontalAlignment.Stretch;
         MaxWidth = 1140;
@@ -80,8 +95,17 @@ internal sealed class WidgetStudio : Panel
             model.PropertyChanged += Changed;
             Refresh(false);
         };
-        Loaded += (_, _) => window.Motion.FlyIn(_sample, 0);
+
         DetachedFromVisualTree += (_, _) => model.PropertyChanged -= Changed;
+    }
+
+    internal void Enter()
+    {
+        _window.Motion.FlyIn(_scene, 35);
+        _window.Motion.FlyIn(_holder, 60);
+        _window.Motion.FlyIn(_state, 110);
+        _window.Motion.FlyIn(_guides, 145);
+        for (int i = 0; i < _cards.Count; i++) _window.Motion.FlyIn(_cards[i].Card, 80 + 30 * i);
     }
 
     private void Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -116,9 +140,11 @@ internal sealed class WidgetStudio : Panel
                 player.Configure(options with { Docked = false, HidePaused = false }, _model.ReducedMotion);
                 player.Update(new("Along the Coast at Midnight", "Lumio Radio", options.HidePaused,
                     72, 180, DateTimeOffset.UtcNow, 0, true, true, true, true), null);
-                player.Backdrop.Background = new SolidColorBrush(Color.Parse("#8871FF"), options.Tint / 100d);
+                player.Backdrop.Background = _window.Resources["WidgetArt"] as IBrush;
+                player.Backdrop.Opacity = .65 + options.Tint / 300d;
             }
-            _state.Text = (enabled ? "On" : "Preview only") + (locked ? "  ·  Position locked" : "  ·  Unlocked");
+            _state.Text = (enabled ? "On" : "Preview only") + (locked ? "  ·  Position locked" : "  ·  Unlocked") +
+                (_entry.Kind is MeterKind.Keystrokes or MeterKind.Mouse ? "  ·  Shows input across apps" : "");
             InvalidateMeasure();
             if (animate)
             {
@@ -185,8 +211,8 @@ internal sealed class WidgetStudio : Panel
 
     private void Aim(double x, double y)
     {
-        (_x, _y) = (x * 16, -y * 14);
-        if (_model.ReducedMotion) { _tilt.AngleX = _tilt.AngleY = 0; return; }
+        (_x, _y) = (x * 23, -y * 26);
+        if (_model.ReducedMotion) { _tilt.AngleX = _tilt.AngleY = _lift.X = _lift.Y = 0; _guides.InvalidateVisual(); return; }
         if (_pending) return;
         _pending = true;
         _window.RequestAnimationFrame(Frame);
@@ -196,10 +222,16 @@ internal sealed class WidgetStudio : Panel
             if (!this.IsAttachedToVisualTree() || _model.ReducedMotion) return;
             _tilt.AngleX += (_y - _tilt.AngleX) * .21;
             _tilt.AngleY += (_x - _tilt.AngleY) * .21;
+            _lift.Y = -.86 * _tilt.AngleX;
+            _lift.X = .66 * _tilt.AngleY;
+            _guides.InvalidateVisual();
+            Sky.Sample?.InvalidateVisual();
             if (Math.Abs(_tilt.AngleX - _y) + Math.Abs(_tilt.AngleY - _x) < .05)
             {
                 _tilt.AngleX = _y;
                 _tilt.AngleY = _x;
+                _lift.Y = -.86 * _y;
+                _lift.X = .66 * _x;
                 return;
             }
             _pending = true;
@@ -209,15 +241,16 @@ internal sealed class WidgetStudio : Panel
 
     private bool Wide(double width) => width >= (_entry.Kind == null ? 875 : 780);
     private double CardWidth(double width) => Wide(width) ? Math.Min(240, width * .25) : (width - 12) / 2;
-    private double StageHeight => _entry.Kind == null && _model.MusicExpanded ? 300 : 155;
+    private double StageHeight => _entry.Kind == null && _model.MusicExpanded ? 390 : _entry.Kind == null ? 178 : 290;
     protected override Size MeasureOverride(Size available)
     {
         double w = Math.Min(1140, available.Width);
         foreach (var item in _cards) item.Card.Measure(new(CardWidth(w), 80));
         _guides.Measure(available);
-        _stage.Measure(new(w, 380));
+        _scene.Measure(available);
+        _stage.Measure(new(w, 500));
         _state.Measure(new(w, 30));
-        return new(w, Wide(w) ? 432 : StageHeight + 42 + 92 * ((_cards.Count + 1) / 2));
+        return new(w, Wide(w) ? (_entry.Kind == null && _model.MusicExpanded ? 596 : 486) : StageHeight + 42 + 92 * ((_cards.Count + 1) / 2));
     }
 
     protected override Size ArrangeOverride(Size final)
@@ -226,10 +259,11 @@ internal sealed class WidgetStudio : Panel
         double w = final.Width, cw = CardWidth(w);
         bool wide = Wide(w);
         double center = wide ? final.Height / 2 : StageHeight / 2;
-        var area = new Size(wide ? w - 2 * cw - 76 : w - 40, wide ? 350 : StageHeight);
-        double scale = Math.Min(_entry.Kind == null ? 1 : 1.12,
-            Math.Min(area.Width / _sample.Width, area.Height / _sample.Height));
-        if (_entry.Kind == null) scale = Math.Min(scale * _size, Math.Min(area.Width / _sample.Width, area.Height / _sample.Height));
+        var area = new Size(wide ? w - 2 * cw - 52 : w - 42, wide ? final.Height - 98 : StageHeight - 20);
+        double limit = Math.Min(area.Width / _sample.Width, area.Height / _sample.Height);
+        double scale = Math.Min(limit, _entry.Kind == null ? 1.45 * _size : 1.75);
+        var backdrop = new Size(Math.Min(w,area.Width + 48), wide ? final.Height : StageHeight);
+        _scene.Arrange(new Rect((w - backdrop.Width)/2, 0, backdrop.Width, backdrop.Height));
         var size = new Size(_sample.Width * scale, _sample.Height * scale);
         _stage.Arrange(new Rect((w - size.Width)/2, center - size.Height/2, size.Width, size.Height));
         _state.Arrange(new Rect(0, center + size.Height/2 + 15, w, 24));
@@ -251,11 +285,19 @@ internal sealed class WidgetStudio : Panel
         {
             if (!Wide(Bounds.Width) && i != _focus) continue;
             var (card, target) = _cards[i];
+            if (_entry.Kind == null && _model.MusicExpanded)
+                target = i switch
+                {
+                    1 => new Point(.5,.843),
+                    2 => new Point(.12,.686),
+                    4 => new Point(.25,.54),
+                    _ => target
+                };
             var from = Wide(Bounds.Width) ? new Point(i % 2 == 0 ? card.Bounds.Right : card.Bounds.Left, card.Bounds.Center.Y)
                 : new Point(card.Bounds.Center.X, card.Bounds.Top);
-            var to = new Point(box.X + target.X * box.Width, box.Y + target.Y * box.Height);
+            var to = _stage.TranslatePoint(new Point(target.X * box.Width, target.Y * box.Height), this) ?? box.Center;
             var ink = i == _focus ? this.FindResource("SolidAccent") as IBrush : this.FindResource("Muted") as IBrush;
-            using var opacity = context.PushOpacity(i == _focus ? .95 : .35);
+            using var opacity = context.PushOpacity(i == _focus ? 1 : .62);
             var path = new StreamGeometry();
             using (var line = path.Open())
             {
@@ -266,6 +308,7 @@ internal sealed class WidgetStudio : Panel
             }
             context.DrawGeometry(null, new Pen(ink, 1.3), path);
             context.DrawEllipse(ink, null, from, 3, 3);
+            context.DrawEllipse(ink, new Pen(Brushes.White, 1), to, i == _focus ? 4 : 2.6, i == _focus ? 4 : 2.6);
         }
     }
 }

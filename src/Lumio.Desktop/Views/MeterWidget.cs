@@ -142,16 +142,19 @@ internal sealed class MeterWidget : Grid
             if (e.Property == Window.WindowStateProperty || e.Property == IsVisibleProperty) Sync();
         };
         window.FloatingLayer.SizeChanged += (_, _) => { foreach (var item in widgets.Values) item.Restore(); };
-        window.Deactivated += (_, _) => { foreach (var item in widgets.Values) item.ClearInput(); };
+        window.Deactivated += (_, _) => { foreach (var item in widgets.Values) item.UpdateMovement(); };
+        window.Activated += (_, _) => { foreach (var item in widgets.Values) item.UpdateMovement(); };
         window.Closed += (_, _) => { closed = true; model.PropertyChanged -= Changed; Sync(); };
     }
 
-    private RobloxMovement? _movement;
+    private DesktopMovement? _movement;
     private bool _listening;
-    private void Listen(bool active)
+    private void UpdateMovement()
     {
-        bool external = active && OperatingSystem.IsWindows() && Kind != MeterKind.Performance &&
-            Model.Meter(Kind).Desktop != null;
+        if (Kind == MeterKind.Performance) return;
+        ClearInput();
+        bool external = _listening && OperatingSystem.IsWindows() && !_window!.IsActive &&
+            _window.TryGetPlatformHandle()?.HandleDescriptor == "HWND";
         if (external && _movement == null)
         {
             _movement = new(Kind, _display, Track, ClearInput);
@@ -162,8 +165,13 @@ internal sealed class MeterWidget : Grid
             _movement.Stop();
             _movement = null;
         }
+    }
+
+    private void Listen(bool active)
+    {
         if (_listening == active) return;
         _listening = active;
+        UpdateMovement();
         if (!active)
         {
             _timer.Stop();

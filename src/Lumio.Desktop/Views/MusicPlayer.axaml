@@ -28,7 +28,7 @@
             <Grid>
               <Image Name="Cover" VerticalAlignment="Top" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
               <Grid Name="Shade" IsHitTestVisible="False">
-                <Grid Name="FrostBand" Background="#15141C">
+                <Grid Name="FrostBand" Background="{DynamicResource WidgetBar}">
                   <Grid.OpacityMask>
                     <LinearGradientBrush StartPoint="50%,0%" EndPoint="50%,100%">
                       <GradientStop Offset="0.43" Color="Transparent"/>

@@ -5,3 +5,7 @@ For commits you help author in this repository, include the following trailer ex
     Co-authored-by: codex <codex@openai.com>
 
 Skip attribution on unrelated, merge, or replayed commits and when the user opts out.
+
+## Theme colors
+
+Use the active theme's shared resources for UI tints, accents and control states. Keep detached windows and drag previews in sync with the launcher. Check light, dark and Mono themes. Preserve user-selected colors, artwork and meaningful warning or status colors.
