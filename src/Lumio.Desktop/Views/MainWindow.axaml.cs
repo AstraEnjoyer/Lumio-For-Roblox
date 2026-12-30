@@ -63,6 +63,7 @@ public partial class MainWindow : Window
 
     public MainWindow() : this(App.CreateMainViewModel())
     {
+        StartupPanel.Start(this, _model);
         if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763))
             new MusicHost(this, _model, () => new Services.WindowsMediaSession()).Attach();
     }
@@ -542,7 +543,10 @@ public partial class MainWindow : Window
     }
 
     private void GoToSetting(object? sender, RoutedEventArgs args) =>
-        ScrollToSetting(sender == PlayerLink ? "Roblox Player" : sender == MusicLink ? "Music Player" : "Appearance");
+        ScrollToSetting(sender == PlayerLink ? "Roblox Player" : sender == MusicLink ? "Music Player" : sender == PerformanceLink ? "Performance" : "Appearance");
+
+    private double PerformanceAnchor => Math.Clamp((PreferencesView.PerformanceHeading.TranslatePoint(default, Pages)?.Y ?? 0) - 30,
+        0, Math.Max(0, MusicAnchor - 1));
 
     private double MusicAnchor => Math.Clamp((PreferencesView.MusicHeading.TranslatePoint(default, Pages)?.Y ?? 0) - 30,
         0, Math.Max(0, MaxScroll - 100));
@@ -551,7 +555,8 @@ public partial class MainWindow : Window
     {
         if (MaxScroll <= 0) return;
         SelectSection(Scroll.Offset.Y >= MaxScroll - 2 ? "Roblox Player" :
-            Scroll.Offset.Y >= MusicAnchor - 2 && Scroll.Offset.Y > 0 ? "Music Player" : "Appearance");
+            Scroll.Offset.Y >= MusicAnchor - 2 && Scroll.Offset.Y > 0 ? "Music Player" :
+            Scroll.Offset.Y >= PerformanceAnchor - 2 && Scroll.Offset.Y > 0 ? "Performance" : "Appearance");
     }
 
     private void SelectSection(string category)
@@ -565,7 +570,7 @@ public partial class MainWindow : Window
     {
         Scroll.UpdateLayout();
         SelectSection(category);
-        ScrollTo(category == "Roblox Player" ? MaxScroll : category == "Music Player" ? MusicAnchor : 0);
+        ScrollTo(category == "Roblox Player" ? MaxScroll : category == "Music Player" ? MusicAnchor : category == "Performance" ? PerformanceAnchor : 0);
     }
 
     private void BackToTop(object? sender, RoutedEventArgs args)

@@ -274,6 +274,13 @@
                   <TextBlock Classes="wide" Grid.Column="1" Margin="13,0,0,0" Text="Appearance"/>
                 </Grid>
               </Button>
+              <Button Name="PerformanceLink" Classes="nav" Classes.current="{Binding PerformanceSection}" Click="GoToSetting"
+                      ToolTip.Tip="Performance" AutomationProperties.Name="Go to Performance">
+                <Grid ColumnDefinitions="Auto,*">
+                  <v:Glyph Kind="Pulse" Filled="{Binding PerformanceSection}"/>
+                  <TextBlock Classes="wide" Grid.Column="1" Margin="13,0,0,0" Text="Performance"/>
+                </Grid>
+              </Button>
               <Button Name="MusicLink" Classes="nav" Classes.current="{Binding MusicSection}" Click="GoToSetting"
                       ToolTip.Tip="Music Player" AutomationProperties.Name="Go to Music Player">
                 <Grid ColumnDefinitions="Auto,*">

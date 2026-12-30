@@ -27,6 +27,87 @@ public static class TestApp
 public class WindowTests : Fixture
 {
     [AvaloniaFact]
+    public void PerformanceModePreservesTheUsersMotionSettings()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = false, MotionBlur = 63 };
+        model.PerformanceMode = true;
+        Assert.True(model.ReducedMotion);
+        Assert.Equal(0, model.MotionBlur);
+        var again = new MainViewModel(Store, PlayerService);
+        Assert.True(again.PerformanceMode);
+        Assert.False(again.OfferPerformanceMode);
+        var window = new MainWindow(again) { Width = 1120, Height = 780 };
+        window.Show();
+        try
+        {
+            Click(window, "Settings");
+            ClickControl(window, "Go to Performance");
+            Capture(window, "performance-section");
+            Assert.True(again.PerformanceSection);
+            ClickControl(window, "Performance mode");
+            Assert.False(again.PerformanceMode);
+            Assert.False(again.ReducedMotion);
+            Assert.Equal(63, again.MotionBlur);
+            Assert.False(new MainViewModel(Store, PlayerService).OfferPerformanceMode);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PerformanceSuggestionRequiresAChoice(bool accept)
+    {
+        Assert.Null(StartupPanel.Recommendation(8,0));
+        Assert.Null(StartupPanel.Recommendation(8,8388608));
+        Assert.NotNull(StartupPanel.Recommendation(2,8388608));
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = false, ThemeIndex = 1 };
+        var window = new MainWindow(model);
+        var panel = new StartupPanel(window, model, StartupPanel.Recommendation(8,4194304));
+        window.Show();
+        try
+        {
+            for (int i = 0; i < 40 && !panel.Suggestion.IsVisible; i++)
+            {
+                await Task.Delay(20);
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                Dispatcher.UIThread.RunJobs();
+            }
+            Capture(window, "performance-suggestion");
+            Assert.True(panel.Suggestion.IsVisible);
+            Assert.False(model.PerformanceMode);
+            ClickAt(window, accept ? panel.Enable : panel.Keep);
+            Assert.Null(panel.Parent);
+            Assert.Equal(accept, Store.Load().PerformanceMode);
+            Assert.True(Store.Load().PerformancePromptAnswered);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task StartupLayerLeavesAfterFirstFrames()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ThemeIndex = 1 };
+        var main = new MainWindow(model);
+        var panel = new StartupPanel(main, model, null);
+        main.Show();
+        try
+        {
+            Capture(main, "startup-screen");
+            for (int i = 0; i < 50 && panel.Parent != null; i++)
+            {
+                await Task.Delay(20);
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                Dispatcher.UIThread.RunJobs();
+            }
+            Assert.Null(panel.Parent);
+            Assert.True(main.IsVisible);
+            Assert.False(model.PerformanceMode);
+        }
+        finally { main.Close(); }
+    }
+
+    [AvaloniaFact]
     public void StudioUpdatesThePreviewAndAdaptsToNarrowWindows()
     {
         var model = new MainViewModel(Store, PlayerService) { Page = Section.Widgets, ThemeIndex = 1, ReducedMotion = true };

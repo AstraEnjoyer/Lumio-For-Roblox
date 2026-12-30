@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Lumio.Desktop.Views" x:Class="Lumio.Desktop.Views.StartupPanel">
+  <Grid>
+    <Border Background="{DynamicResource Surface}"/>
+    <StackPanel Name="Brand" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12">
+      <Image Name="Mark" Source="/Assets/Lumio.png" Width="76" Height="76" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+      <TextBlock Text="Lumio" FontSize="30" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+      <TextBlock Text="Starting Lumio…" Classes="sub" HorizontalAlignment="Center"/>
+    </StackPanel>
+    <Border Name="Suggestion" IsVisible="False" MaxWidth="450" VerticalAlignment="Center" HorizontalAlignment="Center"
+            CornerRadius="30" BorderThickness="1" BorderBrush="{DynamicResource Line}" Background="{DynamicResource CardSurface}" Padding="28">
+      <StackPanel Spacing="16" KeyboardNavigation.TabNavigation="Cycle">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+          <Path Width="25" Height="24" Stretch="Uniform" Stroke="#E59C26" StrokeThickness="2"
+                Data="M12 2L23 22H1Z M12 9V15 M12 17V19"/>
+          <TextBlock Grid.Column="1" Text="Use performance mode?" FontSize="21" FontWeight="SemiBold"/>
+        </Grid>
+        <TextBlock Name="Reason" TextWrapping="Wrap"/>
+        <TextBlock Classes="sub" TextWrapping="Wrap" Text="You can change this anytime in Settings → Performance."/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+          <Button Name="Keep" Content="Keep current settings" Click="Decline"/>
+          <Button Name="Enable" Classes="primary" Content="Turn on" Click="Accept"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>
