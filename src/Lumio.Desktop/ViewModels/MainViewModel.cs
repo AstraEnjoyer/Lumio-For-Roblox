@@ -81,9 +81,10 @@ public sealed partial class MainViewModel : ObservableObject
     // Keep the outgoing rail intact until its slide has completed.
     [ObservableProperty, NotifyPropertyChangedFor(nameof(SubmenuTitle))] private bool _settingsMenu;
     public string SubmenuTitle => SettingsMenu ? "Settings" : "Advanced";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(AppearanceSection), nameof(PlayerSection), nameof(MusicSection))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(AppearanceSection), nameof(PlayerSection), nameof(PerformanceSection), nameof(MusicSection))]
     private string _settingsCategory = "Appearance";
     public bool AppearanceSection => SettingsCategory == "Appearance";
+    public bool PerformanceSection => SettingsCategory == "Performance";
     public bool MusicSection => SettingsCategory == "Music Player";
     public bool PlayerSection => SettingsCategory == "Roblox Player";
 
@@ -354,10 +355,25 @@ public sealed partial class MainViewModel : ObservableObject
         get => _preferences.Minimize;
         set { if (value != Minimize && Commit(_preferences with { Minimize = value })) OnPropertyChanged(); }
     }
+    public bool PerformanceMode
+    {
+        get => _preferences.PerformanceMode;
+        set
+        {
+            if (PerformanceMode == value && _preferences.PerformancePromptAnswered) return;
+            if (!Commit(_preferences with { PerformanceMode = value, PerformancePromptAnswered = true })) return;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ReducedMotion));
+            OnPropertyChanged(nameof(MotionBlur));
+        }
+    }
+
+    internal bool OfferPerformanceMode => !_preferences.PerformancePromptAnswered && !ReducedMotion;
+
     public bool ReducedMotion
     {
-        get => _preferences.ReducedMotion;
-        set { if (value != ReducedMotion && Commit(_preferences with { ReducedMotion = value })) OnPropertyChanged(); }
+        get => PerformanceMode || _preferences.ReducedMotion;
+        set { if (!PerformanceMode && value != ReducedMotion && Commit(_preferences with { ReducedMotion = value })) OnPropertyChanged(); }
     }
     public int ThemeIndex
     {

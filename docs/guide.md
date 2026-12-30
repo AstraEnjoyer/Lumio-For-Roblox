@@ -80,7 +80,7 @@ Open **Widgets** in the sidebar. Drag a preview into place or select the blue **
 
 Select **Music Player** below its preview to adjust the same controls as **Settings → Music Player**. If nothing is playing, Lumio remembers the placement for the next Windows media session.
 
-The gallery adapts to one or two columns. Move the pointer across a card or scroll to see the layered backgrounds move. Reduce motion disables this effect. Catalog values are examples. Select a widget's name to choose large or compact size, lock it, or turn it off. You can also right-click a placed widget to remove it.
+The gallery adapts to one or two columns. It uses a local copy of your Windows wallpaper when available, with built-in artwork as a fallback. Select a widget to preview your changes. Hover over a setting to highlight its connection to the preview. Move the pointer across a card or scroll to see the layered backgrounds move. Reduce motion disables this effect. Catalog values are examples. Select a widget's name to choose large or compact size, lock it, or turn it off. You can also right-click a placed widget to remove it.
 
 - **Performance** reads Windows CPU and memory usage once a second while the widget is visible. Large adds a rolling history of up to 48 samples.
 - **Keystrokes** lights up W, A, S, D and Space while Lumio has focus. Large adds left Shift. Text boxes are excluded and key states clear on focus loss.
@@ -120,6 +120,10 @@ In **Settings → Appearance**, choose **Classic**, **Ocean**, **Forest**, **Dun
 The three previews use your chosen colours and cycle through the sidebar pages together. Use the arrows to step through them manually. Lumio saves changes immediately. New preferences use Blue. Existing installations keep their saved mode and highlight.
 
 **Settings → Appearance** also includes the launcher font, custom title, automatic colour cycling and window backdrop. Choose Solid, Mica, Acrylic or Blur. Acrylic shows through the darker navigation pills and translucent controls. The Acrylic strength slider adjusts the window tint. Zero disables blur. Windows controls the native blur radius and requires compatible transparency settings.
+
+**Settings → Performance** turns off Lumio motion blur and applies reduced motion without overwriting your previous settings. Turning performance mode off restores them. This affects Lumio only. Your Roblox graphics profile stays the same.
+
+During startup Lumio prepares its first frames behind the loading screen. On PCs with at most two logical processors or up to 4 GB of installed RAM, Lumio offers performance mode once unless motion is already reduced. Choose **Keep current settings** to decline.
 
 **Motion blur** sets the strength of temporary blur on animated elements. Zero keeps movement sharp. Spotlight fades out on dismissal. The caret eases between nearby character positions over 96 milliseconds while native editing handles selection, composition and blinking. Windows controls system window animations.
 
