@@ -121,7 +121,7 @@
       <Image Name="SceneImage" Stretch="UniformToFill" Margin="-56">
         <Image.Effect><BlurEffect Radius="42"/></Image.Effect>
       </Image>
-      <Border Background="#40040B1C"/>
+      <Border Background="{DynamicResource SceneShade}"/>
       <Border Background="{DynamicResource Surface}" Name="SceneTint"/>
     </Grid>
     <Grid Grid.Column="1" RowDefinitions="78,*">
@@ -328,7 +328,7 @@
     </Border>
 
     <Canvas Name="FloatingLayer" Grid.ColumnSpan="2" ClipToBounds="True"/>
-    <Grid Grid.ColumnSpan="2" Background="#630A0A16" IsVisible="{Binding AwaitingLaunch}" KeyboardNavigation.TabNavigation="Cycle">
+    <Grid Grid.ColumnSpan="2" Background="{DynamicResource Scrim}" IsVisible="{Binding AwaitingLaunch}" KeyboardNavigation.TabNavigation="Cycle">
       <Border Width="390" VerticalAlignment="Center" HorizontalAlignment="Center" Background="{DynamicResource Surface}"
               BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="{x:Static v:SurfaceGeometry.RoomyRadius}" Padding="{x:Static v:SurfaceGeometry.RoomyPadding}">
         <StackPanel Spacing="16">

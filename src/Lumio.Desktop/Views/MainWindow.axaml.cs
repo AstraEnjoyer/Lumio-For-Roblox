@@ -523,6 +523,30 @@ public partial class MainWindow : Window
         targets["Accent"] = new SolidColorBrush(ink);
         var accentBrush = new SolidColorBrush(solid);
         targets["SolidAccent"] = accentBrush;
+        // Widgets keep white labels on every wallpaper. Derive a dark glass and
+        // a legible foreground from the theme, including both Mono variants.
+        var surface = ((ISolidColorBrush)family.Dark.Surface).Color;
+        Color Blend(Color a, Color b, double weight)
+        {
+            byte Channel(byte x, byte y) => (byte)Math.Round(x + (y - x) * weight);
+            return Color.FromRgb(Channel(a.R, b.R), Channel(a.G, b.G), Channel(a.B, b.B));
+        }
+        var tint = Blend(surface, solid, _model.Mono ? .05 : .21);
+        var bright = _model.Mono ? Colors.White : Blend(solid, Colors.White, .43);
+        Resources["PreviewDark"] = surface;
+        Resources["PreviewMid"] = Blend(surface, solid, .37);
+        Resources["PreviewEnd"] = tint;
+        targets["WidgetTint"] = new SolidColorBrush(tint, .55);
+        targets["WidgetAccent"] = new SolidColorBrush(bright);
+        targets["WidgetPin"] = new SolidColorBrush(Blend(surface, bright, .46), .94);
+        targets["WidgetBar"] = new SolidColorBrush(tint, .88);
+        targets["WidgetGlow"] = new SolidColorBrush(bright, .22);
+        targets["WidgetArt"] = new SolidColorBrush(solid);
+        targets["Scrim"] = new SolidColorBrush(tint, .39);
+        targets["SceneShade"] = new SolidColorBrush(tint, .25);
+        targets["SliderTrackValueFill"] = accentBrush;
+        targets["SliderThumbBackgroundDisabled"] = palette.Muted;
+        targets["SliderTrackValueFillDisabled"] = palette.Muted;
         targets["SliderThumbBackground"] = accentBrush;
         targets["SliderThumbBackgroundPointerOver"] = accentBrush;
         targets["SliderThumbBackgroundPressed"] = accentBrush;
@@ -540,6 +564,7 @@ public partial class MainWindow : Window
         targets["CheckBoxCheckBackgroundStrokeUncheckedPointerOver"] = new SolidColorBrush(ink);
         targets["AccentButtonBackground"] = new SolidColorBrush(solid);
         FadePalette(targets);
+        Desktops.SyncTheme();
     }
 
     private void GoToSetting(object? sender, RoutedEventArgs args) =>

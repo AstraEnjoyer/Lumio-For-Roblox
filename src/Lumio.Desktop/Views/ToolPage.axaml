@@ -311,14 +311,14 @@
             <Grid Height="136" ColumnDefinitions="*,*" Loaded="PreviewLoaded">
               <Grid.Background>
                 <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                  <GradientStop Color="#171927" Offset="0"/><GradientStop Color="#363359" Offset="0.55"/><GradientStop Color="#202743" Offset="1"/>
+                  <GradientStop Color="{DynamicResource PreviewDark}" Offset="0"/><GradientStop Color="{DynamicResource PreviewMid}" Offset="0.55"/><GradientStop Color="{DynamicResource PreviewEnd}" Offset="1"/>
                 </LinearGradientBrush>
               </Grid.Background>
               <Border Width="1" Background="#28FFFFFF" HorizontalAlignment="Right" Margin="0,26"/>
               <Image Name="PointerPreview" Width="124" Height="124" Margin="0,-22,0,0" Stretch="Uniform"/>
               <Image Name="ShiftPreview" Grid.Column="1" Width="124" Height="124" Margin="0,-22,0,0" Stretch="Uniform"/>
-              <TextBlock Text="Cursor" FontSize="12" Foreground="#D8DAEF" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,16"/>
-              <TextBlock Text="Shift Lock" FontSize="12" Grid.Column="1" Foreground="#D8DAEF" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,16"/>
+              <TextBlock Text="Cursor" FontSize="12" Foreground="#DEFFFFFF" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,16"/>
+              <TextBlock Text="Shift Lock" FontSize="12" Grid.Column="1" Foreground="#DEFFFFFF" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,16"/>
             </Grid>
             <StackPanel Margin="{x:Static v:SurfaceGeometry.RoomyPadding}" Spacing="12">
               <Grid ColumnDefinitions="*,*" ColumnSpacing="12">

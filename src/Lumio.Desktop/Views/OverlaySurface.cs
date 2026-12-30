@@ -1,0 +1,100 @@
+using System.Runtime.InteropServices;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Lumio.Desktop.ViewModels;
+
+namespace Lumio.Desktop.Views;
+
+internal static class OverlaySurface
+{
+    internal static readonly WindowTransparencyLevel[] Backdrops =
+        [WindowTransparencyLevel.Blur, WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Transparent];
+
+    internal static void Reveal(Window host, Control face, MainWindow main)
+    {
+        if (main.DataContext is not MainViewModel { ReducedMotion: false } model) return;
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        Frame(default);
+        void Frame(TimeSpan _)
+        {
+            double t = !host.IsVisible || model.ReducedMotion ? 1 :
+                Math.Min(1, System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds / 265);
+            double rest = Math.Pow(1 - t, 3);
+            face.Opacity = 1 - .55 * rest;
+            main.Motion.Soften(face, 22 * rest);
+            if (t < 1) host.RequestAnimationFrame(Frame);
+        }
+    }
+
+    private static nint Handle(Window? window) =>
+        window?.TryGetPlatformHandle() is { HandleDescriptor: "HWND" } handle ? handle.Handle : 0;
+
+    // Captured mouse events always arrive at the widget. Walk actual window
+    // stacking order and ignore only our own drag surface and click-through layers.
+    internal static bool CanDrop(MainWindow main, WidgetWindow? moving, PixelPoint cursor)
+    {
+        if (!OperatingSystem.IsWindows()) return true;
+        var target = Handle(main);
+        if (target == 0) return true;
+        nint skip = Handle(moving);
+        var current = GetTopWindow(0);
+        for (int i = 0; current != 0 && i < 2048; i++, current = GetWindow(current, 2))
+        {
+            if (current == target) return true;
+            if (current == skip || !IsWindowVisible(current) || IsIconic(current)) continue;
+            if (!GetWindowRect(current, out var rect) || !rect.Contains(cursor)) continue;
+            if ((GetWindowLongW(current, -20) & 0x20) != 0) continue;
+            if (DwmGetWindowAttribute(current, 14, out int cloaked, sizeof(int)) == 0 && cloaked != 0) continue;
+            return false;
+        }
+        return false;
+    }
+
+    // An acrylic window otherwise paints its padding, including the gap
+    // between the pill and toolbar. Give Windows their two rounded regions.
+    internal static void Shape(Window window, Rect body, double radius, Rect? bar = null)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var hwnd = Handle(window);
+        if (hwnd == 0 || body.Width <= 0 || body.Height <= 0) return;
+        double scale = window.RenderScaling;
+        int Px(double value) => (int)Math.Round(value * scale);
+        nint Round(Rect r, double corner) => CreateRoundRectRgn(Px(r.Left), Px(r.Top), Px(r.Right)+1,
+            Px(r.Bottom)+1, Px(corner*2), Px(corner*2));
+        var region = Round(body, radius);
+        if (region == 0) return;
+        try
+        {
+            if (bar is { } toolbar)
+            {
+                var extra = Round(toolbar, toolbar.Height / 2);
+                if (extra == 0) return;
+                try { if (CombineRgn(region, region, extra, 2) == 0) return; }
+                finally { DeleteObject(extra); }
+            }
+            // On success the window manager owns the region.
+            if (SetWindowRgn(hwnd, region, true) != 0) region = 0;
+        }
+        finally { if (region != 0) DeleteObject(region); }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Bounds
+    {
+        public int Left, Top, Right, Bottom;
+        public readonly bool Contains(PixelPoint p) => p.X >= Left && p.X < Right && p.Y >= Top && p.Y < Bottom;
+    }
+
+    [DllImport("user32.dll")] private static extern nint GetTopWindow(nint parent);
+    [DllImport("user32.dll")] private static extern nint GetWindow(nint hwnd, uint command);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(nint hwnd, out Bounds rect);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint hwnd);
+    [DllImport("user32.dll")] private static extern bool IsIconic(nint hwnd);
+    [DllImport("user32.dll")] private static extern int GetWindowLongW(nint hwnd, int index);
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(nint hwnd, int attribute, out int value, int size);
+    [DllImport("gdi32.dll")] private static extern nint CreateRoundRectRgn(int x, int y, int right, int bottom, int w, int h);
+    [DllImport("gdi32.dll")] private static extern int CombineRgn(nint result, nint first, nint second, int mode);
+    [DllImport("gdi32.dll")] private static extern bool DeleteObject(nint obj);
+    [DllImport("user32.dll")] private static extern int SetWindowRgn(nint hwnd, nint region, bool redraw);
+}

@@ -34,9 +34,9 @@
                       <TextBlock Text="{Binding Description}" Classes="sub" FontSize="13"/>
                     </StackPanel>
                   </Button>
-                  <Button Grid.Column="1" Width="38" Height="38" BorderThickness="0" Padding="0" CornerRadius="19" Background="#2474EF"
+                  <Button Grid.Column="1" Width="38" Height="38" BorderThickness="0" Padding="0" CornerRadius="19" Background="{DynamicResource SolidAccent}"
                           VerticalAlignment="Center" Click="Add" AutomationProperties.Name="{Binding AddLabel}">
-                    <v:Glyph Kind="Plus" Foreground="White"/>
+                    <v:Glyph Kind="Plus" Foreground="{DynamicResource OnAccent}"/>
                   </Button>
                 </Grid>
               </StackPanel>
@@ -47,7 +47,7 @@
       <TextBlock Name="Feedback" Classes="sub" TextWrapping="Wrap"/>
     </StackPanel>
     <StackPanel Name="Page" Spacing="16" IsVisible="False">
-      <Button Click="Back" AutomationProperties.Name="All widgets">
+      <Button Name="BackLink" Click="Back" AutomationProperties.Name="All widgets">
         <StackPanel Orientation="Horizontal" Spacing="8">
           <v:Glyph Kind="Arrow" RenderTransform="rotate(180deg)"/>
           <TextBlock Text="All widgets"/>

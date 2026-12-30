@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Lumio.Desktop.ViewModels;
 
 namespace Lumio.Desktop.Views;
@@ -53,7 +54,12 @@ public partial class StartupPanel : UserControl
         {
             Mark.RenderTransform = null;
             Mark.Effect = null;
-            main.RequestAnimationFrame(Reveal);
+            // Count from the first rendered frame, not window construction.
+            // Keep startup work running and avoid a busy animation loop while waiting.
+            DispatcherTimer.RunOnce(() =>
+            {
+                if (!main.Lifetime.IsCancellationRequested) main.RequestAnimationFrame(Reveal);
+            }, TimeSpan.FromMilliseconds(model.ReducedMotion ? 320 : 560));
         });
     }
 

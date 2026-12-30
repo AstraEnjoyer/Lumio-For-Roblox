@@ -133,6 +133,51 @@ public class WindowTests : Fixture
     }
 
     [AvaloniaFact]
+    public void WidgetPaletteFollowsLauncherAcrossWindows()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = true, Page = Section.Widgets };
+        model.SetMeter(MeterKind.Mouse, new(Enabled: true, Desktop: new(350, 260)));
+        var main = new MainWindow(model) { Width = 1180, Height = 810 };
+        main.Show();
+        try
+        {
+            var overlay = Assert.Single(main.Desktops.Windows);
+            var before = ((ISolidColorBrush)overlay.Resources["WidgetTint"]!).Color;
+            model.Colours.Single(c => c.Value == Highlight.Teal).Choose!.Execute(null);
+            Assert.NotEqual(before, ((ISolidColorBrush)overlay.Resources["WidgetTint"]!).Color);
+            Assert.Same(main.Resources["WidgetTint"], overlay.Resources["WidgetTint"]);
+            Capture(main, "themed-gallery");
+            var previews = main.GetVisualDescendants().OfType<WidgetSky>().ToList();
+            Assert.Equal(WidgetDefinition.All.Length, previews.Count);
+            Assert.All(previews, sky => Assert.True(Assert.IsType<BlurEffect>(sky.Sample?.Effect).Radius > 0));
+        }
+        finally { main.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void CoveredLauncherRejectsDesktopDropEvenWhenCoveredAtRelease()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = true };
+        model.SetMeter(MeterKind.Mouse, new(Enabled: true, Desktop: new(350, 260)));
+        var main = new MainWindow(model) { Width = 980, Height = 720 };
+        main.Show();
+        try
+        {
+            var overlay = Assert.Single(main.Desktops.Windows);
+            var widget = Assert.Single(overlay.GetVisualDescendants().OfType<MeterWidget>());
+            var size = new Size(widget.Width, widget.Height);
+            bool exposed = true;
+            var drag = new WidgetDrag((_, moving, _) => moving == overlay && exposed);
+            drag.Move(main, widget, main.PointToScreen(new Point(300, 250)), new Point(25, 25), size);
+            exposed = false;
+            Assert.True(drag.Drop(main, MeterKind.Mouse, size));
+            Assert.NotNull(model.Meter(MeterKind.Mouse).Desktop);
+            Assert.Same(overlay, Assert.Single(main.Desktops.Windows));
+        }
+        finally { main.Close(); }
+    }
+
+    [AvaloniaFact]
     public void DesktopDragMovesTheLiveWindowWithoutDimmedCopy()
     {
         var model = new MainViewModel(Store, PlayerService);

@@ -65,8 +65,8 @@ public sealed record WidgetDefinition(string Title, string Description,
             (m, p) => m.SetMusic(m.Music with { Enabled = true, Docked = false, Desktop = null, X = p.X, Y = p.Y }),
             w => w.FloatingLayer.Children.OfType<MusicPlayer>().FirstOrDefault(c => c.IsVisible && c.IsHitTestVisible)),
         Meter(MeterKind.Performance, "Performance", "Windows processor and memory"),
-        Meter(MeterKind.Keystrokes, "Keystrokes", "Movement keys in Lumio"),
-        Meter(MeterKind.Mouse, "Mouse Motion", "Direction and speed in Lumio")
+        Meter(MeterKind.Keystrokes, "Keystrokes", "Movement keys and space"),
+        Meter(MeterKind.Mouse, "Mouse Motion", "Pointer direction and speed")
     ];
 }
 
@@ -119,7 +119,7 @@ public partial class WidgetCatalog : UserControl
             var paper = await Task.Run(WidgetWallpaper.Load);
             if (token != _wallpaperVersion || paper == null) { paper?.Dispose(); return; }
             _paper = paper;
-            foreach (var sky in Cards.GetVisualDescendants().OfType<WidgetSky>())
+            foreach (var sky in this.GetVisualDescendants().OfType<WidgetSky>())
             {
                 sky.Wallpaper = paper;
                 sky.InvalidateVisual();
@@ -129,7 +129,7 @@ public partial class WidgetCatalog : UserControl
         {
             Cancel();
             _wallpaperVersion++;
-            foreach (var sky in Cards.GetVisualDescendants().OfType<WidgetSky>()) sky.Wallpaper = null;
+            foreach (var sky in this.GetVisualDescendants().OfType<WidgetSky>()) sky.Wallpaper = null;
             _paper?.Dispose();
             _paper = null;
         };
@@ -167,7 +167,11 @@ public partial class WidgetCatalog : UserControl
         SettingsHost.Content = new WidgetStudio(Window, Model, entry);
         Library.IsVisible = false;
         Page.IsVisible = true;
-        Window.Motion.FlyIn(Heading, 0);
+        var studio = (WidgetStudio)SettingsHost.Content;
+        studio.Sky.Wallpaper = _paper;
+        Window.Motion.FlyIn(BackLink, 0);
+        Window.Motion.FlyIn(Heading, 35);
+        studio.Enter();
         Window.Scroll.Offset = default;
     }
 
@@ -176,6 +180,10 @@ public partial class WidgetCatalog : UserControl
         SettingsHost.Content = null;
         Page.IsVisible = false;
         Library.IsVisible = true;
+        Window.Scroll.Offset = default;
+        Window.Motion.FlyIn(Library.Children[0], 0);
+        for (int i = 0; i < Cards.ItemCount; i++)
+            if (Cards.ContainerFromIndex(i) is { } card) Window.Motion.FlyIn(card, 35 + 45 * i);
     }
 
     private bool Begin(WidgetDefinition entry)

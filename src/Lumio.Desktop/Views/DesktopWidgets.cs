@@ -27,6 +27,11 @@ internal sealed class DesktopWidgets
         };
     }
 
+    internal void SyncTheme()
+    {
+        foreach (var overlay in Windows) overlay.SyncTheme();
+    }
+
     internal void Save(MeterKind? kind, DesktopPosition position)
     {
         if (kind is { } k) _model.SetMeter(k, _model.Meter(k) with { Enabled = true, Desktop = position });
@@ -78,12 +83,13 @@ internal sealed class WidgetWindow : Window
     internal WidgetWindow(MainWindow main, Control widget, MeterKind? kind, Action settings)
     {
         Main = main;
+        WidgetGlass.CopyPalette(main, this);
         _widget = widget;
         Title = "Lumio · " + WidgetDefinition.All.Single(w => w.Kind == kind).Title;
         DataContext = main.DataContext;
         SystemDecorations = SystemDecorations.None;
         WindowStartupLocation = WindowStartupLocation.Manual;
-        TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
+        TransparencyLevelHint = OverlaySurface.Backdrops;
         Background = TransparencyBackgroundFallback = Brushes.Transparent;
         ShowInTaskbar = ShowActivated = CanResize = false;
         var row = new StackPanel { Orientation = Orientation.Horizontal };
@@ -98,7 +104,24 @@ internal sealed class WidgetWindow : Window
             };
             AutomationProperties.SetName(button, label);
             ToolTip.SetTip(button, label);
-            button.Click += (_, _) => action();
+            button.Click += (_, _) =>
+            {
+                action();
+                if (main.DataContext is not MainViewModel { ReducedMotion: false } model) return;
+                var scale = new ScaleTransform(.72, .72);
+                icon.RenderTransform = scale;
+                long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                RequestAnimationFrame(Frame);
+                void Frame(TimeSpan _)
+                {
+                    if (icon.RenderTransform != scale) return;
+                    var t = model.ReducedMotion ? 1 : Math.Min(1,
+                        System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds / 310);
+                    scale.ScaleX = scale.ScaleY = 1 - .28 * Math.Cos(t * 8) * Math.Pow(1 - t, 3);
+                    if (t < 1) RequestAnimationFrame(Frame);
+                    else icon.RenderTransform = null;
+                }
+            };
             row.Children.Add(button);
             return button;
         }
@@ -108,13 +131,19 @@ internal sealed class WidgetWindow : Window
             () => main.Desktops.Save(kind, _position! with { Pinned = !Topmost }));
         _toolbar = new Border
         {
-            Child = row, CornerRadius = new(18), Padding = new(2), Background = Brush.Parse("#DE181921"),
+            Child = row, CornerRadius = new(18), Padding = new(2), Background = (IBrush)Resources["WidgetBar"]!,
             BorderBrush = WidgetGlass.Rim, BorderThickness = new(1), BoxShadow = WidgetGlass.Shadow
         };
         Content = new Canvas { Children = { widget, _toolbar } };
         Canvas.SetLeft(widget, Inset);
         Canvas.SetTop(widget, Header);
         Canvas.SetTop(_toolbar, 6);
+        Opened += (_, _) =>
+        {
+            Shape();
+            OverlaySurface.Reveal(this, (Control)Content!, Main);
+        };
+        ScalingChanged += (_, _) => Shape();
         widget.PropertyChanged += WidgetChanged;
         main.Screens.Changed += ScreensChanged;
         Closing += (_, e) =>
@@ -138,11 +167,18 @@ internal sealed class WidgetWindow : Window
         if (e.Property == IsVisibleProperty && _position != null) Apply(_position);
     }
 
+    internal void SyncTheme()
+    {
+        WidgetGlass.CopyPalette(Main, this);
+        _toolbar.Background = (IBrush)Resources["WidgetBar"]!;
+        _pin.Background = Topmost ? (IBrush)Resources["WidgetPin"]! : Brushes.Transparent;
+    }
+
     internal void Apply(DesktopPosition position)
     {
         _position = position;
         Topmost = position.Pinned;
-        _pin.Background = Topmost ? Brush.Parse("#534A91FF") : Brushes.Transparent;
+        _pin.Background = Topmost ? (IBrush)Resources["WidgetPin"]! : Brushes.Transparent;
         AutomationProperties.SetHelpText(_pin, Topmost ? "On" : "Off");
         if (_widget is MusicPlayer music)
         {
@@ -160,6 +196,7 @@ internal sealed class WidgetWindow : Window
     internal void Fit(Size size)
     {
         if (_position == null) return;
+        bool resized = _size != size;
         _size = size;
         Width = size.Width + 2 * Inset;
         Height = size.Height + Header + Inset;
@@ -168,6 +205,14 @@ internal sealed class WidgetWindow : Window
         var screen = Main.Screens.ScreenFromPoint(target) ?? Main.Screens.Primary;
         if (screen != null) target = Clamp(target, screen.WorkingArea, new(Width, Height), screen.Scaling);
         if (Position != target) Position = target;
+        if (resized && IsVisible) Shape();
+    }
+
+    private void Shape()
+    {
+        double radius = _widget is MusicPlayer music ? music.Glass.Radius * _size.Width / music.Width : 24;
+        OverlaySurface.Shape(this, new Rect(new Point(Inset, Header), _size), radius,
+            new Rect((Width - 108) / 2, 6, 108, 36));
     }
 
     internal static PixelPoint Clamp(PixelPoint p, PixelRect area, Size size, double scale) =>
