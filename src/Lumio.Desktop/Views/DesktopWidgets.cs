@@ -84,7 +84,7 @@ internal sealed class WidgetWindow : Window
         SystemDecorations = SystemDecorations.None;
         WindowStartupLocation = WindowStartupLocation.Manual;
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
-        Background = Brushes.Transparent;
+        Background = TransparencyBackgroundFallback = Brushes.Transparent;
         ShowInTaskbar = ShowActivated = CanResize = false;
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         Button ActionButton(string label, string path, Action action)
@@ -153,6 +153,8 @@ internal sealed class WidgetWindow : Window
         if (_widget.IsVisible && !IsVisible) Show();
         else if (!_widget.IsVisible && IsVisible) Hide();
     }
+
+    internal void RestorePosition() => Fit(_size);
 
     private Size _size;
     internal void Fit(Size size)

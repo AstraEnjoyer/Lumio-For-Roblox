@@ -14,7 +14,9 @@ public sealed class WidgetSky : Control
     private MainWindow? _window;
     private Border? _card;
     private readonly TranslateTransform _sample = new();
-    private double _x, _y;
+    private double _x, _y, _hoverX, _hoverY;
+    private int _motion;
+    internal Avalonia.Media.Imaging.Bitmap? Wallpaper { get; set; }
     private LinearGradientBrush? _sky, _ridge, _near;
 
     public WidgetSky()
@@ -40,6 +42,7 @@ public sealed class WidgetSky : Control
             _window.Scroll.ScrollChanged -= Scroll;
             _window.DataContextChanged -= Reset;
             if (_window.DataContext is MainViewModel model) model.PropertyChanged -= Motion;
+            _motion++;
             _window = null;
             _card = null;
         };
@@ -50,10 +53,26 @@ public sealed class WidgetSky : Control
         if (e.PropertyName == nameof(MainViewModel.ReducedMotion)) Reset(null, EventArgs.Empty);
     }
 
-    private void Scroll(object? sender, ScrollChangedEventArgs e) => Shift(0, 0);
-    private void Reset(object? sender, EventArgs e) => Shift(0, 0);
+    private void Scroll(object? sender, ScrollChangedEventArgs e) => Shift(_hoverX, _hoverY);
+    private void Reset(object? sender, EventArgs e)
+    {
+        int generation = ++_motion;
+        if (_window?.DataContext is not MainViewModel { ReducedMotion: false }) { Shift(0, 0); return; }
+        double x = _hoverX, y = _hoverY;
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        _window.RequestAnimationFrame(Frame);
+        void Frame(TimeSpan _)
+        {
+            if (_window == null || _motion != generation) return;
+            var t = Math.Min(1, System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds / 320);
+            double rest = Math.Pow(1 - t, 3);
+            Shift(x * rest, y * rest);
+            if (t < 1) _window.RequestAnimationFrame(Frame);
+        }
+    }
     private void Move(object? sender, PointerEventArgs e)
     {
+        _motion++;
         var p = e.GetPosition(this);
         Shift(Math.Clamp(p.X / Math.Max(1, Bounds.Width) - .5, -.5, .5),
             Math.Clamp(p.Y / Math.Max(1, Bounds.Height) - .5, -.5, .5));
@@ -62,7 +81,8 @@ public sealed class WidgetSky : Control
     private void Shift(double x, double y)
     {
         if (_window?.DataContext is MainViewModel { ReducedMotion: true }) x = y = 0;
-        else y += Math.Clamp((_window?.Scroll.Offset.Y ?? 0) / 600, 0, 1);
+        (_hoverX, _hoverY) = (x,y);
+        if (_window?.DataContext is MainViewModel { ReducedMotion: false }) y += Math.Clamp((_window?.Scroll.Offset.Y ?? 0) / 600, 0, 1);
         if (_x == x && _y == y) return;
         (_x, _y) = (x, y);
         _sample.X = 9 * x;
@@ -94,6 +114,13 @@ public sealed class WidgetSky : Control
     public override void Render(DrawingContext context)
     {
         double w = Bounds.Width, h = Bounds.Height;
+        if (Wallpaper is { } paper)
+        {
+            double scale = Math.Max((w + 28) / paper.Size.Width, (h + 48) / paper.Size.Height);
+            var size = paper.Size * scale;
+            context.DrawImage(paper, new Rect((w - size.Width) / 2 - 17 * _x, (h - size.Height) / 2 - 14 * _y, size.Width, size.Height));
+            return;
+        }
         context.FillRectangle(_sky!, new Rect(Bounds.Size));
         void Wave(double depth, IBrush? fill)
         {

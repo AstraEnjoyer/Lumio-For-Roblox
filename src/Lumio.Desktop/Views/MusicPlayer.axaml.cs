@@ -258,6 +258,14 @@ public partial class MusicPlayer : UserControl
         Animate();
     }
 
+    internal MusicPlayer DragCopy()
+    {
+        var copy = new MusicPlayer { IsHitTestVisible = false };
+        copy.Configure(_options! with { Expanded = Expanded, Docked = false }, true);
+        copy.Update(_track, _currentArt);
+        return copy;
+    }
+
     private void Press(object? sender, PointerPressedEventArgs e)
     {
         if (InFlight || Dismissing || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || Parent is not Canvas layer) return;
