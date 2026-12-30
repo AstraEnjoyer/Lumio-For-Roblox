@@ -31,6 +31,12 @@ public partial class MusicPlayer : UserControl
     private long _spring, _last;
     private Point? _press;
     private IPointer? _pointer;
+    private readonly WidgetDrag _desktopDrag = new();
+    private Size DrawSize => new(Width * _scale.ScaleX, Height * _scale.ScaleY);
+    private MainWindow? Launcher => TopLevel.GetTopLevel(this) switch
+    {
+        WidgetWindow widget => widget.Main, MainWindow main => main, _ => null
+    };
     private Point _origin;
     internal event Action<double, double>? Moved;
     internal event Action<MediaAction, double>? Command;
@@ -59,12 +65,13 @@ public partial class MusicPlayer : UserControl
             Command?.Invoke(MediaAction.Seek, fraction * track.Duration);
         };
         _progress.Tick += (_, _) => Progress();
-        DetachedFromVisualTree += (_, _) => _progress.Stop();
+        DetachedFromVisualTree += (_, _) => { _progress.Stop(); _desktopDrag.Cancel(); _pending = false; };
         Shell.PointerPressed += Press;
         Shell.PointerMoved += Drag;
         Shell.PointerReleased += Release;
         Shell.PointerCaptureLost += (_, _) =>
         {
+            if (_press != null) _desktopDrag.Cancel();
             _press = null;
             _pointer = null;
             ReleaseCue();
@@ -286,12 +293,21 @@ public partial class MusicPlayer : UserControl
             BeginTransfer(Transfer.Pull);
             if (Docked) return;
         }
+        if (!InFlight && Launcher is { } main && TopLevel.GetTopLevel(this) is Window host)
+        {
+            _desktopDrag.Move(main, this, host.PointToScreen(e.GetPosition(host)), start - _origin, DrawSize);
+            if (_desktopDrag.Active)
+            {
+                Withdraw();
+                if (host is WidgetWindow || !main.Bounds.Contains(e.GetPosition(main))) return;
+            }
+        }
         var room = Room(layer);
         double top = _origin.Y + delta.Y;
         if (TopLevel.GetTopLevel(this) is MainWindow window) top = Resist(top, BarEdge(window, layer));
         Canvas.SetLeft(this, Math.Clamp(_origin.X + delta.X, room.X, room.Right));
         Canvas.SetTop(this, Math.Clamp(top, room.Y, room.Bottom));
-        if (!InFlight) CheckHold(layer, top);
+        if (!InFlight && !_desktopDrag.Active) CheckHold(layer, top);
     }
 
     private void Release(object? sender, PointerReleasedEventArgs e)
@@ -313,6 +329,7 @@ public partial class MusicPlayer : UserControl
         if (_moving)
         {
             if (_options!.Locked) return;
+            if (Launcher is { } main && _desktopDrag.Drop(main, null, DrawSize)) return;
             var room = Room(layer);
             var fraction = WidgetLayout.Relative(room, new Point(Canvas.GetLeft(this), Canvas.GetTop(this)));
             Moved?.Invoke(fraction.X, fraction.Y);
@@ -349,6 +366,12 @@ public partial class MusicPlayer : UserControl
     {
         if (_options == null || Parent is not Canvas layer) return;
         if (Docked) { AlignDock(); return; }
+        if (layer.Parent is WidgetWindow desktop)
+        {
+            _scale.ScaleX = _scale.ScaleY = _options.Size / 100d * _bounce;
+            desktop.Fit(DrawSize);
+            return;
+        }
         _scale.ScaleX = _scale.ScaleY = Math.Min(_options.Size / 100d * _bounce,
             Math.Max(.1, Math.Min((layer.Bounds.Width - 16) / 366, (layer.Bounds.Height - 16) / 464)));
         if (IsPopover && TopLevel.GetTopLevel(this) is MainWindow window)

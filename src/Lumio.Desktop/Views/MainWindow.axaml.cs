@@ -68,12 +68,14 @@ public partial class MainWindow : Window
     }
 
     internal CancellationToken Lifetime => _lifetime.Token;
+    internal DesktopWidgets Desktops { get; }
     internal HttpClient Previews { get; }
 
     public MainWindow(MainViewModel model, HttpClient? previews = null)
     {
         Previews = previews ?? PreviewImage.DefaultClient;
         _model = model;
+        Desktops = new DesktopWidgets(this, model);
         Motion = new WindowMotion(this, model);
         _caret = new CaretAnimator(this, model);
         _gameGestures = model.GameShortcuts.Select(KeyGesture.Parse).ToArray();

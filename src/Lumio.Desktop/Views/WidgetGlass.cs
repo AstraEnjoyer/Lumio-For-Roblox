@@ -17,8 +17,16 @@ public sealed class WidgetGlass : Control
     {
         var area = new Rect(Bounds.Size);
         if (area.Width <= 0 || area.Height <= 0) return;
-        context.Custom(new RailGlass.Frost(area, Radius));
+        // A transparent top-level has no app pixels behind it to sample.
+        if (TopLevel.GetTopLevel(this) is WidgetWindow)
+            context.DrawRectangle(DesktopLight, null, area, Radius, Radius);
+        else context.Custom(new RailGlass.Frost(area, Radius));
         context.DrawRectangle(Tint, null, area, Radius, Radius);
     }
+    private static readonly LinearGradientBrush DesktopLight = new()
+    {
+        StartPoint = RelativePoint.TopLeft, EndPoint = RelativePoint.BottomRight,
+        GradientStops = [new(Color.Parse("#50E1E5FF"), 0), new(Color.Parse("#141E2032"), 1)]
+    };
     private static readonly IBrush Tint = Brush.Parse("#8C29283A");
 }

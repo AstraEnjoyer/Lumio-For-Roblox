@@ -1,0 +1,182 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+using Lumio.Core;
+using Lumio.Desktop.ViewModels;
+
+namespace Lumio.Desktop.Views;
+
+// Each live control has exactly one parent, even when the launcher is hidden.
+internal sealed class DesktopWidgets
+{
+    private readonly MainWindow _main;
+    private readonly MainViewModel _model;
+    private readonly Dictionary<Control, WidgetWindow> _windows = new();
+    internal IEnumerable<WidgetWindow> Windows => _windows.Values;
+
+    internal DesktopWidgets(MainWindow main, MainViewModel model)
+    {
+        _main = main;
+        _model = model;
+        main.Closed += (_, _) =>
+        {
+            foreach (var widget in _windows.Keys.ToArray()) Remove(widget);
+        };
+    }
+
+    internal void Save(MeterKind? kind, DesktopPosition position)
+    {
+        if (kind is { } k) _model.SetMeter(k, _model.Meter(k) with { Enabled = true, Desktop = position });
+        else _model.SetMusic(_model.Music with { Enabled = true, Desktop = position, Docked = false });
+    }
+
+    internal void Remove(Control widget)
+    {
+        if (widget.Parent is Canvas parent) parent.Children.Remove(widget);
+        if (_windows.Remove(widget, out var desktop)) desktop.DisposeWindow();
+    }
+
+    internal void Sync(Control widget, MeterKind? kind, DesktopPosition? position)
+    {
+        if (position == null)
+        {
+            if (!_windows.ContainsKey(widget)) return;
+            Remove(widget);
+            _main.FloatingLayer.Children.Add(widget);
+            return;
+        }
+        if (!_windows.TryGetValue(widget, out var desktop))
+        {
+            _main.FloatingLayer.Children.Remove(widget);
+            desktop = new WidgetWindow(_main, widget, kind, () =>
+            {
+                _main.ShowWindow();
+                _model.NavigateCommand.Execute(Section.Widgets);
+                _main.UpdateLayout();
+                _main.ToolHost.GetVisualDescendants().OfType<WidgetCatalog>().FirstOrDefault()
+                    ?.Open(WidgetDefinition.All.Single(w => w.Kind == kind));
+            });
+            _windows.Add(widget, desktop);
+        }
+        desktop.Apply(position);
+    }
+}
+
+internal sealed class WidgetWindow : Window
+{
+    internal MainWindow Main { get; }
+    private readonly Control _widget;
+    private readonly Button _pin;
+    private readonly Border _toolbar;
+    private DesktopPosition? _position;
+    private bool _closing;
+    internal const int Inset = 12, Header = 48;
+
+    internal WidgetWindow(MainWindow main, Control widget, MeterKind? kind, Action settings)
+    {
+        Main = main;
+        _widget = widget;
+        Title = "Lumio · " + WidgetDefinition.All.Single(w => w.Kind == kind).Title;
+        DataContext = main.DataContext;
+        SystemDecorations = SystemDecorations.None;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
+        Background = Brushes.Transparent;
+        ShowInTaskbar = ShowActivated = CanResize = false;
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        Button ActionButton(string label, string path, Action action)
+        {
+            var icon = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(path), Fill = Brushes.White, Stretch = Stretch.Uniform, Width = 15, Height = 15 };
+            var button = new Button
+            {
+                Content = icon, Width = 34, Height = 30, Padding = default, CornerRadius = new(15),
+                HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
+                Background = Brushes.Transparent, Foreground = Brushes.White, BorderThickness = default
+            };
+            AutomationProperties.SetName(button, label);
+            ToolTip.SetTip(button, label);
+            button.Click += (_, _) => action();
+            row.Children.Add(button);
+            return button;
+        }
+        ActionButton("Open Lumio", "M2 11 L12 2 22 11 20 13 19 12 19 22 14 22 14 15 10 15 10 22 5 22 5 12 4 13 Z", main.ShowWindow);
+        ActionButton("Widget settings", "M1 5H5V3H8V5H23V7H8V9H5V7H1Z M1 11H15V9H18V11H23V13H18V15H15V13H1Z M1 17H8V15H11V17H23V19H11V21H8V19H1Z", settings);
+        _pin = ActionButton("Always on top", "M6 2H18V5H16V11L20 15V16H13L12 23 11 16H4V15L8 11V5H6Z",
+            () => main.Desktops.Save(kind, _position! with { Pinned = !Topmost }));
+        _toolbar = new Border
+        {
+            Child = row, CornerRadius = new(18), Padding = new(2), Background = Brush.Parse("#DE181921"),
+            BorderBrush = WidgetGlass.Rim, BorderThickness = new(1), BoxShadow = WidgetGlass.Shadow
+        };
+        Content = new Canvas { Children = { widget, _toolbar } };
+        Canvas.SetLeft(widget, Inset);
+        Canvas.SetTop(widget, Header);
+        Canvas.SetTop(_toolbar, 6);
+        widget.PropertyChanged += WidgetChanged;
+        main.Screens.Changed += ScreensChanged;
+        Closing += (_, e) =>
+        {
+            if (_closing || e.CloseReason != WindowCloseReason.WindowClosing) return;
+            e.Cancel = true;
+            // Alt+F4 returns the widget to Lumio.
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (_closing || DataContext is not MainViewModel m) return;
+                if (kind is { } k) m.SetMeter(k, m.Meter(k) with { Desktop = null });
+                else m.SetMusic(m.Music with { Desktop = null });
+            });
+        };
+    }
+
+    private void ScreensChanged(object? sender, EventArgs e) => Fit(_size);
+
+    private void WidgetChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == IsVisibleProperty && _position != null) Apply(_position);
+    }
+
+    internal void Apply(DesktopPosition position)
+    {
+        _position = position;
+        Topmost = position.Pinned;
+        _pin.Background = Topmost ? Brush.Parse("#534A91FF") : Brushes.Transparent;
+        AutomationProperties.SetHelpText(_pin, Topmost ? "On" : "Off");
+        if (_widget is MusicPlayer music)
+        {
+            if (!double.IsFinite(music.Width)) return;
+            music.Place();
+        }
+        else Fit(new(_widget.Width, _widget.Height));
+        if (_widget.IsVisible && !IsVisible) Show();
+        else if (!_widget.IsVisible && IsVisible) Hide();
+    }
+
+    private Size _size;
+    internal void Fit(Size size)
+    {
+        if (_position == null) return;
+        _size = size;
+        Width = size.Width + 2 * Inset;
+        Height = size.Height + Header + Inset;
+        Canvas.SetLeft(_toolbar, (Width - 108) / 2);
+        var target = new PixelPoint(_position.X, _position.Y);
+        var screen = Main.Screens.ScreenFromPoint(target) ?? Main.Screens.Primary;
+        if (screen != null) target = Clamp(target, screen.WorkingArea, new(Width, Height), screen.Scaling);
+        if (Position != target) Position = target;
+    }
+
+    internal static PixelPoint Clamp(PixelPoint p, PixelRect area, Size size, double scale) =>
+        new(Math.Clamp(p.X, area.X, Math.Max(area.X, area.Right - (int)Math.Ceiling(size.Width * scale))),
+            Math.Clamp(p.Y, area.Y, Math.Max(area.Y, area.Bottom - (int)Math.Ceiling(size.Height * scale))));
+
+    internal void DisposeWindow()
+    {
+        _closing = true;
+        Main.Screens.Changed -= ScreensChanged;
+        _widget.PropertyChanged -= WidgetChanged;
+        Close();
+    }
+}

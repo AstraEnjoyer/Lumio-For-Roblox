@@ -18,6 +18,7 @@ internal sealed class MeterWidget : Grid
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private MainWindow? _window;
     private MainViewModel Model => (MainViewModel)_window!.DataContext!;
+    private readonly WidgetDrag _transfer = new();
     private Point? _drag, _mouse;
     private bool _pending;
     private TimeSpan _last;
@@ -37,18 +38,20 @@ internal sealed class MeterWidget : Grid
         });
         Resize(false);
         if (sample) return;
+        DetachedFromVisualTree += (_, _) => { _pending = false; _last = default; };
         _timer.Tick += (_, _) => _display.ReadSystem();
         PointerPressed += (_, e) =>
         {
             if (Model.Meter(Kind).Locked || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-            var point = e.GetPosition(_window!.FloatingLayer);
-            _drag = point - new Point(Canvas.GetLeft(this), Canvas.GetTop(this));
+            _drag = e.GetPosition(this);
             e.Pointer.Capture(this);
             e.Handled = true;
         };
         PointerMoved += (_, e) =>
         {
-            if (_drag is { } offset) Place(WidgetLayout.Relative(Room, e.GetPosition(_window!.FloatingLayer) - offset));
+            if (_drag is not { } offset || TopLevel.GetTopLevel(this) is not Window host) return;
+            _transfer.Move(_window!, this, host.PointToScreen(e.GetPosition(host)), offset, new(Width, Height));
+            if (host == _window) Place(WidgetLayout.Relative(Room, e.GetPosition(_window.FloatingLayer) - offset));
         };
         PointerReleased += (_, e) =>
         {
@@ -56,9 +59,10 @@ internal sealed class MeterWidget : Grid
             var pos = WidgetLayout.Relative(Room, new Point(Canvas.GetLeft(this), Canvas.GetTop(this)));
             _drag = null;
             e.Pointer.Capture(null);
+            if (_transfer.Drop(_window!, Kind, new(Width, Height))) return;
             Model.SetMeter(Kind, Model.Meter(Kind) with { X = pos.X, Y = pos.Y });
         };
-        PointerCaptureLost += (_, _) => { if (_drag != null) { _drag = null; Restore(); } };
+        PointerCaptureLost += (_, _) => { if (_drag != null) { _drag = null; _transfer.Cancel(); Restore(); } };
         var remove = new MenuItem { Header = "Remove widget" };
         remove.Click += (_, _) => Model.SetMeter(Kind, Model.Meter(Kind) with { Enabled = false });
         ContextMenu = new ContextMenu { Items = { remove } };
@@ -82,7 +86,8 @@ internal sealed class MeterWidget : Grid
     {
         var options = Model.Meter(Kind);
         Resize(options.Large);
-        Place(new Point(options.X, options.Y));
+        _window!.Desktops.Sync(this, Kind, options.Desktop);
+        if (options.Desktop == null) Place(new Point(options.X, options.Y));
     }
 
     private void Place(Point relative)
@@ -105,7 +110,8 @@ internal sealed class MeterWidget : Grid
                     if (widgets.Remove(kind, out var old))
                     {
                         old.Listen(false);
-                        window.FloatingLayer.Children.Remove(old);
+                        old._transfer.Cancel();
+                        window.Desktops.Remove(old);
                     }
                     continue;
                 }
@@ -115,7 +121,7 @@ internal sealed class MeterWidget : Grid
                     window.FloatingLayer.Children.Add(item);
                 }
                 item.Restore();
-                item.Listen(window.IsVisible && window.WindowState != WindowState.Minimized);
+                item.Listen(model.Meter(kind).Desktop != null || window.IsVisible && window.WindowState != WindowState.Minimized);
             }
         }
         void Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -133,9 +139,22 @@ internal sealed class MeterWidget : Grid
         window.Closed += (_, _) => { closed = true; model.PropertyChanged -= Changed; Sync(); };
     }
 
+    private RobloxMovement? _movement;
     private bool _listening;
     private void Listen(bool active)
     {
+        bool external = active && OperatingSystem.IsWindows() && Kind != MeterKind.Performance &&
+            Model.Meter(Kind).Desktop != null;
+        if (external && _movement == null)
+        {
+            _movement = new(Kind, _display, Track, ClearInput);
+            _movement.Start();
+        }
+        else if (!external && _movement != null)
+        {
+            _movement.Stop();
+            _movement = null;
+        }
         if (_listening == active) return;
         _listening = active;
         if (!active)
@@ -173,16 +192,18 @@ internal sealed class MeterWidget : Grid
         _display.Press(e.Key, down);
     }
 
-    private void Mouse(object? sender, PointerEventArgs e)
+    private void Mouse(object? sender, PointerEventArgs e) => Track(e.GetPosition(_window));
+
+    private void Track(Point point)
     {
-        var point = e.GetPosition(_window);
+        if (_mouse == point) return;
         if (_mouse is { } previous)
         {
             _display.Move((Vector)(point - previous), Model.ReducedMotion);
             if (!_pending)
             {
                 _pending = true;
-                _window!.RequestAnimationFrame(Return);
+                TopLevel.GetTopLevel(this)?.RequestAnimationFrame(Return);
             }
         }
         _mouse = point;
@@ -193,7 +214,7 @@ internal sealed class MeterWidget : Grid
         double dt = _last == default ? .016 : Math.Clamp((now - _last).TotalSeconds, .001, .05);
         _last = now;
         _pending = _listening && _display.Decay(dt);
-        if (_pending) _window!.RequestAnimationFrame(Return);
+        if (_pending) TopLevel.GetTopLevel(this)?.RequestAnimationFrame(Return);
         else _last = default;
     }
 
@@ -203,8 +224,8 @@ internal sealed class MeterWidget : Grid
         panel.Children.Add(new TextBlock { Text = kind switch
         {
             MeterKind.Performance => "System CPU and RAM usage, refreshed once a second. Large adds a history graph.",
-            MeterKind.Keystrokes => "Highlights W, A, S, D and Space while using Lumio. Large adds left Shift. No typing history is saved.",
-            _ => "Move the pointer in Lumio to see the trail. The dot springs back to center."
+            MeterKind.Keystrokes => "Highlights W, A, S, D and Space in Lumio or, when on the desktop, in Roblox. Large adds left Shift. No typing history is saved.",
+            _ => "Move the pointer in Lumio or, with the desktop widget, in Roblox to see the trail. The dot springs back to center."
         }, TextWrapping = TextWrapping.Wrap });
         void Toggle(string name, bool value, Func<MeterOptions, bool, MeterOptions> update)
         {

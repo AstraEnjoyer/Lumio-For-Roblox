@@ -3,7 +3,7 @@
              x:Class="Lumio.Desktop.Views.WidgetCatalog" x:DataType="vm:MainViewModel">
   <Grid>
     <StackPanel Name="Library" Spacing="16">
-      <TextBlock Text="Drag to place  ·  Select + for a free side  ·  Tap a card to customize" Classes="sub" TextWrapping="Wrap"/>
+      <TextBlock Text="Drag inside Lumio or onto your desktop  ·  Select + for a free side  ·  Tap a card to customize" Classes="sub" TextWrapping="Wrap"/>
       <ItemsControl Name="Cards" MaxWidth="1070" HorizontalAlignment="Stretch" Margin="-8,0">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><UniformGrid Columns="1"/></ItemsPanelTemplate>
