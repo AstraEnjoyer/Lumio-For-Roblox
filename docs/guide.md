@@ -74,6 +74,12 @@ Open **Statistics** to review your current session, daily playtime and activity 
 
 ![Lumio Statistics with sample playtime data](statistics.png)
 
+## Widgets
+
+Open **Widgets** in the sidebar. Drag a preview into place or select the blue **+** to move it from the center to a free side of the window. With Reduce motion on, placement is immediate. Adding an existing widget repositions it. Unlock its position before moving it.
+
+Select **Music Player** below its preview to adjust the same controls as **Settings → Music Player**. If nothing is playing, Lumio remembers the placement for the next Windows media session.
+
 ## Music Player
 
 Start playback in an app that shares its current session with Windows. Lumio shows the title, artist and available artwork at the bottom right. Windows chooses the current session, which can include browser videos. Missing controls are dimmed. For live streams or apps that do not share a timeline, seeking is unavailable.

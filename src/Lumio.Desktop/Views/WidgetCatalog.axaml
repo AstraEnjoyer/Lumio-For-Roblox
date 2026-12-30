@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Lumio.Desktop.Views" xmlns:vm="using:Lumio.Desktop.ViewModels"
+             x:Class="Lumio.Desktop.Views.WidgetCatalog" x:DataType="vm:MainViewModel">
+  <Grid>
+    <StackPanel Name="Library" Spacing="16">
+      <TextBlock Text="Drag a widget into place or select + to add it to a free side." Classes="sub" TextWrapping="Wrap"/>
+      <ItemsControl Name="Cards">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><WrapPanel ItemSpacing="18" LineSpacing="18"/></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="v:WidgetDefinition">
+            <Border CornerRadius="30" Background="{DynamicResource CardSurface}" BorderThickness="1" BorderBrush="{DynamicResource Line}" Width="370" Padding="9">
+              <StackPanel Spacing="10">
+                <Border CornerRadius="20" Height="176" Cursor="Hand" ClipToBounds="True"
+                        AutomationProperties.Name="{Binding DragLabel}"
+                        PointerPressed="StartDrag" PointerMoved="MoveDrag" PointerReleased="Drop" PointerCaptureLost="Lost">
+                  <Border.Background>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                      <GradientStop Offset="0" Color="#34245F"/>
+                      <GradientStop Offset=".49" Color="#A15C9A"/>
+                      <GradientStop Offset="1" Color="#FFB184"/>
+                    </LinearGradientBrush>
+                  </Border.Background>
+                  <Grid IsHitTestVisible="False">
+                    <Ellipse Width="256" Height="256" Fill="#42FF9872" Margin="114,58,-34,-138"/>
+                    <Ellipse Width="190" Height="190" Fill="#40828EFF" Margin="-110,-100,110,100"/>
+                    <Viewbox Width="314" Stretch="Uniform"><ContentControl Content="{Binding Sample}"/></Viewbox>
+                  </Grid>
+                </Border>
+                <Grid ColumnDefinitions="*,Auto" Margin="4,0,5,3">
+                  <Button Background="Transparent" BorderThickness="0" Padding="6,4" Click="Details" HorizontalAlignment="Stretch"
+                          HorizontalContentAlignment="Left" AutomationProperties.Name="{Binding SettingsLabel}">
+                    <StackPanel Spacing="4">
+                      <StackPanel Orientation="Horizontal" Spacing="7">
+                        <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold"/>
+                        <v:Glyph Kind="Chevron" Classes="small" Foreground="{DynamicResource Muted}"/>
+                      </StackPanel>
+                      <TextBlock Text="{Binding Description}" Classes="sub" FontSize="13"/>
+                    </StackPanel>
+                  </Button>
+                  <Button Grid.Column="1" Width="38" Height="38" BorderThickness="0" Padding="0" CornerRadius="19" Background="#2474EF"
+                          VerticalAlignment="Center" Click="Add" AutomationProperties.Name="{Binding AddLabel}">
+                    <v:Glyph Kind="Plus" Foreground="White"/>
+                  </Button>
+                </Grid>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Name="Feedback" Classes="sub" TextWrapping="Wrap"/>
+    </StackPanel>
+    <StackPanel Name="Page" Spacing="16" IsVisible="False">
+      <Button Click="Back" AutomationProperties.Name="All widgets">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <v:Glyph Kind="Arrow" RenderTransform="rotate(180deg)"/>
+          <TextBlock Text="All widgets"/>
+        </StackPanel>
+      </Button>
+      <TextBlock Name="Heading" Classes="title"/>
+      <ContentControl Name="SettingsHost" HorizontalContentAlignment="Stretch"/>
+    </StackPanel>
+  </Grid>
+</UserControl>

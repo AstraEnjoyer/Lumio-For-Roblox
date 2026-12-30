@@ -1,0 +1,240 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Lumio.Core;
+using Lumio.Desktop.Services;
+using Lumio.Desktop.ViewModels;
+
+namespace Lumio.Desktop.Views;
+
+public partial class MusicSettings : UserControl
+{
+    public MusicSettings() => InitializeComponent();
+}
+
+// A catalog entry supplies its own content and persistence. Placement and
+// animation are shared and never have to start a second service or watcher.
+public sealed record WidgetDefinition(string Title, string Description, Func<Control> Settings,
+    Func<Control> Preview, string IdleMessage, Func<MainViewModel, Point?> Position, Func<MainViewModel, bool> Locked,
+    Action<MainViewModel, Point> Save, Func<MainWindow, Control?> Current)
+{
+    public string DragLabel => $"Drag {Title}";
+    public string AddLabel => $"Add {Title}";
+    public string SettingsLabel => $"{Title} settings";
+    public Control Sample => Preview();
+
+    internal static readonly WidgetDefinition[] All =
+    [
+        new("Music Player", "Control playback on Windows", () => new MusicSettings(),
+            () =>
+            {
+                var sample = new MusicPlayer { IsHitTestVisible = false };
+                sample.Configure(new MusicOptions(), true);
+                sample.Update(new Playback("Music Player", "Windows media", false, 72, 180,
+                    DateTimeOffset.UtcNow, 0, true, true, true, true), null);
+                return sample;
+            },
+            "Start playback in a Windows app to see it.",
+            m => m.Music.Enabled && !m.Music.Docked ? new Point(m.Music.X, m.Music.Y) : null,
+            m => m.Music.Locked,
+            (m, p) => m.SetMusic(m.Music with { Enabled = true, Docked = false, X = p.X, Y = p.Y }),
+            w => w.FloatingLayer.Children.OfType<MusicPlayer>().FirstOrDefault(c => c.IsVisible))
+    ];
+}
+
+internal static class WidgetLayout
+{
+    public static Rect Room(Size area, Size widget) => new(8, 8, Math.Max(1, area.Width - widget.Width - 16),
+        Math.Max(1, area.Height - widget.Height - 16));
+
+    public static Point FreeSide(IEnumerable<Point> occupied)
+    {
+        Point[] sides = [new(1, .5), new(0, .5), new(.5, 1), new(.5, 0)];
+        var counts = new int[sides.Length];
+        foreach (var point in occupied)
+            counts[Enumerable.Range(0, sides.Length).MinBy(i => ((Vector)(point - sides[i])).Length)]++;
+        return sides[Array.IndexOf(counts, counts.Min())];
+    }
+
+    public static Point Relative(Rect room, Point point) =>
+        new(Math.Clamp((point.X - room.X) / room.Width, 0, 1), Math.Clamp((point.Y - room.Y) / room.Height, 0, 1));
+
+    public static Point Position(Rect room, Point fraction) =>
+        new(room.X + fraction.X * room.Width, room.Y + fraction.Y * room.Height);
+}
+
+public partial class WidgetCatalog : UserControl
+{
+    private MainViewModel Model => (MainViewModel)DataContext!;
+    private Point? _start;
+    private Control? _sample;
+    private WidgetDefinition? _entry;
+    private Point _restore;
+    private bool _live;
+    private int _generation;
+    internal TimeProvider Clock { get; set; } = TimeProvider.System;
+    private MainWindow Window => (MainWindow)TopLevel.GetTopLevel(this)!;
+
+    public WidgetCatalog()
+    {
+        InitializeComponent();
+        Cards.ItemsSource = WidgetDefinition.All;
+        DetachedFromVisualTree += (_, _) => Cancel();
+    }
+
+    private void Details(object? sender, RoutedEventArgs e) => Open((WidgetDefinition)((Control)sender!).DataContext!);
+
+    private void Open(WidgetDefinition entry)
+    {
+        Cancel();
+        Heading.Text = entry.Title;
+        SettingsHost.Content = entry.Settings();
+        Library.IsVisible = false;
+        Page.IsVisible = true;
+    }
+
+    private void Back(object? sender, RoutedEventArgs e)
+    {
+        SettingsHost.Content = null;
+        Page.IsVisible = false;
+        Library.IsVisible = true;
+    }
+
+    private bool Begin(WidgetDefinition entry)
+    {
+        if (entry.Locked(Model))
+        {
+            Feedback.Text = $"Unlock the position in {entry.Title} settings to move it.";
+            return false;
+        }
+        Feedback.Text = "";
+        _entry = entry;
+        var original = entry.Current(Window);
+        _live = original != null && entry.Position(Model) != null;
+        if (_live)
+        {
+            // Move the existing control so artwork, marquee and progress stay live.
+            _sample = original!;
+            _restore = entry.Position(Model)!.Value;
+        }
+        else
+        {
+            _sample = entry.Preview();
+            Window.FloatingLayer.Children.Add(_sample);
+        }
+        _sample.IsHitTestVisible = false;
+        return true;
+    }
+
+    private Size SampleSize
+    {
+        get
+        {
+            var scale = _sample!.RenderTransform as ScaleTransform;
+            return new(_sample.Width * (scale?.ScaleX ?? 1), _sample.Height * (scale?.ScaleY ?? 1));
+        }
+    }
+
+    private Rect Travel => WidgetLayout.Room(Window.FloatingLayer.Bounds.Size, SampleSize);
+
+    private void Position(Point fraction)
+    {
+        var at = WidgetLayout.Position(Travel, fraction);
+        Canvas.SetLeft(_sample!, at.X);
+        Canvas.SetTop(_sample!, at.Y);
+    }
+
+    private void Cancel()
+    {
+        _generation++;
+        if (_sample?.Parent is Canvas layer)
+        {
+            if (_live)
+            {
+                var origin = WidgetLayout.Position(WidgetLayout.Room(layer.Bounds.Size, SampleSize), _restore);
+                Canvas.SetLeft(_sample, origin.X);
+                Canvas.SetTop(_sample, origin.Y);
+                _sample.IsHitTestVisible = true;
+            }
+            else layer.Children.Remove(_sample);
+        }
+        _live = false;
+        _sample = null;
+        _entry = null;
+        _start = null;
+    }
+
+    private void Finish(Point fraction)
+    {
+        var entry = _entry!;
+        Cancel();
+        entry.Save(Model, fraction);
+        if (entry.Position(Model) == fraction)
+            Feedback.Text = entry.Current(Window) == null
+                ? $"{entry.Title} added. {entry.IdleMessage}"
+                : $"{entry.Title} placed.";
+    }
+
+    private void Add(object? sender, RoutedEventArgs e)
+    {
+        Cancel();
+        var entry = (WidgetDefinition)((Control)sender!).DataContext!;
+        if (!Begin(entry)) return;
+        var target = WidgetLayout.FreeSide(WidgetDefinition.All.Where(item => item != entry)
+            .Select(item => item.Position(Model)).OfType<Point>());
+        if (Model.ReducedMotion) { Finish(target); return; }
+        int generation = _generation;
+        var start = Clock.GetTimestamp();
+        Point center = new(.5, .5);
+        Position(center);
+        Window.RequestAnimationFrame(Animate);
+        void Animate(TimeSpan time)
+        {
+            if (_generation != generation) return;
+            double t = Math.Min(1, Clock.GetElapsedTime(start).TotalSeconds / .48);
+            if (t == 1 || Model.ReducedMotion) { Finish(target); return; }
+            Position(center + (target - center) * (t * t * (3 - 2 * t)));
+            Window.RequestAnimationFrame(Animate);
+        }
+    }
+
+    private void StartDrag(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        Cancel();
+        _start = e.GetPosition(Window.FloatingLayer);
+        e.Pointer.Capture((Control)sender!);
+        e.Handled = true;
+    }
+
+    private Point DropPoint(PointerEventArgs e) => WidgetLayout.Relative(Travel,
+        e.GetPosition(Window.FloatingLayer) - new Vector(SampleSize.Width / 2, SampleSize.Height / 2));
+
+    private void MoveDrag(object? sender, PointerEventArgs e)
+    {
+        if (_start is not { } start) return;
+        if (_sample == null)
+        {
+            if (((Vector)(e.GetPosition(Window.FloatingLayer) - start)).Length < 5) return;
+            if (!Begin((WidgetDefinition)((Control)sender!).DataContext!)) { _start = null; return; }
+        }
+        Position(DropPoint(e));
+    }
+
+    private void Drop(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_start != null)
+        {
+            if (_sample != null) Finish(DropPoint(e));
+            else Open((WidgetDefinition)((Control)sender!).DataContext!);
+        }
+        e.Pointer.Capture(null);
+    }
+
+    private void Lost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        if (_start != null) Cancel();
+    }
+}

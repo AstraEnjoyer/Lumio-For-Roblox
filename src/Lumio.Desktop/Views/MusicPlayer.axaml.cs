@@ -314,7 +314,8 @@ public partial class MusicPlayer : UserControl
         {
             if (_options!.Locked) return;
             var room = Room(layer);
-            Moved?.Invoke((Canvas.GetLeft(this) - room.X) / room.Width, (Canvas.GetTop(this) - room.Y) / room.Height);
+            var fraction = WidgetLayout.Relative(room, new Point(Canvas.GetLeft(this), Canvas.GetTop(this)));
+            Moved?.Invoke(fraction.X, fraction.Y);
             return;
         }
         if (_withdraw != 0) ResetDockMotion();
@@ -342,8 +343,7 @@ public partial class MusicPlayer : UserControl
     }
 
     // Store a fraction of available travel so resize, scaling and expansion keep the same edge affinity.
-    private Rect Room(Canvas layer) => new(8, 8, Math.Max(1, layer.Bounds.Width - Width * _scale.ScaleX - 16),
-        Math.Max(1, layer.Bounds.Height - Height * _scale.ScaleY - 16));
+    private Rect Room(Canvas layer) => WidgetLayout.Room(layer.Bounds.Size, new Size(Width * _scale.ScaleX, Height * _scale.ScaleY));
 
     internal void Place()
     {
@@ -360,9 +360,9 @@ public partial class MusicPlayer : UserControl
             Canvas.SetTop(this, Math.Min(top, bounds.Bottom));
             return;
         }
-        var room = Room(layer);
-        Canvas.SetLeft(this, room.X + room.Width * _options.X);
-        Canvas.SetTop(this, room.Y + room.Height * _options.Y);
+        var at = WidgetLayout.Position(Room(layer), new Point(_options.X, _options.Y));
+        Canvas.SetLeft(this, at.X);
+        Canvas.SetTop(this, at.Y);
     }
 
     private void Animate()
