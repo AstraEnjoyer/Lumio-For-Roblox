@@ -17,14 +17,14 @@
                         PointerPressed="StartDrag" PointerMoved="MoveDrag" PointerReleased="Drop" PointerCaptureLost="Lost">
                   <Grid IsHitTestVisible="False">
                     <v:WidgetSky/>
-                    <Viewbox Width="{Binding PreviewWidth}" MaxHeight="142" Margin="10,16,10,0" Stretch="Uniform">
-                      <ContentControl Content="{Binding Sample}"/>
+                    <Viewbox ClipToBounds="False" Width="{Binding PreviewWidth}" MaxHeight="142" Margin="10,16,10,0" Stretch="Uniform">
+                      <ContentControl ClipToBounds="False" Content="{Binding Sample}"/>
                     </Viewbox>
                     <TextBlock Text="{Binding Format}" Foreground="#DAFFFFFF" Margin="17,12" FontSize="10" LetterSpacing="1.5" FontWeight="Bold"/>
                   </Grid>
                 </Border>
                 <Grid ColumnDefinitions="*,Auto" Margin="4,0,5,3">
-                  <Button Background="Transparent" BorderThickness="0" Padding="6,4" Click="Details" HorizontalAlignment="Stretch"
+                  <Button Background="Transparent" BorderThickness="0" Padding="6,4" Click="Details" PointerEntered="ArrowEnter" PointerExited="ArrowLeave" HorizontalAlignment="Stretch"
                           HorizontalContentAlignment="Left" AutomationProperties.Name="{Binding SettingsLabel}">
                     <StackPanel Spacing="4">
                       <StackPanel Orientation="Horizontal" Spacing="7">

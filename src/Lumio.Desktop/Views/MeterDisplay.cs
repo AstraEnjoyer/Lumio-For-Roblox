@@ -101,8 +101,11 @@ internal sealed class MeterDisplay(MeterKind kind, bool sample) : Control
         return true;
     }
 
+    internal MeterDisplay? Mirror { get; init; }
+
     public override void Render(DrawingContext c)
     {
+        if (Mirror != null) { Mirror.Render(c); return; }
         double w = Bounds.Width, h = Bounds.Height;
         if (w < 10 || h < 10) return;
         void Text(string value, double x, double y, int size, IBrush ink, bool center = false)

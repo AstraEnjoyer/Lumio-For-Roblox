@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 
 namespace Lumio.Desktop.Views;
 
@@ -17,16 +18,12 @@ public sealed class WidgetGlass : Control
     {
         var area = new Rect(Bounds.Size);
         if (area.Width <= 0 || area.Height <= 0) return;
-        // A transparent top-level has no app pixels behind it to sample.
-        if (TopLevel.GetTopLevel(this) is WidgetWindow)
-            context.DrawRectangle(DesktopLight, null, area, Radius, Radius);
-        else context.Custom(new RailGlass.Frost(area, Radius));
+        // Only the floating layer has a valid app surface. A scroll mask renders
+        // the gallery to another layer, so sampling the window there copies stale pixels.
+        if (TopLevel.GetTopLevel(this) is MainWindow main &&
+            this.FindAncestorOfType<Canvas>() == main.FloatingLayer)
+            context.Custom(new RailGlass.Frost(area, Radius));
         context.DrawRectangle(Tint, null, area, Radius, Radius);
     }
-    private static readonly LinearGradientBrush DesktopLight = new()
-    {
-        StartPoint = RelativePoint.TopLeft, EndPoint = RelativePoint.BottomRight,
-        GradientStops = [new(Color.Parse("#50E1E5FF"), 0), new(Color.Parse("#141E2032"), 1)]
-    };
     private static readonly IBrush Tint = Brush.Parse("#8C29283A");
 }

@@ -27,6 +27,56 @@ public static class TestApp
 public class WindowTests : Fixture
 {
     [AvaloniaFact]
+    public void StudioUpdatesThePreviewAndAdaptsToNarrowWindows()
+    {
+        var model = new MainViewModel(Store, PlayerService) { Page = Section.Widgets, ThemeIndex = 1, ReducedMotion = true };
+        var window = new MainWindow(model) { Width = 1240, Height = 830 };
+        window.Show();
+        try
+        {
+            ClickControl(window, "Music Player settings");
+            Capture(window, "studio-wide");
+            var studio = Assert.Single(window.GetVisualDescendants().OfType<WidgetStudio>());
+            var player = Assert.Single(studio.GetVisualDescendants().OfType<MusicPlayer>());
+            ClickControl(window, "Start expanded");
+            Capture(window, "studio-expanded");
+            Assert.True(player.Expanded);
+            Assert.True(Store.Load().Tools.Music.Expanded);
+            window.Width = 720;
+            window.Height = 590;
+            Capture(window, "studio-small");
+            Assert.True(studio.Bounds.Right <= window.Bounds.Width);
+            Assert.All(studio.Children, c => Assert.InRange(c.Bounds.Right, 0, studio.Bounds.Width + 1));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void DesktopDragMovesTheLiveWindowWithoutDimmedCopy()
+    {
+        var model = new MainViewModel(Store, PlayerService);
+        model.SetMeter(MeterKind.Mouse, new(Enabled: true, Desktop: new(350,260)));
+        var window = new MainWindow(model);
+        window.Show();
+        try
+        {
+            var overlay = Assert.Single(window.Desktops.Windows);
+            window.Hide();
+            Capture(overlay, "studio-mouse");
+            var widget = Assert.Single(overlay.GetVisualDescendants().OfType<MeterWidget>());
+            var origin = overlay.Position;
+            overlay.MouseDown(new(52,82), MouseButton.Left);
+            overlay.MouseMove(new(72,94), RawInputModifiers.LeftMouseButton);
+            Assert.NotEqual(origin, overlay.Position);
+            Assert.Equal(1, widget.Opacity);
+            Assert.Null(widget.Effect);
+            Assert.Same(overlay, TopLevel.GetTopLevel(widget));
+            overlay.MouseUp(new(52,82), MouseButton.Left);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void DesktopWidgetsMoveAcrossTheEdgeAndSurviveTray()
     {
         var model = new MainViewModel(Store, PlayerService) { Page = Section.Widgets, ReducedMotion = true };

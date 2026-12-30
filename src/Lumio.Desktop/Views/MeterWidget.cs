@@ -23,13 +23,13 @@ internal sealed class MeterWidget : Grid
     private bool _pending;
     private TimeSpan _last;
 
-    internal MeterWidget(MeterKind kind, bool sample)
+    internal MeterWidget(MeterKind kind, bool sample, MeterDisplay? mirror = null)
     {
         Kind = kind;
         Sample = sample;
-        _display = new MeterDisplay(kind, sample);
+        _display = new MeterDisplay(kind, sample) { Mirror = mirror };
         const double radius = 24;
-        Children.Add(new Border { CornerRadius = new(radius), BoxShadow = WidgetGlass.Shadow });
+        if (!sample) Children.Add(new Border { CornerRadius = new(radius), BoxShadow = WidgetGlass.Shadow });
         Children.Add(new WidgetGlass { Radius = radius, IsHitTestVisible = false });
         Children.Add(new Border
         {
@@ -66,6 +66,13 @@ internal sealed class MeterWidget : Grid
         var remove = new MenuItem { Header = "Remove widget" };
         remove.Click += (_, _) => Model.SetMeter(Kind, Model.Meter(Kind) with { Enabled = false });
         ContextMenu = new ContextMenu { Items = { remove } };
+    }
+
+    internal MeterWidget DragCopy()
+    {
+        var copy = new MeterWidget(Kind, true, _display);
+        copy.Resize(_display.Large);
+        return copy;
     }
 
     internal void Resize(bool large)
@@ -218,30 +225,4 @@ internal sealed class MeterWidget : Grid
         else _last = default;
     }
 
-    internal static Control Settings(MainViewModel model, MeterKind kind)
-    {
-        var panel = new StackPanel { Spacing = 16 };
-        panel.Children.Add(new TextBlock { Text = kind switch
-        {
-            MeterKind.Performance => "System CPU and RAM usage, refreshed once a second. Large adds a history graph.",
-            MeterKind.Keystrokes => "Highlights W, A, S, D and Space in Lumio or, when on the desktop, in Roblox. Large adds left Shift. No typing history is saved.",
-            _ => "Move the pointer in Lumio or, with the desktop widget, in Roblox to see the trail. The dot springs back to center."
-        }, TextWrapping = TextWrapping.Wrap });
-        void Toggle(string name, bool value, Func<MeterOptions, bool, MeterOptions> update)
-        {
-            var toggle = new ToggleSwitch { IsChecked = value };
-            Avalonia.Automation.AutomationProperties.SetName(toggle, name);
-            var row = new DockPanel();
-            DockPanel.SetDock(toggle, Dock.Right);
-            row.Children.Add(toggle);
-            row.Children.Add(new TextBlock { Text = name, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
-            panel.Children.Add(row);
-            toggle.IsCheckedChanged += (_, _) => model.SetMeter(kind, update(model.Meter(kind), toggle.IsChecked == true));
-        }
-        var o = model.Meter(kind);
-        Toggle("Show widget", o.Enabled, (old, value) => old with { Enabled = value });
-        Toggle("Large size", o.Large, (old, value) => old with { Large = value });
-        Toggle("Lock position", o.Locked, (old, value) => old with { Locked = value });
-        return panel;
-    }
 }

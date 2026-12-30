@@ -1,0 +1,271 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+using Lumio.Core;
+using Lumio.Desktop.ViewModels;
+
+namespace Lumio.Desktop.Views;
+
+// One preview and one set of controls, rearranged in place as space changes.
+internal sealed class WidgetStudio : Panel
+{
+    private readonly MainViewModel _model;
+    private readonly MainWindow _window;
+    private readonly WidgetDefinition _entry;
+    private readonly Control _sample;
+    private readonly Viewbox _stage = new() { ClipToBounds = false, IsHitTestVisible = false };
+    private readonly TextBlock _state = new() { FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly Rotate3DTransform _tilt = new() { Depth = 950 };
+    private readonly List<(Border Card, Point Target)> _cards = [];
+    private readonly List<Action> _sync = [];
+    private bool _updating;
+    private readonly Guides _guides;
+    private double _size = 1;
+    private sealed class Guides(WidgetStudio owner) : Control
+    {
+        public override void Render(DrawingContext context) => owner.DrawGuides(context);
+    }
+    private int _focus = -1;
+    private double _x, _y;
+    private bool _pending;
+
+    internal WidgetStudio(MainWindow window, MainViewModel model, WidgetDefinition entry)
+    {
+        _model = model;
+        _window = window;
+        _entry = entry;
+        _sample = entry.Sample;
+        _stage.Child = _sample;
+        _stage.RenderTransform = _tilt;
+        Children.Add(_guides = new Guides(this) { IsHitTestVisible = false });
+        Children.Add(_stage);
+        Children.Add(_state);
+        Background = Brushes.Transparent;
+        HorizontalAlignment = HorizontalAlignment.Stretch;
+        MaxWidth = 1140;
+        if (entry.Kind is { } kind)
+        {
+            MeterOptions Read() => model.Meter(kind);
+            Toggle("Show widget", "Monitor", () => Read().Enabled,
+                on => model.SetMeter(kind, Read() with { Enabled = on }), new(.1, .35));
+            Toggle("Large size", "Restore", () => Read().Large,
+                on => model.SetMeter(kind, Read() with { Large = on }), new(.91, .64));
+            Toggle("Lock position", "Panel", () => Read().Locked,
+                on => model.SetMeter(kind, Read() with { Locked = on }), new(.22,.9));
+        }
+        else
+        {
+            Toggle("Show music player", "Music", () => model.MusicEnabled, v => model.MusicEnabled = v, new(.06,.3));
+            Toggle("Hide when paused", "Playing", () => model.MusicHidePaused, v => model.MusicHidePaused = v, new(.8,.4));
+            Toggle("Scroll long titles and artists", "Arrow", () => model.MusicMarquee, v => model.MusicMarquee = v, new(.32,.37));
+            Toggle("Start expanded", "Restore", () => model.MusicExpanded, v => model.MusicExpanded = v, new(.95,.18));
+            Slider("Cover tint", "Sun", 0, 100, () => model.MusicTint, v => model.MusicTint = v, new(.15,.58));
+            Slider("Player size", "Sliders", 80, 120, () => model.MusicSize, v => model.MusicSize = v, new(.96,.68));
+            Toggle("Lock position", "Panel", () => model.MusicLocked, v => model.MusicLocked = v, new(.16,.9));
+            var reset = new Button { Content = "Reset position", Command = model.ResetMusicPositionCommand,
+                Background = Brushes.Transparent, Padding = new(4), HorizontalAlignment = HorizontalAlignment.Stretch };
+            Card("", "Refresh", reset, new(.87,.9));
+        }
+        PointerMoved += (_, e) =>
+        {
+            var at = e.GetPosition(this);
+            Aim(at.X / Bounds.Width - .5, at.Y / Bounds.Height - .5);
+        };
+        PointerExited += (_, _) => Aim(0,0);
+        AttachedToVisualTree += (_, _) =>
+        {
+            model.PropertyChanged += Changed;
+            Refresh(false);
+        };
+        Loaded += (_, _) => window.Motion.FlyIn(_sample, 0);
+        DetachedFromVisualTree += (_, _) => model.PropertyChanged -= Changed;
+    }
+
+    private void Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.ReducedMotion)) { Aim(0,0); Refresh(false); }
+        else if (e.PropertyName == (_entry.Kind == null ? nameof(MainViewModel.Music) : nameof(MainViewModel.Tools)))
+            Refresh(true);
+    }
+
+    private void Refresh(bool animate, MusicOptions? preview = null)
+    {
+        if (_updating) return;
+        _updating = true;
+        try
+        {
+            if (preview == null) foreach (var update in _sync) update();
+            bool enabled, locked;
+            if (_sample is MeterWidget meter)
+            {
+                var options = _model.Meter(meter.Kind);
+                meter.Resize(options.Large);
+                enabled = options.Enabled;
+                locked = options.Locked;
+            }
+            else
+            {
+                var options = preview ?? _model.Music;
+                enabled = options.Enabled;
+                locked = options.Locked;
+                _size = options.Size / 100d;
+                var player = (MusicPlayer)_sample;
+                player.Configure(options with { Docked = false, HidePaused = false }, _model.ReducedMotion);
+                player.Update(new("Along the Coast at Midnight", "Lumio Radio", options.HidePaused,
+                    72, 180, DateTimeOffset.UtcNow, 0, true, true, true, true), null);
+                player.Backdrop.Background = new SolidColorBrush(Color.Parse("#8871FF"), options.Tint / 100d);
+            }
+            _state.Text = (enabled ? "On" : "Preview only") + (locked ? "  ·  Position locked" : "  ·  Unlocked");
+            InvalidateMeasure();
+            if (animate)
+            {
+                _window.Motion.Pulse(_stage, 240, 9);
+                var live = _entry.Current(_window) ?? _window.Desktops.Windows
+                    .SelectMany(w => w.GetVisualDescendants()).OfType<Control>()
+                    .FirstOrDefault(c => c is MeterWidget m ? m.Kind == _entry.Kind : c is MusicPlayer && _entry.Kind == null);
+                if (live != null && preview == null) _window.Motion.Pulse(live, 230, 8);
+            }
+        }
+        finally { _updating = false; }
+    }
+
+    private void Toggle(string label, string icon, Func<bool> read, Action<bool> write, Point target)
+    {
+        var toggle = new ToggleSwitch { IsChecked = read() };
+        _sync.Add(() => toggle.IsChecked = read());
+        toggle.IsCheckedChanged += (_, _) => { if (!_updating) write(toggle.IsChecked == true); };
+        Card(label, icon, toggle, target);
+    }
+
+    private void Slider(string label, string icon, int low, int high, Func<double> read, Action<double> write, Point target)
+    {
+        var slider = new Scrubber { Minimum = low, Maximum = high, Setting = read(), Suffix = "%" };
+        AutomationProperties.SetName(slider, label);
+        var percent = new TextBlock { Text = $"{read()}%", VerticalAlignment = VerticalAlignment.Center };
+        slider.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Scrubber.SettingProperty && !_updating) write(slider.Setting);
+            if (e.Property != Scrubber.ValueProperty) return;
+            percent.Text = $"{slider.Value:0}%";
+            Refresh(false, low == 0 ? _model.Music with { Tint = (int)slider.Value } :
+                _model.Music with { Size = (int)slider.Value });
+        };
+        _sync.Add(() => slider.Setting = read());
+        Card(label, icon, percent, target, slider);
+    }
+
+    private void Card(string label, string icon, Control control, Point target, Scrubber? slider = null)
+    {
+        var row = new DockPanel { LastChildFill = true };
+        var glyph = new Glyph { Kind = icon, Width = 18, Height = 18, Margin = new(0,0,10,0), VerticalAlignment = VerticalAlignment.Center };
+        glyph.Bind(Glyph.ForegroundProperty, this.GetResourceObservable("SolidAccent"));
+        row.Children.Add(glyph);
+        if (label.Length > 0)
+        {
+            DockPanel.SetDock(control, Dock.Right);
+            if (slider == null) AutomationProperties.SetName(control, label);
+        }
+        row.Children.Add(control);
+        if (label.Length > 0) row.Children.Add(new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap,
+            FontSize = 13, Margin = new(0,0,6,0), VerticalAlignment = VerticalAlignment.Center });
+        var content = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { row } };
+        if (slider != null) content.Children.Add(slider);
+        var card = new Border { CornerRadius = new(20), Padding = new(14,6), BorderThickness = new(1), Child = content };
+        card.Bind(Border.BackgroundProperty, this.GetResourceObservable("CardSurface"));
+        card.Bind(Border.BorderBrushProperty, this.GetResourceObservable("Line"));
+        int index = _cards.Count;
+        card.PointerEntered += (_, _) => { _focus = index; _guides.InvalidateVisual(); };
+        card.PointerExited += (_, _) => { _focus = -1; _guides.InvalidateVisual(); };
+        _cards.Add((card, target));
+        Children.Add(card);
+    }
+
+    private void Aim(double x, double y)
+    {
+        (_x, _y) = (x * 16, -y * 14);
+        if (_model.ReducedMotion) { _tilt.AngleX = _tilt.AngleY = 0; return; }
+        if (_pending) return;
+        _pending = true;
+        _window.RequestAnimationFrame(Frame);
+        void Frame(TimeSpan _)
+        {
+            _pending = false;
+            if (!this.IsAttachedToVisualTree() || _model.ReducedMotion) return;
+            _tilt.AngleX += (_y - _tilt.AngleX) * .21;
+            _tilt.AngleY += (_x - _tilt.AngleY) * .21;
+            if (Math.Abs(_tilt.AngleX - _y) + Math.Abs(_tilt.AngleY - _x) < .05)
+            {
+                _tilt.AngleX = _y;
+                _tilt.AngleY = _x;
+                return;
+            }
+            _pending = true;
+            _window.RequestAnimationFrame(Frame);
+        }
+    }
+
+    private bool Wide(double width) => width >= (_entry.Kind == null ? 875 : 780);
+    private double CardWidth(double width) => Wide(width) ? Math.Min(240, width * .25) : (width - 12) / 2;
+    private double StageHeight => _entry.Kind == null && _model.MusicExpanded ? 300 : 155;
+    protected override Size MeasureOverride(Size available)
+    {
+        double w = Math.Min(1140, available.Width);
+        foreach (var item in _cards) item.Card.Measure(new(CardWidth(w), 80));
+        _guides.Measure(available);
+        _stage.Measure(new(w, 380));
+        _state.Measure(new(w, 30));
+        return new(w, Wide(w) ? 432 : StageHeight + 42 + 92 * ((_cards.Count + 1) / 2));
+    }
+
+    protected override Size ArrangeOverride(Size final)
+    {
+        _guides.Arrange(new Rect(final));
+        double w = final.Width, cw = CardWidth(w);
+        bool wide = Wide(w);
+        double center = wide ? final.Height / 2 : StageHeight / 2;
+        var area = new Size(wide ? w - 2 * cw - 76 : w - 40, wide ? 350 : StageHeight);
+        double scale = Math.Min(_entry.Kind == null ? 1 : 1.12,
+            Math.Min(area.Width / _sample.Width, area.Height / _sample.Height));
+        if (_entry.Kind == null) scale = Math.Min(scale * _size, Math.Min(area.Width / _sample.Width, area.Height / _sample.Height));
+        var size = new Size(_sample.Width * scale, _sample.Height * scale);
+        _stage.Arrange(new Rect((w - size.Width)/2, center - size.Height/2, size.Width, size.Height));
+        _state.Arrange(new Rect(0, center + size.Height/2 + 15, w, 24));
+        for (int i = 0; i < _cards.Count; i++)
+        {
+            bool right = i % 2 == 1;
+            int count = (_cards.Count + (right ? 0 : 1)) / 2;
+            var top = wide ? center + (i / 2 - (count - 1) / 2d) * 100 - 40 : StageHeight + 42 + i / 2 * 92;
+            _cards[i].Card.Arrange(new Rect(right ? w - cw : 0, top, cw, 80));
+        }
+        _guides.InvalidateVisual();
+        return final;
+    }
+
+    private void DrawGuides(DrawingContext context)
+    {
+        var box = _stage.Bounds;
+        for (int i = 0; i < _cards.Count; i++)
+        {
+            if (!Wide(Bounds.Width) && i != _focus) continue;
+            var (card, target) = _cards[i];
+            var from = Wide(Bounds.Width) ? new Point(i % 2 == 0 ? card.Bounds.Right : card.Bounds.Left, card.Bounds.Center.Y)
+                : new Point(card.Bounds.Center.X, card.Bounds.Top);
+            var to = new Point(box.X + target.X * box.Width, box.Y + target.Y * box.Height);
+            var ink = i == _focus ? this.FindResource("SolidAccent") as IBrush : this.FindResource("Muted") as IBrush;
+            using var opacity = context.PushOpacity(i == _focus ? .95 : .35);
+            var path = new StreamGeometry();
+            using (var line = path.Open())
+            {
+                line.BeginFigure(from, false);
+                var mid = (from.X + to.X) / 2;
+                line.CubicBezierTo(new(mid,from.Y), new(mid,to.Y), to);
+                line.EndFigure(false);
+            }
+            context.DrawGeometry(null, new Pen(ink, 1.3), path);
+            context.DrawEllipse(ink, null, from, 3, 3);
+        }
+    }
+}
