@@ -3,29 +3,24 @@
              x:Class="Lumio.Desktop.Views.WidgetCatalog" x:DataType="vm:MainViewModel">
   <Grid>
     <StackPanel Name="Library" Spacing="16">
-      <TextBlock Text="Drag a widget into place or select + to add it to a free side." Classes="sub" TextWrapping="Wrap"/>
-      <ItemsControl Name="Cards">
+      <TextBlock Text="Drag to place  ·  Select + for a free side  ·  Tap a card to customize" Classes="sub" TextWrapping="Wrap"/>
+      <ItemsControl Name="Cards" MaxWidth="1070" HorizontalAlignment="Stretch" Margin="-8,0">
         <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate><WrapPanel ItemSpacing="18" LineSpacing="18"/></ItemsPanelTemplate>
+          <ItemsPanelTemplate><UniformGrid Columns="1"/></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="v:WidgetDefinition">
-            <Border CornerRadius="30" Background="{DynamicResource CardSurface}" BorderThickness="1" BorderBrush="{DynamicResource Line}" Width="370" Padding="9">
+            <Border CornerRadius="30" Background="{DynamicResource CardSurface}" BorderThickness="1" BorderBrush="{DynamicResource Line}" Margin="8" Padding="9">
               <StackPanel Spacing="10">
-                <Border CornerRadius="20" Height="176" Cursor="Hand" ClipToBounds="True"
+                <Border CornerRadius="20" Height="204" Background="Transparent" Cursor="Hand" ClipToBounds="True"
                         AutomationProperties.Name="{Binding DragLabel}"
                         PointerPressed="StartDrag" PointerMoved="MoveDrag" PointerReleased="Drop" PointerCaptureLost="Lost">
-                  <Border.Background>
-                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                      <GradientStop Offset="0" Color="#34245F"/>
-                      <GradientStop Offset=".49" Color="#A15C9A"/>
-                      <GradientStop Offset="1" Color="#FFB184"/>
-                    </LinearGradientBrush>
-                  </Border.Background>
                   <Grid IsHitTestVisible="False">
-                    <Ellipse Width="256" Height="256" Fill="#42FF9872" Margin="114,58,-34,-138"/>
-                    <Ellipse Width="190" Height="190" Fill="#40828EFF" Margin="-110,-100,110,100"/>
-                    <Viewbox Width="314" Stretch="Uniform"><ContentControl Content="{Binding Sample}"/></Viewbox>
+                    <v:WidgetSky/>
+                    <Viewbox Width="{Binding PreviewWidth}" MaxHeight="142" Margin="10,16,10,0" Stretch="Uniform">
+                      <ContentControl Content="{Binding Sample}"/>
+                    </Viewbox>
+                    <TextBlock Text="{Binding Format}" Foreground="#DAFFFFFF" Margin="17,12" FontSize="10" LetterSpacing="1.5" FontWeight="Bold"/>
                   </Grid>
                 </Border>
                 <Grid ColumnDefinitions="*,Auto" Margin="4,0,5,3">

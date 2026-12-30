@@ -80,6 +80,14 @@ Open **Widgets** in the sidebar. Drag a preview into place or select the blue **
 
 Select **Music Player** below its preview to adjust the same controls as **Settings → Music Player**. If nothing is playing, Lumio remembers the placement for the next Windows media session.
 
+The gallery adapts to one or two columns. Move the pointer across a card or scroll to see the layered backgrounds move. Reduce motion disables this effect. Catalog values are examples. Select a widget's name to choose large or compact size, lock it, or turn it off. You can also right-click a placed widget to remove it.
+
+- **Performance** reads Windows CPU and memory usage once a second while Lumio is visible. Large adds a rolling history of up to 48 samples.
+- **Keystrokes** lights up W, A, S, D and Space while Lumio has focus. Large adds left Shift. Text boxes are excluded and key states clear on focus loss.
+- **Mouse Motion** shows pointer movement inside Lumio. Its trail fades back to the center. Reduce motion hides the trail.
+
+Input displays use Lumio window events. Lumio does not save or send input history.
+
 ## Music Player
 
 Start playback in an app that shares its current session with Windows. Lumio shows the title, artist and available artwork at the bottom right. Windows chooses the current session, which can include browser videos. Missing controls are dimmed. For live streams or apps that do not share a timeline, seeking is unavailable.

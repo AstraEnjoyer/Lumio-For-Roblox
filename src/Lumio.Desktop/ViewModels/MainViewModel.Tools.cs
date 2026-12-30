@@ -15,6 +15,11 @@ public sealed partial class MainViewModel
     private static readonly OnlineTools Online = OnlineTools.Create();
     public Toolkit Tools => _preferences.Tools;
 
+    internal MeterOptions Meter(MeterKind kind) => Tools.Meters.GetValueOrDefault(kind) ?? new();
+
+    internal void SetMeter(MeterKind kind, MeterOptions options) =>
+        SaveTools(Tools with { Meters = new(Tools.Meters) { [kind] = options } });
+
     private bool SaveTools(Toolkit next)
     {
         if (next == Tools) return true;
