@@ -27,6 +27,85 @@ public static class TestApp
 public class WindowTests : Fixture
 {
     [AvaloniaFact]
+    public void GalleryParallaxRespectsMotionAndSizeControls()
+    {
+        var model = new MainViewModel(Store, PlayerService) { Page = Section.Widgets, ReducedMotion = false };
+        var window = new MainWindow(model) { Width = 1180, Height = 840 };
+        window.Show();
+        try
+        {
+            Capture(window, "gallery-before");
+            var sky = window.GetVisualDescendants().OfType<WidgetSky>().First();
+            var sample = ((Grid)sky.Parent!).Children.OfType<Viewbox>().Single();
+            var shift = Assert.IsType<TranslateTransform>(sample.RenderTransform);
+            window.MouseMove(sky.TranslatePoint(new Point(36,48), window)!.Value);
+            Assert.True(shift.X < 0);
+            model.ReducedMotion = true;
+            Assert.Equal(0, shift.X);
+            Assert.Equal(0, shift.Y);
+            ClickControl(window, "Performance settings");
+            Capture(window, "performance-options");
+            ClickControl(window, "Large size");
+            ClickControl(window, "Show widget");
+            var meter = Assert.IsType<MeterWidget>(Assert.Single(window.FloatingLayer.Children));
+            Assert.Equal(290, meter.Width);
+            Assert.True(Store.Load().Tools.Meters[MeterKind.Performance].Large);
+            ClickControl(window, "Show widget");
+            Assert.Empty(window.FloatingLayer.Children);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void GalleryAddsLiveMetersAndRestoresTheirSizes()
+    {
+        var model = new MainViewModel(Store, PlayerService) { Page = Section.Widgets, ThemeIndex = 1,
+            ReducedMotion = true, MusicEnabled = false };
+        var window = new MainWindow(model) { Width = 1180, Height = 840 };
+        window.Show();
+        try
+        {
+            Capture(window, "gallery");
+            ClickControl(window, "Add Performance");
+            Assert.True(model.Meter(MeterKind.Performance).Enabled);
+            ClickControl(window, "Add Keystrokes");
+            ClickControl(window, "Add Mouse Motion");
+            Capture(window, "meters");
+            var widgets = window.FloatingLayer.Children.OfType<MeterWidget>().ToArray();
+            Assert.Equal(3, widgets.Length);
+            var keys = widgets.Single(w => w.Kind == MeterKind.Keystrokes);
+            Assert.True(Canvas.GetLeft(keys) > window.Sidebar.Bounds.Right);
+            var display = keys.GetVisualDescendants().OfType<MeterDisplay>().Single();
+            window.KeyPressQwerty(PhysicalKey.W, RawInputModifiers.None);
+            Assert.True(display.Pressed(Key.W));
+            window.KeyReleaseQwerty(PhysicalKey.W, RawInputModifiers.None);
+            Assert.False(display.Pressed(Key.W));
+            var start = keys.TranslatePoint(new Point(24,24), window)!.Value;
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(new Point(430,350), RawInputModifiers.LeftMouseButton);
+            window.MouseUp(new Point(430,350), MouseButton.Left);
+            Assert.InRange(model.Meter(MeterKind.Keystrokes).X,.3,.5);
+            model.SetMeter(MeterKind.Keystrokes, model.Meter(MeterKind.Keystrokes) with { Large = true });
+            Assert.Equal(206, keys.Width);
+            Assert.True(Store.Load().Tools.Meters[MeterKind.Keystrokes].Large);
+            model.SetMeter(MeterKind.Keystrokes, new());
+            Assert.DoesNotContain(keys, window.FloatingLayer.Children);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void MouseTrailIsBoundedAndReturnsToRest()
+    {
+        var display = new MeterDisplay(MeterKind.Mouse, false);
+        display.Move(new Vector(700,-400), false);
+        Assert.InRange(display.Dot.Length, .99, 1.001);
+        for (int i = 0; i < 100; i++) display.Decay(.016);
+        Assert.Equal(default, display.Dot);
+        Assert.False(display.Decay(.016));
+    }
+
+    [AvaloniaFact]
     public async Task WidgetAddMovesTheLivePlayerAndHonoursLockAndNavigation()
     {
         var model = new MainViewModel(Store, PlayerService) { ReducedMotion = false, Page = Section.Widgets };

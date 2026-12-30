@@ -16,7 +16,7 @@ public partial class MusicSettings : UserControl
 
 // A catalog entry supplies its own content and persistence. Placement and
 // animation are shared and never have to start a second service or watcher.
-public sealed record WidgetDefinition(string Title, string Description, Func<Control> Settings,
+public sealed record WidgetDefinition(string Title, string Description, Func<MainViewModel, Control> Settings,
     Func<Control> Preview, string IdleMessage, Func<MainViewModel, Point?> Position, Func<MainViewModel, bool> Locked,
     Action<MainViewModel, Point> Save, Func<MainWindow, Control?> Current)
 {
@@ -24,10 +24,31 @@ public sealed record WidgetDefinition(string Title, string Description, Func<Con
     public string AddLabel => $"Add {Title}";
     public string SettingsLabel => $"{Title} settings";
     public Control Sample => Preview();
+    public MeterKind? Kind { get; init; }
+    public string Format => Kind switch
+    {
+        MeterKind.Performance => "CPU   /   RAM",
+        MeterKind.Keystrokes => "WASD",
+        MeterKind.Mouse => "XY",
+        _ => "MEDIA"
+    };
+    public double PreviewWidth => Kind switch
+    {
+        MeterKind.Mouse => 136, MeterKind.Keystrokes => 198, MeterKind.Performance => 270, _ => 310
+    };
+
+    private static WidgetDefinition Meter(MeterKind kind, string title, string description) =>
+        new WidgetDefinition(title, description, m => MeterWidget.Settings(m, kind),
+            () => new MeterWidget(kind, true), "",
+            m => m.Meter(kind) is { Enabled: true } o ? new Point(o.X, o.Y) : null,
+            m => m.Meter(kind).Locked,
+            (m, p) => m.SetMeter(kind, m.Meter(kind) with { Enabled = true, X = p.X, Y = p.Y }),
+            w => w.FloatingLayer.Children.OfType<MeterWidget>().FirstOrDefault(c => c.Kind == kind && !c.Sample))
+        { Kind = kind };
 
     internal static readonly WidgetDefinition[] All =
     [
-        new("Music Player", "Control playback on Windows", () => new MusicSettings(),
+        new("Music Player", "Control playback on Windows", _ => new MusicSettings(),
             () =>
             {
                 var sample = new MusicPlayer { IsHitTestVisible = false };
@@ -40,7 +61,10 @@ public sealed record WidgetDefinition(string Title, string Description, Func<Con
             m => m.Music.Enabled && !m.Music.Docked ? new Point(m.Music.X, m.Music.Y) : null,
             m => m.Music.Locked,
             (m, p) => m.SetMusic(m.Music with { Enabled = true, Docked = false, X = p.X, Y = p.Y }),
-            w => w.FloatingLayer.Children.OfType<MusicPlayer>().FirstOrDefault(c => c.IsVisible))
+            w => w.FloatingLayer.Children.OfType<MusicPlayer>().FirstOrDefault(c => c.IsVisible && c.IsHitTestVisible)),
+        Meter(MeterKind.Performance, "Performance", "Windows processor and memory"),
+        Meter(MeterKind.Keystrokes, "Keystrokes", "Movement keys in Lumio"),
+        Meter(MeterKind.Mouse, "Mouse Motion", "Direction and speed in Lumio")
     ];
 }
 
@@ -81,6 +105,11 @@ public partial class WidgetCatalog : UserControl
     {
         InitializeComponent();
         Cards.ItemsSource = WidgetDefinition.All;
+        Cards.SizeChanged += (_, _) =>
+        {
+            if (Cards.ItemsPanelRoot is Avalonia.Controls.Primitives.UniformGrid grid)
+                grid.Columns = Cards.Bounds.Width >= 720 ? 2 : 1;
+        };
         DetachedFromVisualTree += (_, _) => Cancel();
     }
 
@@ -90,9 +119,10 @@ public partial class WidgetCatalog : UserControl
     {
         Cancel();
         Heading.Text = entry.Title;
-        SettingsHost.Content = entry.Settings();
+        SettingsHost.Content = entry.Settings(Model);
         Library.IsVisible = false;
         Page.IsVisible = true;
+        Window.Scroll.Offset = default;
     }
 
     private void Back(object? sender, RoutedEventArgs e)
@@ -122,6 +152,7 @@ public partial class WidgetCatalog : UserControl
         else
         {
             _sample = entry.Preview();
+            if (_sample is MeterWidget meter) meter.Resize(Model.Meter(meter.Kind).Large);
             Window.FloatingLayer.Children.Add(_sample);
         }
         _sample.IsHitTestVisible = false;
@@ -184,6 +215,10 @@ public partial class WidgetCatalog : UserControl
         if (!Begin(entry)) return;
         var target = WidgetLayout.FreeSide(WidgetDefinition.All.Where(item => item != entry)
             .Select(item => item.Position(Model)).OfType<Point>());
+        // Leave the rail and title buttons accessible on automatic placement.
+        // Manual dragging still has access to the whole canvas.
+        if (target.X == 0) target = new Point(Math.Min(.4, (Window.Sidebar.Bounds.Right + 8) / Travel.Width), .5);
+        if (target.Y == 0) target = new Point(.5, Math.Min(.4, Window.TopBar.Bounds.Height / Travel.Height));
         if (Model.ReducedMotion) { Finish(target); return; }
         int generation = _generation;
         var start = Clock.GetTimestamp();

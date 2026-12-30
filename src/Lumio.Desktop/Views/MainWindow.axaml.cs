@@ -107,6 +107,7 @@ public partial class MainWindow : Window
         });
         _caret.Attach();
         DataContext = model;
+        MeterWidget.AttachHost(this, model);
         _home.Attach();
         SubRail.IsVisible = model.InSubmenu;
         MainRail.IsVisible = !model.InSubmenu;
