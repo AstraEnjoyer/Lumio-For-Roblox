@@ -15,13 +15,13 @@
     <Style Selector="Button#PlayPause:pointerover"><Setter Property="Opacity" Value="0.86"/></Style>
   </UserControl.Styles>
   <Grid Name="Body">
-    <Border Name="Shadow" BoxShadow="0 6 22 0 #40000000"/>
+    <Border Name="Shadow" BoxShadow="{x:Static v:WidgetGlass.Shadow}"/>
     <Border Name="Shell" ClipToBounds="True" Background="Transparent">
       <Grid>
         <Grid Name="Backdrop">
-          <v:MusicGlass Name="Glass" IsHitTestVisible="False"/>
+          <v:WidgetGlass Name="Glass" IsHitTestVisible="False"/>
           <Image Name="Wash" Stretch="UniformToFill" IsHitTestVisible="False"/>
-          <Border Background="#62090A13" IsHitTestVisible="False"/>
+          <Border Background="{x:Static v:WidgetGlass.Shade}" IsHitTestVisible="False"/>
         </Grid>
         <Canvas IsHitTestVisible="False">
           <Border Name="Sleeve" ClipToBounds="True" Background="#36FFFFFF">
@@ -93,7 +93,7 @@
           <TextBlock Name="Elapsed" FontSize="12" Foreground="#DAFFFFFF" IsHitTestVisible="False"/>
           <TextBlock Name="Length" FontSize="12" Foreground="#DAFFFFFF" TextAlignment="Right" IsHitTestVisible="False"/>
         </Canvas>
-        <Border Name="Rim" BorderBrush="#46FFFFFF" BorderThickness="1" IsHitTestVisible="False"/>
+        <Border Name="Rim" BorderBrush="{x:Static v:WidgetGlass.Rim}" BorderThickness="1" IsHitTestVisible="False"/>
       </Grid>
     </Border>
     <Border Name="DockCue" CornerRadius="18" Background="Black" BorderBrush="{DynamicResource SolidAccent}"

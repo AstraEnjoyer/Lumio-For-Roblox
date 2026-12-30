@@ -27,10 +27,14 @@ internal sealed class MeterWidget : Grid
         Kind = kind;
         Sample = sample;
         _display = new MeterDisplay(kind, sample);
-        Children.Add(new MusicGlass { Radius = 24 });
-        Children.Add(new Border { CornerRadius = new(24), Background = Brush.Parse("#D3121422"),
-            BorderBrush = Brush.Parse("#35FFFFFF"), BorderThickness = new(1), Child = _display,
-            BoxShadow = BoxShadows.Parse("0 5 16 0 #30000000") });
+        const double radius = 24;
+        Children.Add(new Border { CornerRadius = new(radius), BoxShadow = WidgetGlass.Shadow });
+        Children.Add(new WidgetGlass { Radius = radius, IsHitTestVisible = false });
+        Children.Add(new Border
+        {
+            CornerRadius = new(radius), Background = WidgetGlass.Shade,
+            BorderBrush = WidgetGlass.Rim, BorderThickness = new(1), Child = _display
+        });
         Resize(false);
         if (sample) return;
         _timer.Tick += (_, _) => _display.ReadSystem();

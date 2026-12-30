@@ -27,6 +27,50 @@ public static class TestApp
 public class WindowTests : Fixture
 {
     [AvaloniaFact]
+    public void WidgetsMatchTheMiniPlayerOnLightAndDarkSurfaces()
+    {
+        var rows = new StackPanel();
+        var window = new Window { Width = 1060, Height = 352, Content = rows };
+        foreach (var color in new[] { "#F4F5FA", "#191B25" })
+        {
+            var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal,
+                Height = 176, Spacing = 28, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center };
+            rows.Children.Add(new Border { Background = Brush.Parse(color), Child = row });
+            row.Children.Add(WidgetDefinition.All.First(w => w.Kind == null).Sample);
+            foreach (var kind in Enum.GetValues<MeterKind>())
+                row.Children.Add(new MeterWidget(kind, true));
+        }
+        window.Show();
+        try
+        {
+            Capture(window, "glass-comparison");
+            using var frame = window.CaptureRenderedFrame()!;
+            using var stream = new MemoryStream();
+            frame.Save(stream);
+            using var pixels = SkiaSharp.SKBitmap.Decode(stream.ToArray());
+            foreach (var surface in rows.Children.Cast<Border>())
+            {
+                var controls = Assert.IsType<StackPanel>(surface.Child).Children;
+                // The left inset is free of artwork, labels and graph marks in every widget.
+                SkiaSharp.SKColor Sample(Control control)
+                {
+                    var at = control.TranslatePoint(new Point(7, control.Bounds.Height / 2), window)!.Value;
+                    return pixels.GetPixel((int)at.X, (int)at.Y);
+                }
+                var reference = Sample(controls[0]);
+                foreach (var widget in controls.Skip(1))
+                {
+                    var actual = Sample(widget);
+                    Assert.InRange(Math.Abs(actual.Red - reference.Red), 0, 3);
+                    Assert.InRange(Math.Abs(actual.Green - reference.Green), 0, 3);
+                    Assert.InRange(Math.Abs(actual.Blue - reference.Blue), 0, 3);
+                }
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void GalleryParallaxRespectsMotionAndSizeControls()
     {
         var model = new MainViewModel(Store, PlayerService) { Page = Section.Widgets, ReducedMotion = false };
