@@ -7,13 +7,14 @@ public sealed record AssetPack(Guid Id, string Name, ModTarget Target = ModTarge
     public ThemedCursor? Cursor { get; init; }
 }
 public sealed record Shortcut(long Place, string Name);
+public sealed record DesktopPosition(int X, int Y, bool Pinned = true);
 public sealed record MusicOptions(bool Enabled = true, bool HidePaused = false,
     bool Marquee = true, bool Expanded = false, bool Locked = false, int Size = 100, int Tint = 75,
-    double X = 1, double Y = 1, bool Docked = false);
+    double X = 1, double Y = 1, bool Docked = false, DesktopPosition? Desktop = null);
 
 public enum MeterKind { Performance, Keystrokes, Mouse }
 public sealed record MeterOptions(bool Enabled = false, bool Large = false, bool Locked = false,
-    double X = 1, double Y = .5);
+    double X = 1, double Y = .5, DesktopPosition? Desktop = null);
 
 public sealed record Toolkit
 {

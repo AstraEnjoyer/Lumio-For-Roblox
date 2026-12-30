@@ -27,6 +27,116 @@ public static class TestApp
 public class WindowTests : Fixture
 {
     [AvaloniaFact]
+    public void DesktopWidgetsMoveAcrossTheEdgeAndSurviveTray()
+    {
+        var model = new MainViewModel(Store, PlayerService) { Page = Section.Widgets, ReducedMotion = true };
+        var main = new MainWindow(model) { Width = 820, Height = 630 };
+        main.Show();
+        try
+        {
+            Capture(main, "overlay-library");
+            var card = main.GetVisualDescendants().OfType<Border>()
+                .Single(c => AutomationProperties.GetName(c) == "Drag Performance");
+            var start = card.TranslatePoint(new Point(80, 50), main)!.Value;
+            var outside = new Point(960, 300);
+            main.MouseDown(start, MouseButton.Left);
+            main.MouseMove(outside, RawInputModifiers.LeftMouseButton);
+            main.MouseUp(outside, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            var overlay = Assert.Single(main.Desktops.Windows);
+            Assert.True(overlay.Topmost);
+            Capture(overlay, "desktop-performance");
+            var live = Assert.Single(overlay.GetVisualDescendants().OfType<MeterWidget>());
+            ClickControl(overlay, "Always on top");
+            Assert.False(overlay.Topmost);
+            Assert.False(Store.Load().Tools.Meters[MeterKind.Performance].Desktop!.Pinned);
+            main.Hide();
+            Assert.True(overlay.IsVisible);
+            ClickControl(overlay, "Widget settings");
+            Assert.True(main.IsVisible);
+            Assert.Equal(Section.Widgets, model.Page);
+            Assert.Contains(main.GetVisualDescendants().OfType<Control>(),
+                c => c.IsEffectivelyVisible && AutomationProperties.GetName(c) == "Large size");
+            ClickControl(main, "Large size");
+            Assert.Equal(290, live.Width);
+            var end = overlay.PointToClient(main.PointToScreen(new Point(360, 260)));
+            overlay.MouseDown(new Point(55, 80), MouseButton.Left);
+            overlay.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            overlay.MouseUp(end, MouseButton.Left);
+            Assert.Empty(main.Desktops.Windows);
+            Assert.Null(model.Meter(MeterKind.Performance).Desktop);
+            Assert.Same(live, Assert.Single(main.FloatingLayer.Children));
+            main.UpdateLayout();
+            main.MouseDown(live.TranslatePoint(new Point(40, 30), main)!.Value, MouseButton.Left);
+            main.MouseMove(outside, RawInputModifiers.LeftMouseButton);
+            main.MouseUp(outside, MouseButton.Left);
+            Assert.Single(main.Desktops.Windows);
+        }
+        finally { main.Close(); }
+        Assert.Empty(main.Desktops.Windows);
+        var reopened = new MainWindow(new MainViewModel(Store, PlayerService));
+        reopened.Show();
+        try
+        {
+            var restored = Assert.Single(reopened.Desktops.Windows);
+            Assert.Equal(314, restored.Width);
+            Assert.True(restored.IsVisible);
+        }
+        finally { reopened.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task DesktopMusicUsesOneSessionAndReturnsOnReset()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = true };
+        model.SetMusic(model.Music with { Desktop = new(400, 200) });
+        var main = new MainWindow(model);
+        var media = new TestMedia();
+        int sessions = 0;
+        new MusicHost(main, model, () => { sessions++; return media; }).Attach();
+        main.Show();
+        try
+        {
+            var publish = await media.Ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            publish(new Playback("Sky", "River", true, 30, 100, DateTimeOffset.UtcNow, 1, true, true, true, true), true, TestCover());
+            Dispatcher.UIThread.RunJobs();
+            var overlay = Assert.Single(main.Desktops.Windows);
+            Capture(overlay, "desktop-music");
+            Assert.Equal(390, overlay.ClientSize.Width);
+            Assert.Equal(144, overlay.ClientSize.Height);
+            var player = Assert.Single(overlay.GetVisualDescendants().OfType<MusicPlayer>());
+            main.WindowState = WindowState.Minimized;
+            Assert.True(overlay.IsVisible);
+            model.MusicExpanded = true;
+            Assert.True(overlay.Height > 460);
+            Capture(overlay, "desktop-expanded");
+            Assert.Equal(524, overlay.ClientSize.Height);
+            main.ShowWindow();
+            model.ResetMusicPositionCommand.Execute(null);
+            Assert.Empty(main.Desktops.Windows);
+            Assert.Same(player, Assert.Single(main.FloatingLayer.Children));
+            model.MusicExpanded = false;
+            main.UpdateLayout();
+            var from = player.TranslatePoint(new Point(36, 36), main)!.Value;
+            var outside = new Point(main.Bounds.Width + 120, 320);
+            main.MouseDown(from, MouseButton.Left);
+            main.MouseMove(outside, RawInputModifiers.LeftMouseButton);
+            main.MouseUp(outside, MouseButton.Left);
+            var detached = Assert.Single(main.Desktops.Windows);
+            Assert.Same(player, Assert.Single(detached.GetVisualDescendants().OfType<MusicPlayer>()));
+            Assert.Equal(1, sessions);
+        }
+        finally { main.Close(); }
+    }
+
+    [Fact]
+    public void DesktopPlacementUsesScaledWorkArea()
+    {
+        Assert.Equal(new PixelPoint(-400, 700), WidgetWindow.Clamp(new(600, 1300),
+            new(-1600, 0, 1600, 900), new(200, 100), 2));
+    }
+
+    [AvaloniaFact]
     public void WidgetsMatchTheMiniPlayerOnLightAndDarkSurfaces()
     {
         var rows = new StackPanel();

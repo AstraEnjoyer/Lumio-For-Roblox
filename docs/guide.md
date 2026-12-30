@@ -82,11 +82,19 @@ Select **Music Player** below its preview to adjust the same controls as **Setti
 
 The gallery adapts to one or two columns. Move the pointer across a card or scroll to see the layered backgrounds move. Reduce motion disables this effect. Catalog values are examples. Select a widget's name to choose large or compact size, lock it, or turn it off. You can also right-click a placed widget to remove it.
 
-- **Performance** reads Windows CPU and memory usage once a second while Lumio is visible. Large adds a rolling history of up to 48 samples.
+- **Performance** reads Windows CPU and memory usage once a second while the widget is visible. Large adds a rolling history of up to 48 samples.
 - **Keystrokes** lights up W, A, S, D and Space while Lumio has focus. Large adds left Shift. Text boxes are excluded and key states clear on focus loss.
 - **Mouse Motion** shows pointer movement inside Lumio. Its trail fades back to the center. Reduce motion hides the trail.
 
-Input displays use Lumio window events. Lumio does not save or send input history.
+### Desktop widgets
+
+With Lumio in a restored window, drag a card preview or a placed widget beyond the window edge and release. Drag it back into Lumio to bring it inside. You can also select **+** in the gallery to bring an unlocked widget back. Desktop positions and pin settings survive a restart. If you disconnect a display, Lumio fits the widget to an available work area.
+
+The three buttons above the widget open Lumio, open that widget’s settings, and toggle **Always on top**. Blue means pinned. Desktop widgets stay active when you minimize Lumio or send it to the tray. Quit Lumio to close them all.
+
+Input displays normally use Lumio window events. Desktop input widgets also show the displayed movement keys or cursor movement when Roblox Player is in front, including while its chat has focus. Lumio does not save or send input history. Games that lock the cursor may show little movement.
+
+Each overlay is a separate Windows window. Lumio does not inject anything into Roblox. Use windowed or borderless mode if exclusive fullscreen covers the widgets.
 
 ## Music Player
 

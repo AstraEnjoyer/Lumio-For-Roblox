@@ -25,7 +25,7 @@ public sealed partial class MainViewModel
     }
 
     [RelayCommand]
-    private void ResetMusicPosition() => SetMusic(Music with { X = 1, Y = 1, Locked = false, Docked = false });
+    private void ResetMusicPosition() => SetMusic(Music with { X = 1, Y = 1, Locked = false, Docked = false, Desktop = null });
 
     public bool MusicEnabled { get => Music.Enabled; set => SetMusic(Music with { Enabled = value }); }
     public bool MusicHidePaused { get => Music.HidePaused; set => SetMusic(Music with { HidePaused = value }); }

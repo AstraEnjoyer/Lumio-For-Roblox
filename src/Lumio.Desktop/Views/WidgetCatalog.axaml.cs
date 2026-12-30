@@ -40,9 +40,9 @@ public sealed record WidgetDefinition(string Title, string Description, Func<Mai
     private static WidgetDefinition Meter(MeterKind kind, string title, string description) =>
         new WidgetDefinition(title, description, m => MeterWidget.Settings(m, kind),
             () => new MeterWidget(kind, true), "",
-            m => m.Meter(kind) is { Enabled: true } o ? new Point(o.X, o.Y) : null,
+            m => m.Meter(kind) is { Enabled: true, Desktop: null } o ? new Point(o.X, o.Y) : null,
             m => m.Meter(kind).Locked,
-            (m, p) => m.SetMeter(kind, m.Meter(kind) with { Enabled = true, X = p.X, Y = p.Y }),
+            (m, p) => m.SetMeter(kind, m.Meter(kind) with { Enabled = true, Desktop = null, X = p.X, Y = p.Y }),
             w => w.FloatingLayer.Children.OfType<MeterWidget>().FirstOrDefault(c => c.Kind == kind && !c.Sample))
         { Kind = kind };
 
@@ -58,9 +58,9 @@ public sealed record WidgetDefinition(string Title, string Description, Func<Mai
                 return sample;
             },
             "Start playback in a Windows app to see it.",
-            m => m.Music.Enabled && !m.Music.Docked ? new Point(m.Music.X, m.Music.Y) : null,
+            m => m.Music.Enabled && m.Music.Desktop == null && !m.Music.Docked ? new Point(m.Music.X, m.Music.Y) : null,
             m => m.Music.Locked,
-            (m, p) => m.SetMusic(m.Music with { Enabled = true, Docked = false, X = p.X, Y = p.Y }),
+            (m, p) => m.SetMusic(m.Music with { Enabled = true, Docked = false, Desktop = null, X = p.X, Y = p.Y }),
             w => w.FloatingLayer.Children.OfType<MusicPlayer>().FirstOrDefault(c => c.IsVisible && c.IsHitTestVisible)),
         Meter(MeterKind.Performance, "Performance", "Windows processor and memory"),
         Meter(MeterKind.Keystrokes, "Keystrokes", "Movement keys in Lumio"),
@@ -92,6 +92,7 @@ internal static class WidgetLayout
 public partial class WidgetCatalog : UserControl
 {
     private MainViewModel Model => (MainViewModel)DataContext!;
+    private readonly WidgetDrag _drag = new();
     private Point? _start;
     private Control? _sample;
     private WidgetDefinition? _entry;
@@ -115,7 +116,7 @@ public partial class WidgetCatalog : UserControl
 
     private void Details(object? sender, RoutedEventArgs e) => Open((WidgetDefinition)((Control)sender!).DataContext!);
 
-    private void Open(WidgetDefinition entry)
+    internal void Open(WidgetDefinition entry)
     {
         Cancel();
         Heading.Text = entry.Title;
@@ -179,10 +180,12 @@ public partial class WidgetCatalog : UserControl
 
     private void Cancel()
     {
+        _drag.Cancel();
         _generation++;
         if (_sample?.Parent is Canvas layer)
         {
-            if (_live)
+            if (_live && TopLevel.GetTopLevel(_sample) is WidgetWindow) _sample.IsHitTestVisible = true;
+            else if (_live)
             {
                 var origin = WidgetLayout.Position(WidgetLayout.Room(layer.Bounds.Size, SampleSize), _restore);
                 Canvas.SetLeft(_sample, origin.X);
@@ -256,13 +259,19 @@ public partial class WidgetCatalog : UserControl
             if (!Begin((WidgetDefinition)((Control)sender!).DataContext!)) { _start = null; return; }
         }
         Position(DropPoint(e));
+        _drag.Move(Window, _sample!, Window.PointToScreen(e.GetPosition(Window)),
+            new(SampleSize.Width / 2, SampleSize.Height / 2), SampleSize);
     }
 
     private void Drop(object? sender, PointerReleasedEventArgs e)
     {
         if (_start != null)
         {
-            if (_sample != null) Finish(DropPoint(e));
+            if (_sample != null)
+            {
+                if (_drag.Drop(Window, _entry!.Kind, SampleSize)) Cancel();
+                else Finish(DropPoint(e));
+            }
             else Open((WidgetDefinition)((Control)sender!).DataContext!);
         }
         e.Pointer.Capture(null);

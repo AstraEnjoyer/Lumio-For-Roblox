@@ -45,16 +45,22 @@ internal sealed class MusicHost(MainWindow window, MainViewModel model, Func<IMe
 
     private void Sync()
     {
-        if (!_opened || !model.Music.Enabled || !window.IsVisible || window.WindowState == WindowState.Minimized)
+        if (!_opened || !model.Music.Enabled || model.Music.Desktop == null && (!window.IsVisible || window.WindowState == WindowState.Minimized))
         {
             Stop();
             return;
         }
-        _player?.Configure(model.Music, model.ReducedMotion);
+        if (_player != null) Mount();
         if (_watch != null) return;
         _watch = new();
         _source = create();
         _ = Watch(_source, _watch.Token);
+    }
+
+    private void Mount()
+    {
+        window.Desktops.Sync(_player!, null, model.Music.Desktop);
+        _player!.Configure(model.Music, model.ReducedMotion);
     }
 
     private async Task Watch(IMediaSession source, CancellationToken stop)
@@ -95,7 +101,7 @@ internal sealed class MusicHost(MainWindow window, MainViewModel model, Func<IMe
                     if (e.Property == TextBlock.ForegroundProperty) _player.AlignDock();
                 };
                 window.FloatingLayer.Children.Add(_player);
-                _player.Configure(model.Music, model.ReducedMotion);
+                Mount();
             }
             _player.Update(state, _art);
             if (reload) previous?.Dispose();
