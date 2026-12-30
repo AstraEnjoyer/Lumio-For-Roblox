@@ -101,6 +101,17 @@ public class WindowTests : Fixture
             publish(new Playback("Sky", "River", true, 30, 100, DateTimeOffset.UtcNow, 1, true, true, true, true), true, TestCover());
             Dispatcher.UIThread.RunJobs();
             var overlay = Assert.Single(main.Desktops.Windows);
+            Assert.True(overlay.IsVisible);
+            // The media callback creates a new top-level during the dispatcher pass.
+            // Give its renderer a frame of its own before taking the first screenshot.
+            for (int i = 0; i < 40; i++)
+            {
+                overlay.UpdateLayout();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                using var frame = overlay.CaptureRenderedFrame();
+                if (frame != null) break;
+                await Task.Delay(20);
+            }
             Capture(overlay, "desktop-music");
             Assert.Equal(390, overlay.ClientSize.Width);
             Assert.Equal(144, overlay.ClientSize.Height);
