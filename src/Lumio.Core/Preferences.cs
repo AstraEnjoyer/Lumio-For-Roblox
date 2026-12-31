@@ -97,6 +97,8 @@ public sealed record Preferences
     public int ProfileDefaultsVersion { get; init; } = 2;
     public bool Minimize { get; init; } = true;
     public bool ReducedMotion { get; init; }
+    public bool PerformanceMode { get; init; }
+    public bool PerformancePromptAnswered { get; init; }
     public Appearance Theme { get; init; }
     public ColourScheme Scheme { get; init; }
     public Highlight Highlight { get; init; } = Highlight.Blue;

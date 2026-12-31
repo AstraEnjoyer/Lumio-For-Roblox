@@ -18,33 +18,44 @@ internal sealed class MeterWidget : Grid
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private MainWindow? _window;
     private MainViewModel Model => (MainViewModel)_window!.DataContext!;
+    private readonly WidgetDrag _transfer = new();
     private Point? _drag, _mouse;
     private bool _pending;
-    private TimeSpan _last;
+    private int _generation;
 
-    internal MeterWidget(MeterKind kind, bool sample)
+    internal MeterWidget(MeterKind kind, bool sample, MeterDisplay? mirror = null)
     {
         Kind = kind;
         Sample = sample;
-        _display = new MeterDisplay(kind, sample);
-        Children.Add(new MusicGlass { Radius = 24 });
-        Children.Add(new Border { CornerRadius = new(24), Background = Brush.Parse("#D3121422"),
-            BorderBrush = Brush.Parse("#35FFFFFF"), BorderThickness = new(1), Child = _display,
-            BoxShadow = BoxShadows.Parse("0 5 16 0 #30000000") });
+        _display = new MeterDisplay(kind, sample) { Mirror = mirror };
+        const double radius = 24;
+        if (!sample) Children.Add(new Border { CornerRadius = new(radius), BoxShadow = WidgetGlass.Shadow });
+        Children.Add(new WidgetGlass { Radius = radius, IsHitTestVisible = false });
+        Children.Add(new Border
+        {
+            CornerRadius = new(radius), Background = WidgetGlass.Shade,
+            BorderBrush = WidgetGlass.Rim, BorderThickness = new(1), Child = _display
+        });
         Resize(false);
         if (sample) return;
+        DetachedFromVisualTree += (_, _) =>
+        {
+            // A transfer starts listening again on the new host after Restore.
+            if (Kind == MeterKind.Mouse) Listen(false);
+        };
         _timer.Tick += (_, _) => _display.ReadSystem();
         PointerPressed += (_, e) =>
         {
             if (Model.Meter(Kind).Locked || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-            var point = e.GetPosition(_window!.FloatingLayer);
-            _drag = point - new Point(Canvas.GetLeft(this), Canvas.GetTop(this));
+            _drag = e.GetPosition(this);
             e.Pointer.Capture(this);
             e.Handled = true;
         };
         PointerMoved += (_, e) =>
         {
-            if (_drag is { } offset) Place(WidgetLayout.Relative(Room, e.GetPosition(_window!.FloatingLayer) - offset));
+            if (_drag is not { } offset || TopLevel.GetTopLevel(this) is not Window host) return;
+            _transfer.Move(_window!, this, host.PointToScreen(e.GetPosition(host)), offset, new(Width, Height));
+            if (host == _window) Place(WidgetLayout.Relative(Room, e.GetPosition(_window.FloatingLayer) - offset));
         };
         PointerReleased += (_, e) =>
         {
@@ -52,12 +63,20 @@ internal sealed class MeterWidget : Grid
             var pos = WidgetLayout.Relative(Room, new Point(Canvas.GetLeft(this), Canvas.GetTop(this)));
             _drag = null;
             e.Pointer.Capture(null);
+            if (_transfer.Drop(_window!, Kind, new(Width, Height))) return;
             Model.SetMeter(Kind, Model.Meter(Kind) with { X = pos.X, Y = pos.Y });
         };
-        PointerCaptureLost += (_, _) => { if (_drag != null) { _drag = null; Restore(); } };
+        PointerCaptureLost += (_, _) => { if (_drag != null) { _drag = null; _transfer.Cancel(); Restore(); } };
         var remove = new MenuItem { Header = "Remove widget" };
         remove.Click += (_, _) => Model.SetMeter(Kind, Model.Meter(Kind) with { Enabled = false });
         ContextMenu = new ContextMenu { Items = { remove } };
+    }
+
+    internal MeterWidget DragCopy()
+    {
+        var copy = new MeterWidget(Kind, true, _display);
+        copy.Resize(_display.Large);
+        return copy;
     }
 
     internal void Resize(bool large)
@@ -78,7 +97,8 @@ internal sealed class MeterWidget : Grid
     {
         var options = Model.Meter(Kind);
         Resize(options.Large);
-        Place(new Point(options.X, options.Y));
+        _window!.Desktops.Sync(this, Kind, options.Desktop);
+        if (options.Desktop == null) Place(new Point(options.X, options.Y));
     }
 
     private void Place(Point relative)
@@ -101,7 +121,8 @@ internal sealed class MeterWidget : Grid
                     if (widgets.Remove(kind, out var old))
                     {
                         old.Listen(false);
-                        window.FloatingLayer.Children.Remove(old);
+                        old._transfer.Cancel();
+                        window.Desktops.Remove(old);
                     }
                     continue;
                 }
@@ -111,7 +132,7 @@ internal sealed class MeterWidget : Grid
                     window.FloatingLayer.Children.Add(item);
                 }
                 item.Restore();
-                item.Listen(window.IsVisible && window.WindowState != WindowState.Minimized);
+                item.Listen(model.Meter(kind).Desktop != null || window.IsVisible && window.WindowState != WindowState.Minimized);
             }
         }
         void Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -123,17 +144,40 @@ internal sealed class MeterWidget : Grid
         window.PropertyChanged += (_, e) =>
         {
             if (e.Property == Window.WindowStateProperty || e.Property == IsVisibleProperty) Sync();
+            // Avalonia raises Activated before updating IsActive. Switch input
+            // sources only once the property reflects the new focus.
+            if (e.Property == WindowBase.IsActiveProperty)
+                foreach (var item in widgets.Values) item.UpdateMovement();
         };
         window.FloatingLayer.SizeChanged += (_, _) => { foreach (var item in widgets.Values) item.Restore(); };
-        window.Deactivated += (_, _) => { foreach (var item in widgets.Values) item.ClearInput(); };
         window.Closed += (_, _) => { closed = true; model.PropertyChanged -= Changed; Sync(); };
     }
 
+    private DesktopMovement? _movement;
     private bool _listening;
+    private void UpdateMovement()
+    {
+        if (Kind == MeterKind.Performance) return;
+        ClearInput();
+        bool external = _listening && OperatingSystem.IsWindows() && !_window!.IsActive &&
+            _window.TryGetPlatformHandle()?.HandleDescriptor == "HWND";
+        if (external && _movement == null)
+        {
+            _movement = new(Kind, _display, MoveDot, ClearInput);
+            _movement.Start(_window!);
+        }
+        else if (!external && _movement != null)
+        {
+            _movement.Stop();
+            _movement = null;
+        }
+    }
+
     private void Listen(bool active)
     {
         if (_listening == active) return;
         _listening = active;
+        UpdateMovement();
         if (!active)
         {
             _timer.Stop();
@@ -158,6 +202,8 @@ internal sealed class MeterWidget : Grid
     private void ClearInput()
     {
         _mouse = null;
+        _pending = false;
+        _generation++;
         _display.Clear();
     }
 
@@ -171,52 +217,36 @@ internal sealed class MeterWidget : Grid
 
     private void Mouse(object? sender, PointerEventArgs e)
     {
+        // Do not also track Avalonia pointer events over an inactive window.
+        if (_movement != null) return;
         var point = e.GetPosition(_window);
-        if (_mouse is { } previous)
-        {
-            _display.Move((Vector)(point - previous), Model.ReducedMotion);
-            if (!_pending)
-            {
-                _pending = true;
-                _window!.RequestAnimationFrame(Return);
-            }
-        }
+        if (_mouse is { } previous) MoveDot((Vector)(point - previous));
         _mouse = point;
     }
 
-    private void Return(TimeSpan now)
+    private void MoveDot(Vector delta)
     {
-        double dt = _last == default ? .016 : Math.Clamp((now - _last).TotalSeconds, .001, .05);
-        _last = now;
-        _pending = _listening && _display.Decay(dt);
-        if (_pending) _window!.RequestAnimationFrame(Return);
-        else _last = default;
+        if (delta == default) return;
+        _display.Move(delta, Model.ReducedMotion);
+        if (_pending || TopLevel.GetTopLevel(this) is not { } host) return;
+        StartReturn(host);
     }
 
-    internal static Control Settings(MainViewModel model, MeterKind kind)
+    private void StartReturn(TopLevel host)
     {
-        var panel = new StackPanel { Spacing = 16 };
-        panel.Children.Add(new TextBlock { Text = kind switch
+        int generation = _generation;
+        TimeSpan last = default;
+        _pending = true;
+        host.RequestAnimationFrame(Return);
+        void Return(TimeSpan now)
         {
-            MeterKind.Performance => "System CPU and RAM usage, refreshed once a second. Large adds a history graph.",
-            MeterKind.Keystrokes => "Highlights W, A, S, D and Space while using Lumio. Large adds left Shift. No typing history is saved.",
-            _ => "Move the pointer in Lumio to see the trail. The dot springs back to center."
-        }, TextWrapping = TextWrapping.Wrap });
-        void Toggle(string name, bool value, Func<MeterOptions, bool, MeterOptions> update)
-        {
-            var toggle = new ToggleSwitch { IsChecked = value };
-            Avalonia.Automation.AutomationProperties.SetName(toggle, name);
-            var row = new DockPanel();
-            DockPanel.SetDock(toggle, Dock.Right);
-            row.Children.Add(toggle);
-            row.Children.Add(new TextBlock { Text = name, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
-            panel.Children.Add(row);
-            toggle.IsCheckedChanged += (_, _) => model.SetMeter(kind, update(model.Meter(kind), toggle.IsChecked == true));
+            // A frame queued before a focus change or transfer belongs to the old trail.
+            if (generation != _generation) return;
+            double dt = last == default ? .016 : Math.Clamp((now - last).TotalSeconds, .001, .05);
+            last = now;
+            _pending = _listening && _display.Decay(dt);
+            if (_pending) host.RequestAnimationFrame(Return);
         }
-        var o = model.Meter(kind);
-        Toggle("Show widget", o.Enabled, (old, value) => old with { Enabled = value });
-        Toggle("Large size", o.Large, (old, value) => old with { Large = value });
-        Toggle("Lock position", o.Locked, (old, value) => old with { Locked = value });
-        return panel;
     }
+
 }

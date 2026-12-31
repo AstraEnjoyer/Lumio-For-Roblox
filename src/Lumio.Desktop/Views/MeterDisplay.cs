@@ -10,8 +10,18 @@ namespace Lumio.Desktop.Views;
 
 internal sealed class MeterDisplay(MeterKind kind, bool sample) : Control
 {
-    private static readonly IBrush Glow = Brush.Parse("#3470EBD0"), Mint = Brush.Parse("#70EBD0"), Blue = Brush.Parse("#85B8FF"),
-        Lavender = Brush.Parse("#CAAEFF"), Muted = Brush.Parse("#BAC0D0"), Pad = Brush.Parse("#23FFFFFF");
+    private static readonly IBrush Muted = Brush.Parse("#CCFFFFFF"), Pad = Brush.Parse("#23FFFFFF");
+    internal static readonly StyledProperty<IBrush> AccentProperty =
+        AvaloniaProperty.Register<MeterDisplay, IBrush>("Accent", Brushes.White);
+    internal static readonly StyledProperty<IBrush> GlowProperty =
+        AvaloniaProperty.Register<MeterDisplay, IBrush>("Glow", Pad);
+    static MeterDisplay() => AffectsRender<MeterDisplay>(AccentProperty, GlowProperty);
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Bind(AccentProperty, this.GetResourceObservable("WidgetAccent"));
+        Bind(GlowProperty, this.GetResourceObservable("WidgetGlow"));
+    }
     private static readonly Typeface Font = new(new FontFamily("avares://Avalonia.Fonts.Inter/Assets#Inter"), FontStyle.Normal, FontWeight.SemiBold);
     internal bool Large;
     private readonly HashSet<Key> _keys = [];
@@ -101,8 +111,12 @@ internal sealed class MeterDisplay(MeterKind kind, bool sample) : Control
         return true;
     }
 
+    internal MeterDisplay? Mirror { get; init; }
+
     public override void Render(DrawingContext c)
     {
+        if (Mirror != null) { Mirror.Render(c); return; }
+        var accent = GetValue(AccentProperty);
         double w = Bounds.Width, h = Bounds.Height;
         if (w < 10 || h < 10) return;
         void Text(string value, double x, double y, int size, IBrush ink, bool center = false)
@@ -119,12 +133,12 @@ internal sealed class MeterDisplay(MeterKind kind, bool sample) : Control
                 Text(name, x + 13, 19, 11, Muted);
                 Text(amount >= 0 ? $"{amount:0}%" : "—", x, 47, 26, Brushes.White);
             }
-            Stat(19, "CPU", sample ? 28 : _cpu, Mint);
-            Stat(19 + w / 2, "RAM", sample ? 62 : _ram, Blue);
+            Stat(19, "CPU", sample ? 28 : _cpu, accent);
+            Stat(19 + w / 2, "RAM", sample ? 62 : _ram, Brushes.White);
             c.DrawLine(new Pen(Pad), new(w / 2, 15), new(w / 2, 58));
             if (!Large) return;
-            var cpuPen = new Pen(Mint, 2);
-            var ramPen = new Pen(Blue, 2);
+            var cpuPen = new Pen(accent, 2);
+            var ramPen = new Pen(Brushes.White, 2);
             Point? cpu = null, ram = null;
             double x = w - 18 - (_history.Count - 1) * (w - 36) / 47;
             foreach (var point in _history)
@@ -145,7 +159,7 @@ internal sealed class MeterDisplay(MeterKind kind, bool sample) : Control
             {
                 var box = new Rect(12 + col * (unit + 5), 14 + line * row, (unit + 5) * cells - 5, row - 5);
                 bool on = sample ? key is Key.W or Key.D : Pressed(key);
-                c.DrawRectangle(on ? Lavender : Pad, null, box, 8, 8);
+                c.DrawRectangle(on ? accent : Pad, null, box, 8, 8);
                 Text(label, box.Center.X, box.Center.Y, label.Length > 1 ? 10 : 14, on ? Brushes.Black : Brushes.White, true);
             }
             Cap(Key.W,"W",1,0);
@@ -171,11 +185,11 @@ internal sealed class MeterDisplay(MeterKind kind, bool sample) : Control
                 double t = (i + 1d) / count;
                 var p = sample ? new Vector(.7 * t, .24 * Math.Sin(t * 5) - .25 * t) : _trail[i];
                 using var alpha = c.PushOpacity(.6 * t);
-                c.DrawEllipse(Mint, null, center + p * radius, 3 * t, 3 * t);
+                c.DrawEllipse(accent, null, center + p * radius, 3 * t, 3 * t);
             }
             var dot = center + (sample ? new Vector(.7,-.48) : Dot) * radius;
-            c.DrawEllipse(Glow, null, dot, 10, 10);
-            c.DrawEllipse(Mint, null, dot, 5, 5);
+            c.DrawEllipse(GetValue(GlowProperty), null, dot, 10, 10);
+            c.DrawEllipse(accent, null, dot, 5, 5);
         }
     }
 }

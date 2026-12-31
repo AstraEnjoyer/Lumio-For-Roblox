@@ -60,7 +60,8 @@ internal sealed class NavigationMotion(MainWindow window, MainViewModel model)
         int distance = NavigationItem.Distance(_previousPage, model.Page);
         _previousPage = model.Page;
         var version = ++_transition;
-        var row = model.Settings ? (model.PlayerSection ? window.PlayerLink : model.MusicSection ? window.MusicLink : window.AppearanceLink)
+        var row = model.Settings ? (model.PlayerSection ? window.PlayerLink : model.MusicSection ? window.MusicLink :
+            model.PerformanceSection ? window.PerformanceLink : window.AppearanceLink)
             : window.Navigation.GetVisualDescendants().OfType<Button>().FirstOrDefault(
             b => b.DataContext is NavigationItem { Selected: true });
         if (row == null || row.Bounds.Height == 0 ||

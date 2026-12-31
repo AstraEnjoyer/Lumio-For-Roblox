@@ -80,13 +80,25 @@ Open **Widgets** in the sidebar. Drag a preview into place or select the blue **
 
 Select **Music Player** below its preview to adjust the same controls as **Settings → Music Player**. If nothing is playing, Lumio remembers the placement for the next Windows media session.
 
-The gallery adapts to one or two columns. Move the pointer across a card or scroll to see the layered backgrounds move. Reduce motion disables this effect. Catalog values are examples. Select a widget's name to choose large or compact size, lock it, or turn it off. You can also right-click a placed widget to remove it.
+The gallery adapts to one or two columns. It uses a local copy of your Windows wallpaper when available, with built-in artwork as a fallback. Select a widget to preview your changes. Hover over a setting to highlight its connection to the preview. Move the pointer across a card or scroll to see the layered backgrounds move. Reduce motion disables this effect. Catalog values are examples. Select a widget's name to choose large or compact size, lock it, or turn it off. You can also right-click a placed widget to remove it.
 
-- **Performance** reads Windows CPU and memory usage once a second while Lumio is visible. Large adds a rolling history of up to 48 samples.
-- **Keystrokes** lights up W, A, S, D and Space while Lumio has focus. Large adds left Shift. Text boxes are excluded and key states clear on focus loss.
-- **Mouse Motion** shows pointer movement inside Lumio. Its trail fades back to the center. Reduce motion hides the trail.
+- **Performance** reads Windows CPU and memory usage once a second while the widget is visible. Large adds a rolling history of up to 48 samples.
+- **Keystrokes** lights up W, A, S, D and Space while held. Large adds left Shift. Lumio text boxes are excluded.
+- **Mouse Motion** shows pointer movement. Its trail fades back to the center. Reduce motion hides the trail.
 
-Input displays use Lumio window events. Lumio does not save or send input history.
+### Desktop widgets
+
+With Lumio in a restored window, drag a card preview or a placed widget beyond the window edge and release. Drag it back into Lumio to bring it inside. You can also select **+** in the gallery to bring an unlocked widget back. Desktop positions and pin settings survive a restart. If you disconnect a display, Lumio fits the widget to an available work area.
+
+On Windows, clicks, wheel scrolling and drags pass through the desktop bodies of **Mouse Motion**, **Keystrokes** and **Performance** to the app underneath. Drag the six-dot grip on a toolbar to move its widget or bring it back inside Lumio. Right-click the grip to remove the widget. If the grip is dimmed, unlock the position in widget settings. When another widget covers the space above a meter, its toolbar turns vertically beside it and returns to the top when the space clears. The brief blur follows your motion blur setting. Reduce motion and Performance mode make the change instant. The Music Player stays interactive, including its controls, seek bar and drag gestures.
+
+The three toolbar buttons open Lumio, open that widget’s settings, and toggle **Always on top**. The theme accent highlights the pin when enabled. Desktop widgets stay active when you minimize Lumio or send it to the tray. Quit Lumio to close them all.
+
+Input displays normally use Lumio window events. When another app has focus, placed input widgets in a visible Lumio window or on the desktop show mouse motion or the current state of W, A, S, D, Space and optionally left Shift across other apps, including while you type. Remove them to stop background input display. Minimizing Lumio also stops its in-window input widgets. Lumio does not save or send input history.
+
+On Windows, Mouse Motion uses Raw Input to show physical mouse movement when a game hides or recenters the cursor. In menus, the dot follows the moving pointer. Devices that report only absolute positions and systems where Raw Input is unavailable rely on cursor movement, so a locked cursor can still leave the dot centered.
+
+Each overlay is a separate Windows window. Lumio does not inject anything into Roblox. Use windowed or borderless mode if exclusive fullscreen covers the widgets.
 
 ## Music Player
 
@@ -112,6 +124,10 @@ In **Settings → Appearance**, choose **Classic**, **Ocean**, **Forest**, **Dun
 The three previews use your chosen colours and cycle through the sidebar pages together. Use the arrows to step through them manually. Lumio saves changes immediately. New preferences use Blue. Existing installations keep their saved mode and highlight.
 
 **Settings → Appearance** also includes the launcher font, custom title, automatic colour cycling and window backdrop. Choose Solid, Mica, Acrylic or Blur. Acrylic shows through the darker navigation pills and translucent controls. The Acrylic strength slider adjusts the window tint. Zero disables blur. Windows controls the native blur radius and requires compatible transparency settings.
+
+**Settings → Performance** turns off Lumio motion blur and applies reduced motion without overwriting your previous settings. Turning performance mode off restores them. This affects Lumio only. Your Roblox graphics profile stays the same.
+
+During startup Lumio prepares its first frames behind the loading screen. On PCs with at most two logical processors or up to 4 GB of installed RAM, Lumio offers performance mode once unless motion is already reduced. Choose **Keep current settings** to decline.
 
 **Motion blur** sets the strength of temporary blur on animated elements. Zero keeps movement sharp. Spotlight fades out on dismissal. The caret eases between nearby character positions over 96 milliseconds while native editing handles selection, composition and blinking. Windows controls system window animations.
 

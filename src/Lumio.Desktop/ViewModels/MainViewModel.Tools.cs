@@ -219,10 +219,10 @@ public sealed partial class MainViewModel
     public bool Acrylic => Backdrop == 2;
     public double MotionBlur
     {
-        get => Tools.MotionBlur;
+        get => PerformanceMode ? 0 : Tools.MotionBlur;
         set
         {
-            if (value != MotionBlur && SaveTools(Tools with { MotionBlur = (int)Math.Round(value) }))
+            if (!PerformanceMode && value != MotionBlur && SaveTools(Tools with { MotionBlur = (int)Math.Round(value) }))
                 OnPropertyChanged();
         }
     }
@@ -402,7 +402,7 @@ public sealed partial class MainViewModel
             _sessionStart = null;
             _credited = 0;
             UpdateClock(Running);
-            foreach (var name in new[] { nameof(WindowTitle), nameof(RotateTheme), nameof(PageInTitle), nameof(Tray), nameof(CloseToTray), nameof(Backdrop), nameof(Acrylic), nameof(AcrylicStrength), nameof(MotionBlur), nameof(ConfirmLaunch), nameof(ApplyProfile), nameof(ApplyMods), nameof(Minimize), nameof(ReducedMotion),
+            foreach (var name in new[] { nameof(WindowTitle), nameof(RotateTheme), nameof(PageInTitle), nameof(Tray), nameof(CloseToTray), nameof(Backdrop), nameof(Acrylic), nameof(AcrylicStrength), nameof(PerformanceMode), nameof(MotionBlur), nameof(ConfirmLaunch), nameof(ApplyProfile), nameof(ApplyMods), nameof(Minimize), nameof(ReducedMotion),
                 nameof(CheckUpdates), nameof(CurrentTheme), nameof(ThemeIndex), nameof(Highlight),
                 nameof(Colours), nameof(Tools), nameof(DirectPlay), nameof(Personalize), nameof(ShowRecent), nameof(TrackTime) })
                 OnPropertyChanged(name);

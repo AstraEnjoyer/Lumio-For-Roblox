@@ -63,17 +63,20 @@ public partial class MainWindow : Window
 
     public MainWindow() : this(App.CreateMainViewModel())
     {
+        StartupPanel.Start(this, _model);
         if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763))
             new MusicHost(this, _model, () => new Services.WindowsMediaSession()).Attach();
     }
 
     internal CancellationToken Lifetime => _lifetime.Token;
+    internal DesktopWidgets Desktops { get; }
     internal HttpClient Previews { get; }
 
     public MainWindow(MainViewModel model, HttpClient? previews = null)
     {
         Previews = previews ?? PreviewImage.DefaultClient;
         _model = model;
+        Desktops = new DesktopWidgets(this, model);
         Motion = new WindowMotion(this, model);
         _caret = new CaretAnimator(this, model);
         _gameGestures = model.GameShortcuts.Select(KeyGesture.Parse).ToArray();
@@ -520,6 +523,30 @@ public partial class MainWindow : Window
         targets["Accent"] = new SolidColorBrush(ink);
         var accentBrush = new SolidColorBrush(solid);
         targets["SolidAccent"] = accentBrush;
+        // Widgets keep white labels on every wallpaper. Derive a dark glass and
+        // a legible foreground from the theme, including both Mono variants.
+        var surface = ((ISolidColorBrush)family.Dark.Surface).Color;
+        Color Blend(Color a, Color b, double weight)
+        {
+            byte Channel(byte x, byte y) => (byte)Math.Round(x + (y - x) * weight);
+            return Color.FromRgb(Channel(a.R, b.R), Channel(a.G, b.G), Channel(a.B, b.B));
+        }
+        var tint = Blend(surface, solid, _model.Mono ? .05 : .21);
+        var bright = _model.Mono ? Colors.White : Blend(solid, Colors.White, .43);
+        Resources["PreviewDark"] = surface;
+        Resources["PreviewMid"] = Blend(surface, solid, .37);
+        Resources["PreviewEnd"] = tint;
+        targets["WidgetTint"] = new SolidColorBrush(tint, .55);
+        targets["WidgetAccent"] = new SolidColorBrush(bright);
+        targets["WidgetPin"] = new SolidColorBrush(Blend(surface, bright, .46), .94);
+        targets["WidgetBar"] = new SolidColorBrush(tint, .88);
+        targets["WidgetGlow"] = new SolidColorBrush(bright, .22);
+        targets["WidgetArt"] = new SolidColorBrush(solid);
+        targets["Scrim"] = new SolidColorBrush(tint, .39);
+        targets["SceneShade"] = new SolidColorBrush(tint, .25);
+        targets["SliderTrackValueFill"] = accentBrush;
+        targets["SliderThumbBackgroundDisabled"] = palette.Muted;
+        targets["SliderTrackValueFillDisabled"] = palette.Muted;
         targets["SliderThumbBackground"] = accentBrush;
         targets["SliderThumbBackgroundPointerOver"] = accentBrush;
         targets["SliderThumbBackgroundPressed"] = accentBrush;
@@ -537,10 +564,14 @@ public partial class MainWindow : Window
         targets["CheckBoxCheckBackgroundStrokeUncheckedPointerOver"] = new SolidColorBrush(ink);
         targets["AccentButtonBackground"] = new SolidColorBrush(solid);
         FadePalette(targets);
+        Desktops.SyncTheme();
     }
 
     private void GoToSetting(object? sender, RoutedEventArgs args) =>
-        ScrollToSetting(sender == PlayerLink ? "Roblox Player" : sender == MusicLink ? "Music Player" : "Appearance");
+        ScrollToSetting(sender == PlayerLink ? "Roblox Player" : sender == MusicLink ? "Music Player" : sender == PerformanceLink ? "Performance" : "Appearance");
+
+    private double PerformanceAnchor => Math.Clamp((PreferencesView.PerformanceHeading.TranslatePoint(default, Pages)?.Y ?? 0) - 30,
+        0, Math.Max(0, MusicAnchor - 1));
 
     private double MusicAnchor => Math.Clamp((PreferencesView.MusicHeading.TranslatePoint(default, Pages)?.Y ?? 0) - 30,
         0, Math.Max(0, MaxScroll - 100));
@@ -549,7 +580,8 @@ public partial class MainWindow : Window
     {
         if (MaxScroll <= 0) return;
         SelectSection(Scroll.Offset.Y >= MaxScroll - 2 ? "Roblox Player" :
-            Scroll.Offset.Y >= MusicAnchor - 2 && Scroll.Offset.Y > 0 ? "Music Player" : "Appearance");
+            Scroll.Offset.Y >= MusicAnchor - 2 && Scroll.Offset.Y > 0 ? "Music Player" :
+            Scroll.Offset.Y >= PerformanceAnchor - 2 && Scroll.Offset.Y > 0 ? "Performance" : "Appearance");
     }
 
     private void SelectSection(string category)
@@ -563,7 +595,7 @@ public partial class MainWindow : Window
     {
         Scroll.UpdateLayout();
         SelectSection(category);
-        ScrollTo(category == "Roblox Player" ? MaxScroll : category == "Music Player" ? MusicAnchor : 0);
+        ScrollTo(category == "Roblox Player" ? MaxScroll : category == "Music Player" ? MusicAnchor : category == "Performance" ? PerformanceAnchor : 0);
     }
 
     private void BackToTop(object? sender, RoutedEventArgs args)
@@ -656,9 +688,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        Edges.ScrollBlur = Motion.BlurScale * Math.Min(2.8, Math.Abs(gap) / 60);
-        _scrollPosition += gap * fraction;
-        Scroll.Offset = new Vector(0, _scrollPosition);
+        _scrollPosition = Motion.DrawScroll(Scroll, Edges, _scrollPosition, gap, fraction);
         if (_scrollFramePending) return;
         _scrollFramePending = true;
         RequestAnimationFrame(ScrollFrame);

@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -16,7 +17,7 @@ public partial class MusicSettings : UserControl
 
 // A catalog entry supplies its own content and persistence. Placement and
 // animation are shared and never have to start a second service or watcher.
-public sealed record WidgetDefinition(string Title, string Description, Func<MainViewModel, Control> Settings,
+public sealed record WidgetDefinition(string Title, string Description,
     Func<Control> Preview, string IdleMessage, Func<MainViewModel, Point?> Position, Func<MainViewModel, bool> Locked,
     Action<MainViewModel, Point> Save, Func<MainWindow, Control?> Current)
 {
@@ -38,33 +39,34 @@ public sealed record WidgetDefinition(string Title, string Description, Func<Mai
     };
 
     private static WidgetDefinition Meter(MeterKind kind, string title, string description) =>
-        new WidgetDefinition(title, description, m => MeterWidget.Settings(m, kind),
+        new WidgetDefinition(title, description,
             () => new MeterWidget(kind, true), "",
-            m => m.Meter(kind) is { Enabled: true } o ? new Point(o.X, o.Y) : null,
+            m => m.Meter(kind) is { Enabled: true, Desktop: null } o ? new Point(o.X, o.Y) : null,
             m => m.Meter(kind).Locked,
-            (m, p) => m.SetMeter(kind, m.Meter(kind) with { Enabled = true, X = p.X, Y = p.Y }),
+            (m, p) => m.SetMeter(kind, m.Meter(kind) with { Enabled = true, Desktop = null, X = p.X, Y = p.Y }),
             w => w.FloatingLayer.Children.OfType<MeterWidget>().FirstOrDefault(c => c.Kind == kind && !c.Sample))
         { Kind = kind };
 
     internal static readonly WidgetDefinition[] All =
     [
-        new("Music Player", "Control playback on Windows", _ => new MusicSettings(),
+        new("Music Player", "Control playback on Windows",
             () =>
             {
                 var sample = new MusicPlayer { IsHitTestVisible = false };
                 sample.Configure(new MusicOptions(), true);
+                sample.Shadow.BoxShadow = default;
                 sample.Update(new Playback("Music Player", "Windows media", false, 72, 180,
                     DateTimeOffset.UtcNow, 0, true, true, true, true), null);
                 return sample;
             },
             "Start playback in a Windows app to see it.",
-            m => m.Music.Enabled && !m.Music.Docked ? new Point(m.Music.X, m.Music.Y) : null,
+            m => m.Music.Enabled && m.Music.Desktop == null && !m.Music.Docked ? new Point(m.Music.X, m.Music.Y) : null,
             m => m.Music.Locked,
-            (m, p) => m.SetMusic(m.Music with { Enabled = true, Docked = false, X = p.X, Y = p.Y }),
+            (m, p) => m.SetMusic(m.Music with { Enabled = true, Docked = false, Desktop = null, X = p.X, Y = p.Y }),
             w => w.FloatingLayer.Children.OfType<MusicPlayer>().FirstOrDefault(c => c.IsVisible && c.IsHitTestVisible)),
         Meter(MeterKind.Performance, "Performance", "Windows processor and memory"),
-        Meter(MeterKind.Keystrokes, "Keystrokes", "Movement keys in Lumio"),
-        Meter(MeterKind.Mouse, "Mouse Motion", "Direction and speed in Lumio")
+        Meter(MeterKind.Keystrokes, "Keystrokes", "Movement keys and space"),
+        Meter(MeterKind.Mouse, "Mouse Motion", "Pointer direction and speed")
     ];
 }
 
@@ -92,6 +94,7 @@ internal static class WidgetLayout
 public partial class WidgetCatalog : UserControl
 {
     private MainViewModel Model => (MainViewModel)DataContext!;
+    private readonly WidgetDrag _drag = new();
     private Point? _start;
     private Control? _sample;
     private WidgetDefinition? _entry;
@@ -110,18 +113,65 @@ public partial class WidgetCatalog : UserControl
             if (Cards.ItemsPanelRoot is Avalonia.Controls.Primitives.UniformGrid grid)
                 grid.Columns = Cards.Bounds.Width >= 720 ? 2 : 1;
         };
-        DetachedFromVisualTree += (_, _) => Cancel();
+        Loaded += async (_, _) =>
+        {
+            int token = ++_wallpaperVersion;
+            var paper = await Task.Run(WidgetWallpaper.Load);
+            if (token != _wallpaperVersion || paper == null) { paper?.Dispose(); return; }
+            _paper = paper;
+            foreach (var sky in this.GetVisualDescendants().OfType<WidgetSky>())
+            {
+                sky.Wallpaper = paper;
+                sky.InvalidateVisual();
+            }
+        };
+        DetachedFromVisualTree += (_, _) =>
+        {
+            Cancel();
+            _wallpaperVersion++;
+            foreach (var sky in this.GetVisualDescendants().OfType<WidgetSky>()) sky.Wallpaper = null;
+            _paper?.Dispose();
+            _paper = null;
+        };
+    }
+
+    private int _wallpaperVersion;
+    private Avalonia.Media.Imaging.Bitmap? _paper;
+    private void ArrowEnter(object? sender, PointerEventArgs e) => SlideArrow((Button)sender!, 5);
+    private void ArrowLeave(object? sender, PointerEventArgs e) => SlideArrow((Button)sender!, 0);
+    private void SlideArrow(Button button, double to)
+    {
+        if (button.GetVisualDescendants().OfType<Glyph>().FirstOrDefault() is not { } arrow) return;
+        double from = (arrow.RenderTransform as TranslateTransform)?.X ?? 0;
+        var shift = new TranslateTransform(from, 0);
+        arrow.RenderTransform = shift;
+        var window = TopLevel.GetTopLevel(this);
+        if (window == null || Model.ReducedMotion) { shift.X = 0; return; }
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        window.RequestAnimationFrame(Frame);
+        void Frame(TimeSpan _)
+        {
+            if (arrow.RenderTransform != shift || !this.IsAttachedToVisualTree()) return;
+            double t = Math.Min(1, System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds / 190);
+            shift.X = to + (from - to) * Math.Pow(1 - t, 3);
+            if (t < 1) window.RequestAnimationFrame(Frame);
+        }
     }
 
     private void Details(object? sender, RoutedEventArgs e) => Open((WidgetDefinition)((Control)sender!).DataContext!);
 
-    private void Open(WidgetDefinition entry)
+    internal void Open(WidgetDefinition entry)
     {
         Cancel();
         Heading.Text = entry.Title;
-        SettingsHost.Content = entry.Settings(Model);
+        SettingsHost.Content = new WidgetStudio(Window, Model, entry);
         Library.IsVisible = false;
         Page.IsVisible = true;
+        var studio = (WidgetStudio)SettingsHost.Content;
+        studio.Sky.Wallpaper = _paper;
+        Window.Motion.FlyIn(BackLink, 0);
+        Window.Motion.FlyIn(Heading, 35);
+        studio.Enter();
         Window.Scroll.Offset = default;
     }
 
@@ -130,6 +180,10 @@ public partial class WidgetCatalog : UserControl
         SettingsHost.Content = null;
         Page.IsVisible = false;
         Library.IsVisible = true;
+        Window.Scroll.Offset = default;
+        Window.Motion.FlyIn(Library.Children[0], 0);
+        for (int i = 0; i < Cards.ItemCount; i++)
+            if (Cards.ContainerFromIndex(i) is { } card) Window.Motion.FlyIn(card, 35 + 45 * i);
     }
 
     private bool Begin(WidgetDefinition entry)
@@ -179,10 +233,12 @@ public partial class WidgetCatalog : UserControl
 
     private void Cancel()
     {
+        _drag.Cancel();
         _generation++;
         if (_sample?.Parent is Canvas layer)
         {
-            if (_live)
+            if (_live && TopLevel.GetTopLevel(_sample) is WidgetWindow) _sample.IsHitTestVisible = true;
+            else if (_live)
             {
                 var origin = WidgetLayout.Position(WidgetLayout.Room(layer.Bounds.Size, SampleSize), _restore);
                 Canvas.SetLeft(_sample, origin.X);
@@ -256,13 +312,19 @@ public partial class WidgetCatalog : UserControl
             if (!Begin((WidgetDefinition)((Control)sender!).DataContext!)) { _start = null; return; }
         }
         Position(DropPoint(e));
+        _drag.Move(Window, _sample!, Window.PointToScreen(e.GetPosition(Window)),
+            new(SampleSize.Width / 2, SampleSize.Height / 2), SampleSize);
     }
 
     private void Drop(object? sender, PointerReleasedEventArgs e)
     {
         if (_start != null)
         {
-            if (_sample != null) Finish(DropPoint(e));
+            if (_sample != null)
+            {
+                if (_drag.Drop(Window, _entry!.Kind, SampleSize)) Cancel();
+                else Finish(DropPoint(e));
+            }
             else Open((WidgetDefinition)((Control)sender!).DataContext!);
         }
         e.Pointer.Capture(null);

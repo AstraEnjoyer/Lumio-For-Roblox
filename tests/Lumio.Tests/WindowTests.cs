@@ -27,6 +27,347 @@ public static class TestApp
 public class WindowTests : Fixture
 {
     [AvaloniaFact]
+    public void PerformanceModePreservesTheUsersMotionSettings()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = false, MotionBlur = 63 };
+        model.PerformanceMode = true;
+        Assert.True(model.ReducedMotion);
+        Assert.Equal(0, model.MotionBlur);
+        var again = new MainViewModel(Store, PlayerService);
+        Assert.True(again.PerformanceMode);
+        Assert.False(again.OfferPerformanceMode);
+        var window = new MainWindow(again) { Width = 1120, Height = 780 };
+        window.Show();
+        try
+        {
+            Click(window, "Settings");
+            ClickControl(window, "Go to Performance");
+            Capture(window, "performance-section");
+            Assert.True(again.PerformanceSection);
+            ClickControl(window, "Performance mode");
+            Assert.False(again.PerformanceMode);
+            Assert.False(again.ReducedMotion);
+            Assert.Equal(63, again.MotionBlur);
+            Assert.False(new MainViewModel(Store, PlayerService).OfferPerformanceMode);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PerformanceSuggestionRequiresAChoice(bool accept)
+    {
+        Assert.Null(StartupPanel.Recommendation(8,0));
+        Assert.Null(StartupPanel.Recommendation(8,8388608));
+        Assert.NotNull(StartupPanel.Recommendation(2,8388608));
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = false, ThemeIndex = 1 };
+        var window = new MainWindow(model);
+        var panel = new StartupPanel(window, model, StartupPanel.Recommendation(8,4194304));
+        window.Show();
+        try
+        {
+            for (int i = 0; i < 40 && !panel.Suggestion.IsVisible; i++)
+            {
+                await Task.Delay(20);
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                Dispatcher.UIThread.RunJobs();
+            }
+            Capture(window, "performance-suggestion");
+            Assert.True(panel.Suggestion.IsVisible);
+            Assert.False(model.PerformanceMode);
+            ClickAt(window, accept ? panel.Enable : panel.Keep);
+            Assert.Null(panel.Parent);
+            Assert.Equal(accept, Store.Load().PerformanceMode);
+            Assert.True(Store.Load().PerformancePromptAnswered);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task StartupLayerLeavesAfterFirstFrames()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ThemeIndex = 1 };
+        var main = new MainWindow(model);
+        var panel = new StartupPanel(main, model, null);
+        main.Show();
+        try
+        {
+            Capture(main, "startup-screen");
+            for (int i = 0; i < 50 && panel.Parent != null; i++)
+            {
+                await Task.Delay(20);
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                Dispatcher.UIThread.RunJobs();
+            }
+            Assert.Null(panel.Parent);
+            Assert.True(main.IsVisible);
+            Assert.False(model.PerformanceMode);
+        }
+        finally { main.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void StudioUpdatesThePreviewAndAdaptsToNarrowWindows()
+    {
+        var model = new MainViewModel(Store, PlayerService) { Page = Section.Widgets, ThemeIndex = 1, ReducedMotion = true };
+        var window = new MainWindow(model) { Width = 1240, Height = 830 };
+        window.Show();
+        try
+        {
+            ClickControl(window, "Music Player settings");
+            Capture(window, "studio-wide");
+            var studio = Assert.Single(window.GetVisualDescendants().OfType<WidgetStudio>());
+            var player = Assert.Single(studio.GetVisualDescendants().OfType<MusicPlayer>());
+            ClickControl(window, "Start expanded");
+            Capture(window, "studio-expanded");
+            Assert.True(player.Expanded);
+            Assert.True(Store.Load().Tools.Music.Expanded);
+            window.Width = 720;
+            window.Height = 590;
+            Capture(window, "studio-small");
+            Assert.True(studio.Bounds.Right <= window.Bounds.Width);
+            Assert.All(studio.Children, c => Assert.InRange(c.Bounds.Right, 0, studio.Bounds.Width + 1));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void WidgetPaletteFollowsLauncherAcrossWindows()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = true, Page = Section.Widgets };
+        model.SetMeter(MeterKind.Mouse, new(Enabled: true, Desktop: new(350, 260)));
+        var main = new MainWindow(model) { Width = 1180, Height = 810 };
+        main.Show();
+        try
+        {
+            var overlay = Assert.Single(main.Desktops.Windows);
+            var before = ((ISolidColorBrush)overlay.Resources["WidgetTint"]!).Color;
+            model.Colours.Single(c => c.Value == Highlight.Teal).Choose!.Execute(null);
+            Assert.NotEqual(before, ((ISolidColorBrush)overlay.Resources["WidgetTint"]!).Color);
+            Assert.Same(main.Resources["WidgetTint"], overlay.Resources["WidgetTint"]);
+            Capture(main, "themed-gallery");
+            var previews = main.GetVisualDescendants().OfType<WidgetSky>().ToList();
+            Assert.Equal(WidgetDefinition.All.Length, previews.Count);
+            Assert.All(previews, sky => Assert.True(Assert.IsType<BlurEffect>(sky.Sample?.Effect).Radius > 0));
+        }
+        finally { main.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void CoveredLauncherRejectsDesktopDropEvenWhenCoveredAtRelease()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = true };
+        model.SetMeter(MeterKind.Mouse, new(Enabled: true, Desktop: new(350, 260)));
+        var main = new MainWindow(model) { Width = 980, Height = 720 };
+        main.Show();
+        try
+        {
+            var overlay = Assert.Single(main.Desktops.Windows);
+            var widget = Assert.Single(overlay.GetVisualDescendants().OfType<MeterWidget>());
+            var size = new Size(widget.Width, widget.Height);
+            bool exposed = true;
+            var drag = new WidgetDrag((_, moving, _) => moving == overlay && exposed);
+            drag.Move(main, widget, main.PointToScreen(new Point(300, 250)), new Point(25, 25), size);
+            exposed = false;
+            Assert.True(drag.Drop(main, MeterKind.Mouse, size));
+            Assert.NotNull(model.Meter(MeterKind.Mouse).Desktop);
+            Assert.Same(overlay, Assert.Single(main.Desktops.Windows));
+        }
+        finally { main.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void DesktopDragMovesTheLiveWindowWithoutDimmedCopy()
+    {
+        var model = new MainViewModel(Store, PlayerService);
+        model.SetMeter(MeterKind.Mouse, new(Enabled: true, Desktop: new(350,260)));
+        var window = new MainWindow(model);
+        window.Show();
+        try
+        {
+            var overlay = Assert.Single(window.Desktops.Windows);
+            window.Hide();
+            Capture(overlay, "studio-mouse");
+            var widget = Assert.Single(overlay.GetVisualDescendants().OfType<MeterWidget>());
+            var origin = overlay.Position;
+            overlay.MouseDown(new(52,82), MouseButton.Left);
+            overlay.MouseMove(new(72,94), RawInputModifiers.LeftMouseButton);
+            Assert.NotEqual(origin, overlay.Position);
+            Assert.Equal(1, widget.Opacity);
+            Assert.Null(widget.Effect);
+            Assert.Same(overlay, TopLevel.GetTopLevel(widget));
+            overlay.MouseUp(new(52,82), MouseButton.Left);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void DesktopWidgetsMoveAcrossTheEdgeAndSurviveTray()
+    {
+        var model = new MainViewModel(Store, PlayerService) { Page = Section.Widgets, ReducedMotion = true };
+        var main = new MainWindow(model) { Width = 820, Height = 630 };
+        main.Show();
+        try
+        {
+            Capture(main, "overlay-library");
+            var card = main.GetVisualDescendants().OfType<Border>()
+                .Single(c => AutomationProperties.GetName(c) == "Drag Performance");
+            var start = card.TranslatePoint(new Point(80, 50), main)!.Value;
+            var outside = new Point(960, 300);
+            main.MouseDown(start, MouseButton.Left);
+            main.MouseMove(outside, RawInputModifiers.LeftMouseButton);
+            main.MouseUp(outside, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            var overlay = Assert.Single(main.Desktops.Windows);
+            Assert.True(overlay.Topmost);
+            Capture(overlay, "desktop-performance");
+            var live = Assert.Single(overlay.GetVisualDescendants().OfType<MeterWidget>());
+            ClickControl(overlay, "Always on top");
+            Assert.False(overlay.Topmost);
+            Assert.False(Store.Load().Tools.Meters[MeterKind.Performance].Desktop!.Pinned);
+            main.Hide();
+            Assert.True(overlay.IsVisible);
+            ClickControl(overlay, "Widget settings");
+            Assert.True(main.IsVisible);
+            Assert.Equal(Section.Widgets, model.Page);
+            Assert.Contains(main.GetVisualDescendants().OfType<Control>(),
+                c => c.IsEffectivelyVisible && AutomationProperties.GetName(c) == "Large size");
+            ClickControl(main, "Large size");
+            Assert.Equal(290, live.Width);
+            var end = overlay.PointToClient(main.PointToScreen(new Point(360, 260)));
+            overlay.MouseDown(new Point(55, 80), MouseButton.Left);
+            overlay.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            overlay.MouseUp(end, MouseButton.Left);
+            Assert.Empty(main.Desktops.Windows);
+            Assert.Null(model.Meter(MeterKind.Performance).Desktop);
+            Assert.Same(live, Assert.Single(main.FloatingLayer.Children));
+            main.UpdateLayout();
+            main.MouseDown(live.TranslatePoint(new Point(40, 30), main)!.Value, MouseButton.Left);
+            main.MouseMove(outside, RawInputModifiers.LeftMouseButton);
+            main.MouseUp(outside, MouseButton.Left);
+            Assert.Single(main.Desktops.Windows);
+        }
+        finally { main.Close(); }
+        Assert.Empty(main.Desktops.Windows);
+        var reopened = new MainWindow(new MainViewModel(Store, PlayerService));
+        reopened.Show();
+        try
+        {
+            var restored = Assert.Single(reopened.Desktops.Windows);
+            Assert.Equal(314, restored.Width);
+            Assert.True(restored.IsVisible);
+        }
+        finally { reopened.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task DesktopMusicUsesOneSessionAndReturnsOnReset()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = true };
+        model.SetMusic(model.Music with { Desktop = new(400, 200) });
+        var main = new MainWindow(model);
+        var media = new TestMedia();
+        int sessions = 0;
+        new MusicHost(main, model, () => { sessions++; return media; }).Attach();
+        main.Show();
+        try
+        {
+            var publish = await media.Ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            publish(new Playback("Sky", "River", true, 30, 100, DateTimeOffset.UtcNow, 1, true, true, true, true), true, TestCover());
+            Dispatcher.UIThread.RunJobs();
+            var overlay = Assert.Single(main.Desktops.Windows);
+            Assert.True(overlay.IsVisible);
+            // The media callback creates a new top-level during the dispatcher pass.
+            // Give its renderer a frame of its own before taking the first screenshot.
+            for (int i = 0; i < 40; i++)
+            {
+                overlay.UpdateLayout();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                using var frame = overlay.CaptureRenderedFrame();
+                if (frame != null) break;
+                await Task.Delay(20);
+            }
+            Capture(overlay, "desktop-music");
+            Assert.Equal(390, overlay.ClientSize.Width);
+            Assert.Equal(144, overlay.ClientSize.Height);
+            var player = Assert.Single(overlay.GetVisualDescendants().OfType<MusicPlayer>());
+            main.WindowState = WindowState.Minimized;
+            Assert.True(overlay.IsVisible);
+            model.MusicExpanded = true;
+            Assert.True(overlay.Height > 460);
+            Capture(overlay, "desktop-expanded");
+            Assert.Equal(524, overlay.ClientSize.Height);
+            main.ShowWindow();
+            model.ResetMusicPositionCommand.Execute(null);
+            Assert.Empty(main.Desktops.Windows);
+            Assert.Same(player, Assert.Single(main.FloatingLayer.Children));
+            model.MusicExpanded = false;
+            main.UpdateLayout();
+            var from = player.TranslatePoint(new Point(36, 36), main)!.Value;
+            var outside = new Point(main.Bounds.Width + 120, 320);
+            main.MouseDown(from, MouseButton.Left);
+            main.MouseMove(outside, RawInputModifiers.LeftMouseButton);
+            main.MouseUp(outside, MouseButton.Left);
+            var detached = Assert.Single(main.Desktops.Windows);
+            Assert.Same(player, Assert.Single(detached.GetVisualDescendants().OfType<MusicPlayer>()));
+            Assert.Equal(1, sessions);
+        }
+        finally { main.Close(); }
+    }
+
+    [Fact]
+    public void DesktopPlacementUsesScaledWorkArea()
+    {
+        Assert.Equal(new PixelPoint(-400, 700), WidgetWindow.Clamp(new(600, 1300),
+            new(-1600, 0, 1600, 900), new(200, 100), 2));
+    }
+
+    [AvaloniaFact]
+    public void WidgetsMatchTheMiniPlayerOnLightAndDarkSurfaces()
+    {
+        var rows = new StackPanel();
+        var window = new Window { Width = 1060, Height = 352, Content = rows };
+        foreach (var color in new[] { "#F4F5FA", "#191B25" })
+        {
+            var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal,
+                Height = 176, Spacing = 28, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center };
+            rows.Children.Add(new Border { Background = Brush.Parse(color), Child = row });
+            row.Children.Add(WidgetDefinition.All.First(w => w.Kind == null).Sample);
+            foreach (var kind in Enum.GetValues<MeterKind>())
+                row.Children.Add(new MeterWidget(kind, true));
+        }
+        window.Show();
+        try
+        {
+            Capture(window, "glass-comparison");
+            using var frame = window.CaptureRenderedFrame()!;
+            using var stream = new MemoryStream();
+            frame.Save(stream);
+            using var pixels = SkiaSharp.SKBitmap.Decode(stream.ToArray());
+            foreach (var surface in rows.Children.Cast<Border>())
+            {
+                var controls = Assert.IsType<StackPanel>(surface.Child).Children;
+                // The left inset is free of artwork, labels and graph marks in every widget.
+                SkiaSharp.SKColor Sample(Control control)
+                {
+                    var at = control.TranslatePoint(new Point(7, control.Bounds.Height / 2), window)!.Value;
+                    return pixels.GetPixel((int)at.X, (int)at.Y);
+                }
+                var reference = Sample(controls[0]);
+                foreach (var widget in controls.Skip(1))
+                {
+                    var actual = Sample(widget);
+                    Assert.InRange(Math.Abs(actual.Red - reference.Red), 0, 3);
+                    Assert.InRange(Math.Abs(actual.Green - reference.Green), 0, 3);
+                    Assert.InRange(Math.Abs(actual.Blue - reference.Blue), 0, 3);
+                }
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void GalleryParallaxRespectsMotionAndSizeControls()
     {
         var model = new MainViewModel(Store, PlayerService) { Page = Section.Widgets, ReducedMotion = false };
