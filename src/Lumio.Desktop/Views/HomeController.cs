@@ -180,24 +180,31 @@ internal sealed class HomeController(MainWindow window, MainViewModel model)
 
     // Scrub both layers from the actual viewport position. Wheel, drag, touch and
     // scrolling back up all follow exactly the same curve, without queued animations.
+    internal static double ScrollReveal(double position) => position * position * (3 - 2 * position);
+
     private void RevealLibrary()
     {
         if (!model.Home || model.ViewingGame) return;
         var hero = window.HomeView.HasFeature && !window.HomeView.InHistory;
         double position = hero ? Math.Clamp(window.Scroll.Offset.Y / Math.Max(1, window.Scroll.Bounds.Height), 0, 1) : 1;
         if (position >= .55) window.HomeView.TrackArrows(null);
-        var reveal = position * position * (3 - 2 * position);
+        var reveal = ScrollReveal(position);
         var animate = hero && !model.ReducedMotion;
         window.HomeView.FeatureCopy.Opacity = animate ? 1 - Math.Min(1, reveal * 1.7) : 1;
         window.HomeView.SlideControls.Opacity = window.HomeView.FeatureCopy.Opacity;
         window.HomeView.FeatureCopy.IsHitTestVisible = window.HomeView.SlideControls.IsHitTestVisible = !hero || position < .55;
         window.HomeView.BrowseGames.Opacity = animate ? 1 - Math.Min(1, position * 1.5) : 1;
-        _featureShift.Y = animate ? position * window.Scroll.Bounds.Height * .36 : 0;
-        _gridShift.Y = animate ? 52 * (1 - reveal) : 0;
+        MoveLayers(_featureShift, _gridShift, position * window.Scroll.Bounds.Height, reveal, animate);
         window.HomeView.Library.Opacity = animate ? .44 + .56 * Math.Min(1, reveal * 1.5) : 1;
         _slideshowEligible = animate && position < .01 && window.HomeView.Rotation.Multiple;
         UpdateSlideshow();
         _backdrop.Reveal(position, reveal);
+    }
+
+    internal static void MoveLayers(TranslateTransform feature, TranslateTransform grid, double offset, double reveal, bool animate)
+    {
+        feature.Y = animate ? offset * .36 : 0;
+        grid.Y = animate ? 52 * (1 - reveal) : 0;
     }
 
     private void UpdateSlideshow()

@@ -69,9 +69,15 @@ public partial class StartupPanel : UserControl
                 return;
             }
 
-            ShowSamples(main, model);
+            var scroll = ShowSamples(main, model);
             await RenderFrame();
             if (!Active()) return;
+            if (!model.ReducedMotion && model.Home)
+            {
+                scroll.Advance();
+                await RenderFrame();
+                if (!Active()) return;
+            }
             ClearSamples(main);
             await RenderFrame();
             if (!Active()) return;
@@ -93,7 +99,7 @@ public partial class StartupPanel : UserControl
         }
     }
 
-    private void ShowSamples(MainWindow main, MainViewModel model)
+    private StartupScroll ShowSamples(MainWindow main, MainViewModel model)
     {
         // Reuse the real search controls without opening a search or taking focus.
         if (!main.Spotlight.IsVisible)
@@ -107,10 +113,10 @@ public partial class StartupPanel : UserControl
 
         // Exercise Settings templates and navigation blur under the opaque cover.
         // Keep the full Settings page deferred and avoid binding to preferences.
-        var edges = new ScrollEdges { PageBlur = main.Motion.BlurScale * 4 };
+        var scroll = new StartupScroll(main, model.Browse.Catalog.First(), Mark.Source!);
         _samples = new Grid
         {
-            Width = 240, IsHitTestVisible = false,
+            Width = 280, Height = 280, IsHitTestVisible = false,
             Children =
             {
                 new StackPanel
@@ -122,11 +128,12 @@ public partial class StartupPanel : UserControl
                         new ToggleSwitch { Content = "Reduce motion" }
                     }
                 },
-                edges
+                scroll
             }
         };
         KeyboardNavigation.SetTabNavigation(_samples, KeyboardNavigationMode.None);
         Layers.Children.Insert(0, _samples);
+        return scroll;
     }
 
     private void ClearSamples(MainWindow main)

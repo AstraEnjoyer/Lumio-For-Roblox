@@ -4,6 +4,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Lumio.Desktop.ViewModels;
 using Lumio.Desktop.Views;
 
@@ -25,6 +26,21 @@ public sealed class StartupTests : Fixture
         var window = new MainWindow(model);
         var panel = new StartupPanel(window, model, null);
         var warmed = false;
+        var scrolled = false;
+        panel.Layers.Children.CollectionChanged += (_, args) =>
+        {
+            if (args.NewItems?[0] is not Grid samples) return;
+            var preview = samples.Children.OfType<StartupScroll>().Single();
+            var viewport = preview.Children.OfType<ScrollViewer>().Single();
+            viewport.ScrollChanged += (_, _) =>
+            {
+                if (viewport.Offset.Y <= 0) return;
+                scrolled = preview.GetVisualDescendants().OfType<Button>().Any(b => b.Classes.Contains("game"))
+                    && preview.GetVisualDescendants().OfType<Image>().Any(i => i.Effect is BlurEffect)
+                    && preview.GetVisualDescendants().OfType<ContentControl>().Any(c =>
+                        c.RenderTransform is TranslateTransform { Y: > 0 } && c.Opacity is > 0 and < 1);
+            };
+        };
         window.Spotlight.LayoutUpdated += (_, _) =>
         {
             if (warmed || !window.Spotlight.IsVisible || model.Search.IsOpen) return;
@@ -43,6 +59,9 @@ public sealed class StartupTests : Fixture
             }
             Assert.Null(panel.Parent);
             Assert.Equal(!reduced && !performance, warmed);
+            Assert.Equal(!reduced && !performance, scrolled);
+            Assert.Equal(0, window.Scroll.Offset.Y);
+            Assert.Empty(panel.Layers.GetVisualDescendants().OfType<StartupScroll>());
             Assert.Equal(openSearch, window.Spotlight.IsVisible);
             Assert.Equal(openSearch, model.Search.IsOpen);
             Assert.Null(window.Spotlight.Sheet.Effect);

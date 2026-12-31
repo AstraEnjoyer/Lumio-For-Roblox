@@ -117,9 +117,14 @@ internal sealed class HomeBackdrop(MainWindow window, MainViewModel model)
     private void ApplyArtBlur()
     {
         double radius = Math.Max(_hover == null ? 0 : 12, 22 * _reveal) + _slideBlur;
-        if (radius < .1) window.StageArt.Effect = null;
-        else if (window.StageArt.Effect is BlurEffect blur) blur.Radius = radius;
-        else window.StageArt.Effect = new BlurEffect { Radius = radius };
+        BlurCover(window.StageArt, radius);
+    }
+
+    internal static void BlurCover(Avalonia.Controls.Image cover, double radius)
+    {
+        if (radius < .1) cover.Effect = null;
+        else if (cover.Effect is BlurEffect blur) blur.Radius = radius;
+        else cover.Effect = new BlurEffect { Radius = radius };
     }
 
     internal void ChangeArt(GameCard next, int direction, bool immediate = false)
