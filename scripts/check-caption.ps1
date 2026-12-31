@@ -125,3 +125,9 @@ try {
         if (!$app.WaitForExit(5000)) { $app.Kill() }
     }
 }
+
+# The receiving form uses Windows PowerShell's desktop .NET Framework runtime.
+if ($env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
+    powershell.exe -NoProfile -NonInteractive -File "$PSScriptRoot/check-click-through.ps1"
+    if ($LASTEXITCODE -ne 0) { throw 'Desktop widget input check failed.' }
+}

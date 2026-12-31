@@ -30,6 +30,22 @@ internal static class OverlaySurface
     private static nint Handle(Window? window) =>
         window?.TryGetPlatformHandle() is { HandleDescriptor: "HWND" } handle ? handle.Handle : 0;
 
+    // HTTRANSPARENT alone only searches windows on this thread. A transparent
+    // layered window lets Windows route the entire gesture to another process.
+    internal static bool MakePassive(Window window)
+    {
+        if (!OperatingSystem.IsWindows() || Handle(window) == 0) return false;
+        const int extendedStyle = -20, layered = 0x80000, transparent = 0x20, noActivate = 0x08000000;
+        var hwnd = Handle(window);
+        int original = GetWindowLongW(hwnd, extendedStyle);
+        const int flags = layered | transparent | noActivate;
+        SetWindowLongW(hwnd, extendedStyle, original | flags);
+        if ((GetWindowLongW(hwnd, extendedStyle) & flags) == flags &&
+            SetLayeredWindowAttributes(hwnd, 0, 255, 2)) return true;
+        SetWindowLongW(hwnd, extendedStyle, original);
+        return false;
+    }
+
     // Captured mouse events always arrive at the widget. Walk actual window
     // stacking order and ignore only our own drag surface and click-through layers.
     internal static bool CanDrop(MainWindow main, WidgetWindow? moving, PixelPoint cursor)
@@ -38,11 +54,12 @@ internal static class OverlaySurface
         var target = Handle(main);
         if (target == 0) return true;
         nint skip = Handle(moving);
+        nint grip = Handle(moving?.ControlsWindow);
         var current = GetTopWindow(0);
         for (int i = 0; current != 0 && i < 2048; i++, current = GetWindow(current, 2))
         {
             if (current == target) return true;
-            if (current == skip || !IsWindowVisible(current) || IsIconic(current)) continue;
+            if (current == skip || current == grip || !IsWindowVisible(current) || IsIconic(current)) continue;
             if (!GetWindowRect(current, out var rect) || !rect.Contains(cursor)) continue;
             if ((GetWindowLongW(current, -20) & 0x20) != 0) continue;
             if (DwmGetWindowAttribute(current, 14, out int cloaked, sizeof(int)) == 0 && cloaked != 0) continue;
@@ -92,6 +109,8 @@ internal static class OverlaySurface
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint hwnd);
     [DllImport("user32.dll")] private static extern bool IsIconic(nint hwnd);
     [DllImport("user32.dll")] private static extern int GetWindowLongW(nint hwnd, int index);
+    [DllImport("user32.dll")] private static extern int SetWindowLongW(nint hwnd, int index, int value);
+    [DllImport("user32.dll")] private static extern bool SetLayeredWindowAttributes(nint hwnd, uint key, byte alpha, uint flags);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(nint hwnd, int attribute, out int value, int size);
     [DllImport("gdi32.dll")] private static extern nint CreateRoundRectRgn(int x, int y, int right, int bottom, int w, int h);
     [DllImport("gdi32.dll")] private static extern int CombineRgn(nint result, nint first, nint second, int mode);

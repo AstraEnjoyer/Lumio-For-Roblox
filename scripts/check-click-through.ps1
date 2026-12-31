@@ -1,0 +1,104 @@
+# Use only the isolated Windows runner. Exercise real desktop hit testing between
+# Lumio and a different process, without forwarding messages to either app.
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+    throw 'Requires a disposable GitHub-hosted Windows desktop.'
+}
+Add-Type -ReferencedAssemblies System.Windows.Forms,System.Drawing -TypeDefinition @'
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+
+public class InputTarget : Form {
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out RectangleEdges bounds);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point at);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, int data, UIntPtr extra);
+    struct RectangleEdges { public int Left, Top, Right, Bottom; }
+
+    int downs, ups, drags, wheels;
+    public InputTarget() {
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.Manual;
+        Bounds = Screen.PrimaryScreen.WorkingArea;
+        BackColor = Color.White;
+        MouseDown += (s,e) => downs++;
+        MouseUp += (s,e) => ups++;
+        MouseMove += (s,e) => { if (e.Button == MouseButtons.Left) drags++; };
+        MouseWheel += (s,e) => wheels += e.Delta;
+    }
+    static void Pump(int ms) {
+        var clock = Stopwatch.StartNew();
+        do { Application.DoEvents(); System.Threading.Thread.Sleep(10); } while (clock.ElapsedMilliseconds < ms);
+    }
+    public void Check(string name) {
+        string title = "Lumio \u00b7 " + name;
+        RectangleEdges body, bar;
+        var controls = FindWindow(null, title + " controls");
+        if (controls == IntPtr.Zero || !GetWindowRect(controls, out bar) ||
+            !GetWindowRect(FindWindow(null, title), out body)) throw new Exception("Missing windows for " + name);
+        var at = new Point((body.Left + body.Right)/2, body.Top + (body.Bottom-body.Top)*2/3);
+        var button = new Point((bar.Left+bar.Right)/2, (bar.Top+bar.Bottom)/2);
+        if (WindowFromPoint(button) != controls) throw new Exception("Toolbar covered for " + name);
+        // A hidden or blank pass-through window must not count as a pass.
+        using (var patch = new Bitmap(92,48))
+        using (var graphics = Graphics.FromImage(patch)) {
+            graphics.CopyFromScreen(at.X-46,at.Y-24,0,0,patch.Size);
+            int low = 255, high = 0;
+            for (int x=0; x<patch.Width; x++)
+            for (int y=0; y<patch.Height; y++) {
+                int b = patch.GetPixel(x,y).G;
+                low = Math.Min(low,b); high = Math.Max(high,b);
+            }
+            if (high-low < 12) throw new Exception(name + " is blank over the receiving window: " + low);
+        }
+        Cursor.Position = at;
+        Pump(120);
+        if (GetForegroundWindow() != Handle || WindowFromPoint(at) != Handle)
+            throw new Exception(name + " blocked the receiving window");
+        downs = ups = drags = wheels = 0;
+        mouse_event(2,0,0,0,UIntPtr.Zero);
+        try { Pump(80); Cursor.Position = new Point(at.X+12,at.Y+8); Pump(80); }
+        finally { mouse_event(4,0,0,0,UIntPtr.Zero); }
+        Pump(80);
+        mouse_event(0x800,0,0,120,UIntPtr.Zero);
+        Pump(120);
+        if (downs != 1 || drags == 0 || ups != 1 || wheels != 120 || GetForegroundWindow() != Handle)
+            throw new Exception(name + " did not pass down, drag, up and wheel with focus intact");
+        Console.WriteLine(name + " passed mouse down, drag, up, wheel and focus. Toolbar accessible.");
+    }
+    public void RunChecks() {
+        Show(); Activate(); Pump(500);
+        Check("Performance"); Check("Keystrokes"); Check("Mouse Motion");
+    }
+}
+'@
+
+$folder = Join-Path $env:LOCALAPPDATA 'Lumio'
+$file = Join-Path $folder 'preferences.json'
+$original = if (Test-Path $file) { [IO.File]::ReadAllText($file) }
+[void][IO.Directory]::CreateDirectory($folder)
+$inputTarget = $null
+$app = $null
+try {
+    [IO.File]::WriteAllText($file, @'
+{"ReducedMotion":true,"ProfileDefaultsVersion":2,"Tools":{"Meters":{
+"Performance":{"Enabled":true,"Desktop":{"X":40,"Y":60,"Pinned":true}},
+"Keystrokes":{"Enabled":true,"Desktop":{"X":340,"Y":60,"Pinned":true}},
+"Mouse":{"Enabled":true,"Desktop":{"X":580,"Y":60,"Pinned":true}}
+}}}
+'@)
+    $app = Start-Process -FilePath "$PSScriptRoot/../src/Lumio.Desktop/bin/Release/net10.0-windows10.0.19041.0/Lumio.exe" -PassThru
+    if (!$app.WaitForInputIdle(15000)) { throw 'Lumio failed to start' }
+    Start-Sleep -Seconds 3
+    $inputTarget = New-Object InputTarget
+    $inputTarget.RunChecks()
+} finally {
+    if ($inputTarget) { $inputTarget.Dispose() }
+    if ($app -and !$app.HasExited) { $app.Kill(); $app.WaitForExit() }
+    if ($null -ne $original) { [IO.File]::WriteAllText($file,$original) }
+    else { [IO.File]::Delete($file) }
+}

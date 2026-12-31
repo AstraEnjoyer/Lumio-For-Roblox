@@ -41,7 +41,23 @@ internal sealed class DesktopWidgets
     internal void Remove(Control widget)
     {
         if (widget.Parent is Canvas parent) parent.Children.Remove(widget);
-        if (_windows.Remove(widget, out var desktop)) desktop.DisposeWindow();
+        if (_windows.Remove(widget, out var desktop))
+        {
+            desktop.DisposeWindow();
+            ArrangeBars();
+        }
+    }
+
+    internal void ArrangeBars()
+    {
+        if (!Windows.Any(w => w.ControlsWindow != null)) return;
+        var occupied = Windows.Where(w => w.IsVisible).Select(w => w.Occupied).ToList();
+        foreach (var w in Windows)
+        {
+            if (!w.IsVisible || w.ControlsWindow is not { } bar) continue;
+            var screen = _main.Screens.ScreenFromPoint(w.Position) ?? _main.Screens.Primary;
+            if (screen != null) bar.Place(w, screen.WorkingArea, occupied);
+        }
     }
 
     internal void Sync(Control widget, MeterKind? kind, DesktopPosition? position)
@@ -78,6 +94,16 @@ internal sealed class WidgetWindow : Window
     private readonly Border _toolbar;
     private DesktopPosition? _position;
     private bool _closing;
+    internal MeterToolbar? ControlsWindow { get; private set; }
+    internal PixelRect Occupied
+    {
+        get
+        {
+            int Px(double value) => (int)Math.Round(value * RenderScaling);
+            if (ControlsWindow == null) return new(Position.X, Position.Y, Px(Width), Px(Height));
+            return new(Position.X + Px(Inset), Position.Y + Px(Header), Px(_size.Width), Px(_size.Height));
+        }
+    }
     internal const int Inset = 12, Header = 48;
 
     internal WidgetWindow(MainWindow main, Control widget, MeterKind? kind, Action settings)
@@ -140,10 +166,18 @@ internal sealed class WidgetWindow : Window
         Canvas.SetTop(_toolbar, 6);
         Opened += (_, _) =>
         {
+            if (widget is MeterWidget meter && ControlsWindow == null && OverlaySurface.MakePassive(this))
+            {
+                ((Canvas)Content!).Children.Remove(_toolbar);
+                ControlsWindow = new MeterToolbar(this, meter, _toolbar) { Topmost = Topmost };
+                ControlsWindow.SetLocked(((MainViewModel)DataContext!).Meter(meter.Kind).Locked);
+                Main.Desktops.ArrangeBars();
+                ControlsWindow.Show(this);
+            }
             Shape();
             OverlaySurface.Reveal(this, (Control)Content!, Main);
         };
-        ScalingChanged += (_, _) => Shape();
+        ScalingChanged += (_, _) => { Shape(); Main.Desktops.ArrangeBars(); };
         widget.PropertyChanged += WidgetChanged;
         main.Screens.Changed += ScreensChanged;
         Closing += (_, e) =>
@@ -170,6 +204,7 @@ internal sealed class WidgetWindow : Window
     internal void SyncTheme()
     {
         WidgetGlass.CopyPalette(Main, this);
+        if (ControlsWindow != null) WidgetGlass.CopyPalette(Main, ControlsWindow);
         _toolbar.Background = (IBrush)Resources["WidgetBar"]!;
         _pin.Background = Topmost ? (IBrush)Resources["WidgetPin"]! : Brushes.Transparent;
     }
@@ -178,6 +213,11 @@ internal sealed class WidgetWindow : Window
     {
         _position = position;
         Topmost = position.Pinned;
+        if (ControlsWindow != null && _widget is MeterWidget meter)
+        {
+            ControlsWindow.Topmost = Topmost;
+            ControlsWindow.SetLocked(((MainViewModel)DataContext!).Meter(meter.Kind).Locked);
+        }
         _pin.Background = Topmost ? (IBrush)Resources["WidgetPin"]! : Brushes.Transparent;
         AutomationProperties.SetHelpText(_pin, Topmost ? "On" : "Off");
         if (_widget is MusicPlayer music)
@@ -188,6 +228,7 @@ internal sealed class WidgetWindow : Window
         else Fit(new(_widget.Width, _widget.Height));
         if (_widget.IsVisible && !IsVisible) Show();
         else if (!_widget.IsVisible && IsVisible) Hide();
+        Main.Desktops.ArrangeBars();
     }
 
     internal void RestorePosition() => Fit(_size);
@@ -200,19 +241,20 @@ internal sealed class WidgetWindow : Window
         _size = size;
         Width = size.Width + 2 * Inset;
         Height = size.Height + Header + Inset;
-        Canvas.SetLeft(_toolbar, (Width - 108) / 2);
+        if (ControlsWindow == null) Canvas.SetLeft(_toolbar, (Width - 108) / 2);
         var target = new PixelPoint(_position.X, _position.Y);
         var screen = Main.Screens.ScreenFromPoint(target) ?? Main.Screens.Primary;
         if (screen != null) target = Clamp(target, screen.WorkingArea, new(Width, Height), screen.Scaling);
         if (Position != target) Position = target;
         if (resized && IsVisible) Shape();
+        if (IsVisible) Main.Desktops.ArrangeBars();
     }
 
     private void Shape()
     {
         double radius = _widget is MusicPlayer music ? music.Glass.Radius * _size.Width / music.Width : 24;
         OverlaySurface.Shape(this, new Rect(new Point(Inset, Header), _size), radius,
-            new Rect((Width - 108) / 2, 6, 108, 36));
+            ControlsWindow == null ? new Rect((Width - 108) / 2, 6, 108, 36) : null);
     }
 
     internal static PixelPoint Clamp(PixelPoint p, PixelRect area, Size size, double scale) =>
@@ -224,6 +266,7 @@ internal sealed class WidgetWindow : Window
         _closing = true;
         Main.Screens.Changed -= ScreensChanged;
         _widget.PropertyChanged -= WidgetChanged;
+        ControlsWindow?.Close();
         Close();
     }
 }
