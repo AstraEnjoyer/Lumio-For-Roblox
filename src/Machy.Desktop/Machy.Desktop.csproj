@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <WindowsSdkPackageVersion>10.0.19041.86</WindowsSdkPackageVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <Version>0.14.12</Version>
+    <AssemblyTitle>Machy</AssemblyTitle>
+    <Description>Machy desktop launcher for Roblox Player</Description>
+    <Product>Machy</Product>
+    <AssemblyName>Machy</AssemblyName>
+    <RootNamespace>Machy.Desktop</RootNamespace>
+    <ApplicationIcon>Assets/Machy.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Machy.Tests" />
+    <ProjectReference Include="../Machy.Core/Machy.Core.csproj" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.18" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.18" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.18" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <AvaloniaResource Include="Assets/**" />
+  </ItemGroup>
+</Project>

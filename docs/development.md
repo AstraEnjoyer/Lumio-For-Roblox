@@ -1,4 +1,4 @@
-# Developing Lumio
+# Developing Machy
 
 Install the .NET 10 SDK. Run these commands from the repository root.
 
@@ -6,22 +6,22 @@ Install the .NET 10 SDK. Run these commands from the repository root.
 dotnet restore
 dotnet build -c Release
 dotnet test -c Release --no-build
-dotnet run --project src/Lumio.Desktop
+dotnet run --project src/Machy.Desktop
 ```
 
-Every pull request runs `dotnet test -c Release` on Windows. The UI tests use Avalonia Headless with Skia. To capture screenshots, set `LUMIO_CAPTURE_DIR` to an existing directory before running tests. Tests use temporary files and a simulated Player service. They do not install Roblox or open a browser.
+Every pull request runs `dotnet test -c Release` on Windows. The UI tests use Avalonia Headless with Skia. To capture screenshots, set `MACHY_CAPTURE_DIR` to an existing directory before running tests. Tests use temporary files and a simulated Player service. They do not install Roblox or open a browser.
 
 Publish a self-contained Windows x64 build with the following command.
 
 ```sh
-dotnet publish src/Lumio.Desktop -c Release -r win-x64 --self-contained true -o artifacts/win-x64
+dotnet publish src/Machy.Desktop -c Release -r win-x64 --self-contained true -o artifacts/win-x64
 ```
 
 ### Codex attribution
 
 Run `sh scripts/setup-codex-attribution.sh` once from the repository root in Git Bash or a Unix shell to enable the optional commit hook for your clone. It preserves the primary author and adds `Co-authored-by: codex <codex@openai.com>` to commits made in a Codex session. Ordinary terminal commits stay unchanged.
 
-For a manual commit that includes Codex work, use `LUMIO_CODEX_COAUTHOR=1 git commit`. Use `LUMIO_CODEX_COAUTHOR=0 git commit` to opt out for one commit. GitHub web edits and squash merges run outside this hook. Keep the trailer in the final commit message when squashing.
+For a manual commit that includes Codex work, use `MACHY_CODEX_COAUTHOR=1 git commit`. Use `MACHY_CODEX_COAUTHOR=0 git commit` to opt out for one commit. GitHub web edits and squash merges run outside this hook. Keep the trailer in the final commit message when squashing.
 
 ### Milestone releases
 
@@ -35,9 +35,9 @@ All pages apply the first wheel movement immediately, then use Avalonia frame ca
 
 ### Project structure
 
-- **Lumio.Core** contains profile data, atomic JSON writes, version discovery, installer validation, process launch and per-version recovery, public game metadata and local join detection.
-- **Lumio.Desktop** contains the Avalonia application, themed views and MVVM commands. The application supplies a platform service through `IBootstrapper`. Window-specific behavior such as animations, sizing and title bar actions stays in the view.
-- **Lumio.Tests** exercises discovery, storage, recovery, launch decisions, error handling and rendered UI interactions.
+- **Machy.Core** contains profile data, atomic JSON writes, version discovery, installer validation, process launch and per-version recovery, public game metadata and local join detection.
+- **Machy.Desktop** contains the Avalonia application, themed views and MVVM commands. The application supplies a platform service through `IBootstrapper`. Window-specific behavior such as animations, sizing and title bar actions stays in the view.
+- **Machy.Tests** exercises discovery, storage, recovery, launch decisions, error handling and rendered UI interactions.
 
 ### Adding a page
 
@@ -51,12 +51,12 @@ Use `Views/SurfaceGeometry.cs` for rounded cards containing another rounded surf
 
 The desktop and UI test projects target the Windows SDK for the media session APIs. The default window starts a Windows watcher only on supported Windows systems. The injectable window constructor keeps headless tests independent of the machine's real playback. `MusicHost` connects the visible window to `IMediaSession` and owns the cover bitmaps. `MusicPlayer` renders the mini, portrait and top bar layouts, handles gestures and emits commands. Docking switches layouts at zero opacity between two short blur fades. A click on the docked title creates a temporary portrait popover that shares the session and cover bitmaps. The top bar stays interactive. Media events update the timeline independently of artwork. At release, seeking sends a single position to the source app.
 
-On Windows, start a track with a long title. Try pause, resume, previous, next and a seek in both views. Switch the active app, check a non-seekable stream and stop playback. Pull away during the two-second docking hold and check the glow fades. Dock the player, open the title, then press Escape. Hold the title for 300 ms and drag down to detach. Check position after resizing and reopening Lumio. Verify Reduce motion, minimize, tray restore and reopening with a different track.
+On Windows, start a track with a long title. Try pause, resume, previous, next and a seek in both views. Switch the active app, check a non-seekable stream and stop playback. Pull away during the two-second docking hold and check the glow fades. Dock the player, open the title, then press Escape. Hold the title for 300 ms and drag down to detach. Check position after resizing and reopening Machy. Verify Reduce motion, minimize, tray restore and reopening with a different track.
 
 ### Windows verification checklist
 
-Use a standard Windows account with the desktop Player. Confirm setup passes signature verification, refresh detects the installation, and Launch opens Player with the selected profile. Check the Windows tray, title, backdrops, Studio detection and Discord status if available. Test reversible global settings and media packs against a backup. Check that another launch while Player is open leaves the client settings untouched. After closing Player, restore the settings and compare with the original JSON. Also check the native window controls, scaling and minimize-on-launch behavior. Switch between a preset and a custom profile from Home, reopen the picker, then restart Lumio and check the saved selection. On a high-refresh display, try rapid scroll reversals and sidebar navigation with different window backdrops.
+Use a standard Windows account with the desktop Player. Confirm setup passes signature verification, refresh detects the installation, and Launch opens Player with the selected profile. Check the Windows tray, title, backdrops, Studio detection and Discord status if available. Test reversible global settings and media packs against a backup. Check that another launch while Player is open leaves the client settings untouched. After closing Player, restore the settings and compare with the original JSON. Also check the native window controls, scaling and minimize-on-launch behavior. Switch between a preset and a custom profile from Home, reopen the picker, then restart Machy and check the saved selection. On a high-refresh display, try rapid scroll reversals and sidebar navigation with different window backdrops.
 
 ## License
 
-Apache 2.0. Lumio is independent of Roblox Corporation. Roblox and its marks belong to their respective owners. Live thumbnails come from Roblox.
+Apache 2.0. Machy is independent of Roblox Corporation. Roblox and its marks belong to their respective owners. Live thumbnails come from Roblox.
