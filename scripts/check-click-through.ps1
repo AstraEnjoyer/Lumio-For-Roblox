@@ -1,5 +1,5 @@
 # Use only the isolated Windows runner. Exercise real desktop hit testing between
-# Lumio and a different process, without forwarding messages to either app.
+# Machy and a different process, without forwarding messages to either app.
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
     throw 'Requires a disposable GitHub-hosted Windows desktop.'
@@ -35,7 +35,7 @@ public class InputTarget : Form {
         do { Application.DoEvents(); System.Threading.Thread.Sleep(10); } while (clock.ElapsedMilliseconds < ms);
     }
     public void Check(string name) {
-        string title = "Lumio \u00b7 " + name;
+        string title = "Machy \u00b7 " + name;
         RectangleEdges body, bar;
         var controls = FindWindow(null, title + " controls");
         if (controls == IntPtr.Zero || !GetWindowRect(controls, out bar) ||
@@ -132,8 +132,8 @@ try {
 "Mouse":{"Enabled":true,"Desktop":{"X":580,"Y":60,"Pinned":true}}
 }}}
 '@)
-    $app = Start-Process -FilePath "$PSScriptRoot/../src/Lumio.Desktop/bin/Release/net10.0-windows10.0.19041.0/Lumio.exe" -PassThru
-    if (!$app.WaitForInputIdle(15000)) { throw 'Lumio failed to start' }
+    $app = Start-Process -FilePath "$PSScriptRoot/../src/Machy.Desktop/bin/Release/net10.0-windows10.0.19041.0/Machy.exe" -PassThru
+    if (!$app.WaitForInputIdle(15000)) { throw 'Machy failed to start' }
     Start-Sleep -Seconds 3
     $inputTarget = New-Object InputTarget
     $inputTarget.RunChecks()
