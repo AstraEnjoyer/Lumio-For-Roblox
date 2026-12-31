@@ -69,6 +69,21 @@ public class InputTarget : Form {
         if (downs != 1 || drags == 0 || ups != 1 || wheels != 120 || GetForegroundWindow() != Handle)
             throw new Exception(name + " did not pass down, drag, up and wheel with focus intact");
         Console.WriteLine(name + " passed mouse down, drag, up, wheel and focus. Toolbar accessible.");
+        if (name == "Mouse Motion") {
+            var grip = new Point(bar.Left + (bar.Right-bar.Left)/8,button.Y);
+            Cursor.Position = grip;
+            Pump(120);
+            if (WindowFromPoint(grip) != controls) throw new Exception("Grip is obstructed");
+            mouse_event(2,0,0,0,UIntPtr.Zero);
+            try { Pump(120); Cursor.Position = new Point(grip.X+32,grip.Y+24); Pump(200); }
+            finally { mouse_event(4,0,0,0,UIntPtr.Zero); }
+            Pump(250);
+            RectangleEdges moved;
+            if (!GetWindowRect(FindWindow(null,title),out moved) ||
+                moved.Left != body.Left+32 || moved.Top != body.Top+24)
+                throw new Exception("Dragging the grip did not move the meter with the pointer.");
+            Console.WriteLine("Toolbar grip moved the live mouse meter over the receiving window.");
+        }
     }
     public void RunChecks() {
         Show(); Activate(); Pump(500);

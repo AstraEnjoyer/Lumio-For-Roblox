@@ -55,19 +55,23 @@ internal sealed class MeterToolbar : Window
         remove.Click += (_, _) => model.SetMeter(meter.Kind, model.Meter(meter.Kind) with { Enabled = false });
         _grip.ContextMenu = new ContextMenu { Items = { remove } };
 
+        // Both borderless windows use physical desktop origins. Their local
+        // coordinates may be in different DPI scales at a monitor boundary.
+        PixelPoint ScreenPoint(PointerEventArgs e) => Position + PixelPoint.FromPoint(e.GetPosition(this), RenderScaling);
+
         _grip.PointerPressed += (_, e) =>
         {
             if (model.Meter(meter.Kind).Locked || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-            _start = this.PointToScreen(e.GetPosition(this));
+            _start = ScreenPoint(e);
             _barStart = Position;
-            _grab = owner.PointToClient(_start) - new Vector(WidgetWindow.Inset, WidgetWindow.Header);
+            _grab = (_start - owner.Position).ToPoint(owner.RenderScaling) - new Vector(WidgetWindow.Inset, WidgetWindow.Header);
             e.Pointer.Capture(_grip);
             e.Handled = true;
         };
         _grip.PointerMoved += (_, e) =>
         {
             if (_grab is not { } grab) return;
-            var cursor = this.PointToScreen(e.GetPosition(this));
+            var cursor = ScreenPoint(e);
             var delta = cursor - _start;
             if (!_drag.Active && Math.Abs(delta.X) < 3 && Math.Abs(delta.Y) < 3) return;
             _drag.Move(main, meter, cursor, grab, new(meter.Width, meter.Height));

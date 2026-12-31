@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -43,15 +44,22 @@ public sealed class MeterToolbarTests : Fixture
             main.Hide();
             var body = Assert.Single(main.Desktops.Windows);
             var meter = Assert.Single(body.GetVisualDescendants().OfType<MeterWidget>());
-            var bar = new MeterToolbar(body, meter, new Border { Child = new StackPanel() }) { Position = new(254,196) };
+            var canvas = Assert.IsType<Canvas>(body.Content);
+            var controls = Assert.Single(canvas.Children.OfType<Border>());
+            canvas.Children.Remove(controls);
+            var bar = new MeterToolbar(body, meter, controls) { Position = new(254,196) };
             bar.Show(body);
             bar.UpdateLayout();
             var origin = body.Position;
+            var grip = bar.GetVisualDescendants().OfType<Border>().Single(b => AutomationProperties.GetName(b) == "Move widget");
+            var start = grip.TranslatePoint(new Rect(grip.Bounds.Size).Center, bar)!.Value;
+            Assert.True(grip.IsEffectivelyVisible);
             void Drag()
             {
-                bar.MouseDown(new(14, 15), MouseButton.Left);
-                bar.MouseMove(new(34, 25), RawInputModifiers.LeftMouseButton);
-                bar.MouseUp(new(14, 15), MouseButton.Left);
+                bar.MouseDown(start, MouseButton.Left);
+                bar.MouseMove(start + new Vector(20, 10), RawInputModifiers.LeftMouseButton);
+                if (!model.Meter(MeterKind.Mouse).Locked) Assert.NotEqual(origin, body.Position);
+                bar.MouseUp(start, MouseButton.Left);
             }
             Drag();
             Assert.Equal(new PixelPoint(origin.X + 20, origin.Y + 10), body.Position);
