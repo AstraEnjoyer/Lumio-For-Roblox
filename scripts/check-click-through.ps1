@@ -83,6 +83,32 @@ public class InputTarget : Form {
                 moved.Left != body.Left+32 || moved.Top != body.Top+24)
                 throw new Exception("Dragging the grip did not move the meter with the pointer.");
             Console.WriteLine("Toolbar grip moved the live mouse meter over the receiving window.");
+
+            // Stack the meter below Keystrokes. Check the narrow hit region on
+            // the side, then drag the vertical grip back to the starting spot.
+            for (int i=0; i<2; i++) {
+                if (!GetWindowRect(controls, out bar)) throw new Exception("Missing toolbar");
+                int cx = (bar.Left+bar.Right)/2, cy = (bar.Top+bar.Bottom)/2;
+                var handle = i == 0 ? new Point(cx-51,cy) : new Point(cx,cy-51);
+                if (WindowFromPoint(handle) != controls) throw new Exception("Cannot reach the grip");
+                Cursor.Position = handle;
+                Pump(100);
+                mouse_event(2,0,0,0,UIntPtr.Zero);
+                try {
+                    Pump(100);
+                    Cursor.Position = i == 0 ? new Point(handle.X-252,handle.Y+111) : new Point(handle.X+220,handle.Y-135);
+                    Pump(150);
+                } finally { mouse_event(4,0,0,0,UIntPtr.Zero); }
+                Pump(500);
+                if (!GetWindowRect(controls, out bar)) throw new Exception("Lost toolbar after moving");
+                cx = (bar.Left+bar.Right)/2; cy = (bar.Top+bar.Bottom)/2;
+                bool vertical = WindowFromPoint(new Point(cx,cy+50)) == controls;
+                bool horizontal = WindowFromPoint(new Point(cx+50,cy)) == controls;
+                if (vertical != (i == 0) || horizontal != (i == 1) ||
+                    WindowFromPoint(new Point(cx+50,cy+50)) != Handle)
+                    throw new Exception("Unexpected toolbar hit region after rotating.");
+            }
+            Console.WriteLine("Side and top grips work. Empty corners pass through.");
         }
     }
     public void RunChecks() {
@@ -100,7 +126,7 @@ $inputTarget = $null
 $app = $null
 try {
     [IO.File]::WriteAllText($file, @'
-{"ReducedMotion":true,"ProfileDefaultsVersion":2,"Tools":{"Meters":{
+{"ReducedMotion":false,"PerformancePromptAnswered":true,"ProfileDefaultsVersion":2,"Tools":{"Meters":{
 "Performance":{"Enabled":true,"Desktop":{"X":40,"Y":60,"Pinned":true}},
 "Keystrokes":{"Enabled":true,"Desktop":{"X":340,"Y":60,"Pinned":true}},
 "Mouse":{"Enabled":true,"Desktop":{"X":580,"Y":60,"Pinned":true}}
