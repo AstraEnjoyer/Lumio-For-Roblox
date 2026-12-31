@@ -175,14 +175,15 @@
             <v:PreferencesPage Name="PreferencesView" IsVisible="{Binding Settings}"/>
             <v:ActivityPage IsVisible="{Binding Activity}"/>
             <StackPanel IsVisible="{Binding About}" Spacing="18">
-              <Border Classes="group" Padding="20">
-                <StackPanel Orientation="Horizontal" Spacing="16">
+              <Border Classes="group" Padding="24,12" Background="{DynamicResource Selected}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
                   <Image Source="/Assets/Machy.png" Width="64" Height="64" RenderOptions.BitmapInterpolationMode="HighQuality"/>
-                  <StackPanel Spacing="4" VerticalAlignment="Center">
+                  <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                     <TextBlock FontSize="26" FontWeight="Bold" Text="Machy"/>
                     <TextBlock Classes="sub" Text="{Binding MachyVersion}"/>
                   </StackPanel>
-                </StackPanel>
+                  <ContentControl Grid.Column="2" Classes="machi wave" Width="124" Height="144" AutomationProperties.Name="Machi waving"/>
+                </Grid>
               </Border>
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                 <TextBlock Classes="title" Text="An independent launcher for Roblox" TextWrapping="Wrap" VerticalAlignment="Center"/>
