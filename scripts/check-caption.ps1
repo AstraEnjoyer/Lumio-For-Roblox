@@ -1,4 +1,4 @@
-# Run on a clean Windows test desktop after building Lumio in Release.
+# Run on a clean Windows test desktop after building Machy in Release.
 $ErrorActionPreference = 'Stop'
 Add-Type @'
 using System;
@@ -60,16 +60,16 @@ public static class CaptionCheck {
     }
 }
 '@
-$app = Start-Process -FilePath "$PSScriptRoot/../src/Lumio.Desktop/bin/Release/net10.0-windows10.0.19041.0/Lumio.exe" -PassThru
+$app = Start-Process -FilePath "$PSScriptRoot/../src/Machy.Desktop/bin/Release/net10.0-windows10.0.19041.0/Machy.exe" -PassThru
 try {
     for ($i = 0; $i -lt 100; $i++) {
         $app.Refresh()
-        if ($app.HasExited) { throw "Lumio exited before opening a window." }
+        if ($app.HasExited) { throw "Machy exited before opening a window." }
         if ($app.MainWindowHandle -ne 0) { break }
         Start-Sleep -Milliseconds 200
     }
     $window = $app.MainWindowHandle
-    if ($window -eq 0) { throw "No Lumio window found." }
+    if ($window -eq 0) { throw "No Machy window found." }
     for ($i = 0; $i -lt 50 -and [CaptionCheck]::GetForegroundWindow() -ne $window; $i++) { Start-Sleep -Milliseconds 100 }
     if ([CaptionCheck]::GetForegroundWindow() -ne $window) { throw "Launcher did not receive foreground on startup." }
     Write-Host "Launcher received foreground on startup."

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Machy.Core/Machy.Core.csproj" />
+    <Project Path="src/Machy.Desktop/Machy.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Machy.Tests/Machy.Tests.csproj" />
+  </Folder>
+</Solution>
