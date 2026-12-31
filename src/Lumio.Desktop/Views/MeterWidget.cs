@@ -21,7 +21,7 @@ internal sealed class MeterWidget : Grid
     private readonly WidgetDrag _transfer = new();
     private Point? _drag, _mouse;
     private bool _pending;
-    private TimeSpan _last;
+    private int _generation;
 
     internal MeterWidget(MeterKind kind, bool sample, MeterDisplay? mirror = null)
     {
@@ -38,7 +38,11 @@ internal sealed class MeterWidget : Grid
         });
         Resize(false);
         if (sample) return;
-        DetachedFromVisualTree += (_, _) => { _pending = false; _last = default; };
+        DetachedFromVisualTree += (_, _) =>
+        {
+            // A transfer starts listening again on the new host after Restore.
+            if (Kind == MeterKind.Mouse) Listen(false);
+        };
         _timer.Tick += (_, _) => _display.ReadSystem();
         PointerPressed += (_, e) =>
         {
@@ -140,10 +144,12 @@ internal sealed class MeterWidget : Grid
         window.PropertyChanged += (_, e) =>
         {
             if (e.Property == Window.WindowStateProperty || e.Property == IsVisibleProperty) Sync();
+            // Avalonia raises Activated before updating IsActive. Switch input
+            // sources only once the property reflects the new focus.
+            if (e.Property == WindowBase.IsActiveProperty)
+                foreach (var item in widgets.Values) item.UpdateMovement();
         };
         window.FloatingLayer.SizeChanged += (_, _) => { foreach (var item in widgets.Values) item.Restore(); };
-        window.Deactivated += (_, _) => { foreach (var item in widgets.Values) item.UpdateMovement(); };
-        window.Activated += (_, _) => { foreach (var item in widgets.Values) item.UpdateMovement(); };
         window.Closed += (_, _) => { closed = true; model.PropertyChanged -= Changed; Sync(); };
     }
 
@@ -157,8 +163,8 @@ internal sealed class MeterWidget : Grid
             _window.TryGetPlatformHandle()?.HandleDescriptor == "HWND";
         if (external && _movement == null)
         {
-            _movement = new(Kind, _display, Track, ClearInput);
-            _movement.Start();
+            _movement = new(Kind, _display, MoveDot, ClearInput);
+            _movement.Start(_window!);
         }
         else if (!external && _movement != null)
         {
@@ -196,6 +202,8 @@ internal sealed class MeterWidget : Grid
     private void ClearInput()
     {
         _mouse = null;
+        _pending = false;
+        _generation++;
         _display.Clear();
     }
 
@@ -207,30 +215,38 @@ internal sealed class MeterWidget : Grid
         _display.Press(e.Key, down);
     }
 
-    private void Mouse(object? sender, PointerEventArgs e) => Track(e.GetPosition(_window));
-
-    private void Track(Point point)
+    private void Mouse(object? sender, PointerEventArgs e)
     {
-        if (_mouse == point) return;
-        if (_mouse is { } previous)
-        {
-            _display.Move((Vector)(point - previous), Model.ReducedMotion);
-            if (!_pending)
-            {
-                _pending = true;
-                TopLevel.GetTopLevel(this)?.RequestAnimationFrame(Return);
-            }
-        }
+        // Do not also track Avalonia pointer events over an inactive window.
+        if (_movement != null) return;
+        var point = e.GetPosition(_window);
+        if (_mouse is { } previous) MoveDot((Vector)(point - previous));
         _mouse = point;
     }
 
-    private void Return(TimeSpan now)
+    private void MoveDot(Vector delta)
     {
-        double dt = _last == default ? .016 : Math.Clamp((now - _last).TotalSeconds, .001, .05);
-        _last = now;
-        _pending = _listening && _display.Decay(dt);
-        if (_pending) TopLevel.GetTopLevel(this)?.RequestAnimationFrame(Return);
-        else _last = default;
+        if (delta == default) return;
+        _display.Move(delta, Model.ReducedMotion);
+        if (_pending || TopLevel.GetTopLevel(this) is not { } host) return;
+        StartReturn(host);
+    }
+
+    private void StartReturn(TopLevel host)
+    {
+        int generation = _generation;
+        TimeSpan last = default;
+        _pending = true;
+        host.RequestAnimationFrame(Return);
+        void Return(TimeSpan now)
+        {
+            // A frame queued before a focus change or transfer belongs to the old trail.
+            if (generation != _generation) return;
+            double dt = last == default ? .016 : Math.Clamp((now - last).TotalSeconds, .001, .05);
+            last = now;
+            _pending = _listening && _display.Decay(dt);
+            if (_pending) host.RequestAnimationFrame(Return);
+        }
     }
 
 }
