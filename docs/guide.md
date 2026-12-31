@@ -98,7 +98,7 @@ Choose **Widgets → Edit desktop HUD** or right-click a desktop grip and choose
 
 - Select **Add HUD** or **Search** to place a widget or select one already on the desktop. The editor uses previews. Selecting Music Player for desktop placement moves it out of the dock only when you save.
 - Drag to move, or use the arrow keys for small adjustments. **Shift** makes arrow steps larger. Hold **Alt** while dragging to bypass snapping. **Preferences** controls the grid, snapping and spacing guides. The grid also appears during ordinary dragging when enabled.
-- The same **HUD preferences** appear below all cards in **Widgets**. Changes there save immediately. In the editor they save with the layout. **Show only when Roblox is focused** hides desktop widgets and their controls while another app has focus. In-window widgets and the editor stay available.
+- The same **HUD preferences** open beside **Edit desktop HUD** at the top of **Widgets**. Changes there save immediately. In the editor they save with the layout. **Show only when Roblox is focused** hides desktop widgets and their controls while another app has focus. In-window widgets and the editor stay available.
 - Drag the lower-right handle or use **−** and **+** to change size. **Pin** keeps the widget above other windows after saving. To move a locked widget, unlock it in its settings first.
 - **Save layout** or **Ctrl+S** applies the draft and repositions toolbars around the saved widgets. **Cancel** or **Esc** discards it. Machy returns to its previous window or tray state. If a save fails, the editor keeps the draft open for another attempt.
 
