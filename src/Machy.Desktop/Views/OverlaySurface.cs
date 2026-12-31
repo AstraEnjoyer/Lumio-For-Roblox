@@ -27,6 +27,36 @@ internal static class OverlaySurface
         }
     }
 
+    internal static bool Native(Window window) => OperatingSystem.IsWindows() && Handle(window) != 0;
+
+    // WS_EX_NOACTIVATE keeps playback and toolbar clicks from taking focus
+    // away from the game. Only MakePassive turns on mouse transparency.
+    internal static void HideFromSwitcher(Window window)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        const uint toolWindow = 0x80, appWindow = 0x40000, noActivate = 0x08000000;
+        Win32Properties.AddWindowStylesCallback(window, (style, ex) =>
+            (style, (ex & ~appWindow) | toolWindow | noActivate));
+    }
+
+    internal static bool RobloxFocused()
+    {
+        var hwnd = GetForegroundWindow();
+        if (hwnd == 0 || GetWindowThreadProcessId(hwnd, out var pid) == 0) return false;
+        try
+        {
+            using var app = System.Diagnostics.Process.GetProcessById((int)pid);
+            return app.ProcessName.Equals("RobloxPlayerBeta", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return false;
+        }
+    }
+
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint pid);
+
     private static nint Handle(Window? window) =>
         window?.TryGetPlatformHandle() is { HandleDescriptor: "HWND" } handle ? handle.Handle : 0;
 

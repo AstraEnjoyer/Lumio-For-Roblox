@@ -63,18 +63,16 @@
           </Button>
         </StackPanel>
       </Border>
-      <Border Name="Library" Classes="hudBar" Width="326" Padding="12" IsVisible="False">
+      <Border Name="Library" Classes="hudBar" Width="386" Padding="12" IsVisible="False">
         <StackPanel Spacing="6">
           <TextBox Name="Query" Watermark="Search widgets" CornerRadius="17" AutomationProperties.Name="Find a widget"/>
-          <StackPanel Name="Results"/>
+          <ScrollViewer Name="Choices" MaxHeight="312" HorizontalScrollBarVisibility="Disabled"><StackPanel Name="Results" Spacing="4"/></ScrollViewer>
           <TextBlock Name="NoMatch" Classes="sub" Text="No matching widgets" Margin="12"/>
         </StackPanel>
       </Border>
       <Border Name="Preferences" Classes="hudBar" Padding="20,12" IsVisible="False" HorizontalAlignment="Center">
         <StackPanel Spacing="4">
-          <CheckBox Name="ShowGrid" Content="Show grid" IsChecked="True"/>
-          <CheckBox Name="Snap" Content="Snap to grid and guides" IsChecked="True"/>
-          <CheckBox Name="Spacing" Content="Match spacing" IsChecked="True"/>
+          <v:HudPreferences Name="Settings"/>
           <TextBlock Classes="sub" Text="Hold Alt to move freely" Margin="0,4,0,2"/>
         </StackPanel>
       </Border>

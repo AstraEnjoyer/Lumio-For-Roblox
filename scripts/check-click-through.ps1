@@ -19,6 +19,12 @@ public class InputTarget : Form {
     [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, int data, UIntPtr extra);
     [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern uint GetWindowLongW(IntPtr hwnd, int index);
+    static void CheckToolWindow(IntPtr hwnd) {
+        const uint toolWindow = 0x80, appWindow = 0x40000;
+        if ((GetWindowLongW(hwnd, -20) & (toolWindow | appWindow)) != toolWindow)
+            throw new Exception("Desktop overlay can appear in the Windows task switcher.");
+    }
     struct RectangleEdges { public int Left, Top, Right, Bottom; }
 
     int downs, ups, drags, wheels;
@@ -111,10 +117,13 @@ public class InputTarget : Form {
                     throw new Exception("Unexpected toolbar hit region after rotating.");
             }
             Console.WriteLine("Side and top grips work. Empty corners pass through.");
-            CheckHud(controls, title);
+            CheckToolWindow(controls);
+            CheckToolWindow(FindWindow(null, title));
+            CheckHud(controls, title, false);
+            CheckHud(controls, title, true);
         }
     }
-    void CheckHud(IntPtr controls, string title) {
+    void CheckHud(IntPtr controls, string title, bool save) {
         RectangleEdges bar, before, after;
         var meter = FindWindow(null, title);
         if (!GetWindowRect(controls, out bar) || !GetWindowRect(meter, out before))
@@ -129,7 +138,7 @@ public class InputTarget : Form {
             Pump(100);
             Cursor.Position = new Point(grip.X-40,grip.Y+50);
             Pump(700);
-            Cursor.Position = new Point(360,380);
+            Cursor.Position = save ? new Point(426,300) : new Point(360,380);
             Pump(150);
         } finally {
             mouse_event(4,0,0,0,UIntPtr.Zero);
@@ -146,6 +155,20 @@ public class InputTarget : Form {
         mouse_event(4,0,0,0,UIntPtr.Zero);
         Pump(150);
         if (GetForegroundWindow() != editor) throw new Exception("HUD did not take focus");
+        if (save) {
+            SendKeys.SendWait("^s");
+            Pump(950);
+            if (IsWindowVisible(editor) || !IsWindowVisible(controls) || !IsWindowVisible(meter) ||
+                !GetWindowRect(meter,out after) || !GetWindowRect(controls,out bar) ||
+                Math.Abs(after.Left - 354) > 16 || Math.Abs(after.Top - 192) > 16)
+                throw new Exception("HUD save did not apply the draft.");
+            int cx = (bar.Left+bar.Right)/2, cy = (bar.Top+bar.Bottom)/2;
+            if (WindowFromPoint(new Point(cx,cy-51)) != controls ||
+                WindowFromPoint(new Point(cx+50,cy)) == controls)
+                throw new Exception("Saved grip is not accessible beside Keystrokes.");
+            Console.WriteLine("HUD save moved the toolbar clear of Keystrokes. Overlay tool styles verified.");
+            return;
+        }
         SendKeys.SendWait("{ESC}");
         Pump(650);
         if (IsWindowVisible(editor) || !IsWindowVisible(controls) || !IsWindowVisible(meter) ||

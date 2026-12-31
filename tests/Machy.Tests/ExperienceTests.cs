@@ -9,6 +9,32 @@ namespace Machy.Tests;
 
 public sealed class ExperienceTests : Fixture
 {
+    [Fact]
+    public async Task WidgetWeatherRequiresCityAndUsesSelectedUnits()
+    {
+        var requests = new List<Uri>();
+        using var http = new HttpClient(new Responses(uri =>
+        {
+            requests.Add(uri);
+            if (uri.Query.Contains("Missing")) return "{}";
+            return uri.Host == "geocoding-api.open-meteo.com"
+                ? """{"results":[{"name":"New York","latitude":40.7,"longitude":-74.1}]}"""
+                : """{"current":{"temperature_2m":31.3,"weather_code":71}}""";
+        }));
+        async Task<string> Read(string city) =>
+            (await Desktop.Services.WidgetReadings.Weather(city, true, default, http)).Value;
+        Assert.Equal("Set a city", await Read(" "));
+        Assert.Empty(requests);
+        Assert.Equal("City not found", await Read("Missing"));
+        Assert.Single(requests);
+        Assert.Equal("31°F  Snow", await Read("New York & Co"));
+        Assert.Equal(3, requests.Count);
+        Assert.Contains("name=New%20York%20%26%20Co", requests[1].Query);
+        Assert.Equal("api.open-meteo.com", requests[2].Host);
+        Assert.Contains("latitude=40.7&longitude=-74.1", requests[2].Query);
+        Assert.Contains("temperature_unit=fahrenheit", requests[2].Query);
+    }
+
     private sealed class Responses(Func<Uri, string> reply, byte[]? image = null) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)

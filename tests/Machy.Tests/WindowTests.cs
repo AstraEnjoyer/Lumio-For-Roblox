@@ -559,7 +559,7 @@ public class WindowTests : Fixture
     public void WidgetsMatchTheMiniPlayerOnLightAndDarkSurfaces()
     {
         var rows = new StackPanel();
-        var window = new Window { Width = 1060, Height = 352, Content = rows };
+        var window = new Window { Width = 1880, Height = 352, Content = rows };
         foreach (var color in new[] { "#F4F5FA", "#191B25" })
         {
             var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal,
@@ -630,6 +630,83 @@ public class WindowTests : Fixture
     }
 
     [AvaloniaFact]
+    public async Task WidgetMotionCleansUpWhenReaddedDuringExit()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = false, MusicEnabled = false };
+        var window = new MainWindow(model);
+        window.Show();
+        try
+        {
+            model.SetMeter(MeterKind.Clock, new(Enabled: true));
+            var first = Assert.Single(window.FloatingLayer.Children.OfType<MeterWidget>());
+            Assert.True(Assert.IsType<ScaleTransform>(first.RenderTransform).ScaleX < 1);
+            first.FinishEntry();
+            model.SetMeter(MeterKind.Clock, new());
+            Assert.False(first.IsHitTestVisible);
+            model.SetMeter(MeterKind.Clock, new(Enabled: true));
+            var second = window.FloatingLayer.Children.OfType<MeterWidget>().Single(m => m.IsHitTestVisible);
+            for (int i = 0; i < 80 && (first.Parent != null || second.RenderTransform != null); i++)
+            {
+                await Task.Delay(20);
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+            }
+            Assert.Null(first.Parent);
+            Assert.Same(second, Assert.Single(window.FloatingLayer.Children.OfType<MeterWidget>()));
+            Assert.Equal(1, second.Opacity);
+            Assert.Null(second.RenderTransform);
+            Assert.Null(second.Effect);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void WidgetRemovalAndHudPreferencesAreSharedWithEditor()
+    {
+        var model = new MainViewModel(Store, PlayerService) { Page = Section.Widgets,
+            ReducedMotion = true, MusicEnabled = false };
+        var window = new MainWindow(model) { Width = 1180, Height = 840 };
+        window.Show();
+        try
+        {
+            Capture(window, "widgets-before");
+            ClickControl(window, "Add Performance");
+            Capture(window, "widgets-added");
+            ClickControl(window, "Remove Performance");
+            Assert.False(model.Meter(MeterKind.Performance).Enabled);
+            Assert.Empty(window.FloatingLayer.Children.OfType<MeterWidget>());
+
+            window.FindControl<ScrollViewer>("Scroll")!.ScrollToEnd();
+            Capture(window, "widgets-bottom");
+            static CheckBox FocusOption(Window host) => host.GetVisualDescendants().OfType<CheckBox>()
+                .Single(c => c.Content is "Show only when Roblox is focused");
+            ClickAt(window, FocusOption(window));
+            Assert.True(Store.Load().Tools.Hud.RobloxOnly);
+            window.Desktops.Edit();
+            var editor = Assert.Single(window.Desktops.Editor!.Editors);
+            Capture(editor, "widget-choices");
+            ClickControl(editor, "HUD preferences");
+            Capture(editor, "widget-options");
+            Assert.True(FocusOption(editor).IsChecked);
+            ClickAt(editor, FocusOption(editor));
+            Assert.True(Store.Load().Tools.Hud.RobloxOnly);
+            Click(editor, "Save layout");
+            Assert.False(Store.Load().Tools.Hud.RobloxOnly);
+            Assert.False(FocusOption(window).IsChecked);
+
+            model.SetMeter(MeterKind.Clock, new(Enabled: true, Scale: 125, Solid: true, AccentBorder: true));
+            var clock = Assert.Single(window.FloatingLayer.Children.OfType<MeterWidget>());
+            Assert.Equal(237.5, clock.Width);
+            model.SetMeter(MeterKind.Battery, new(Enabled: true));
+            model.SetMeter(MeterKind.Weather, new(Enabled: true));
+            Assert.Equal(3, window.FloatingLayer.Children.OfType<MeterWidget>().Count());
+            window.GetVisualDescendants().OfType<WidgetCatalog>().Single()
+                .Open(WidgetDefinition.All.Single(d => d.Kind == MeterKind.Weather));
+            Capture(window, "weather-settings");
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void GalleryAddsLiveMetersAndRestoresTheirSizes()
     {
         var model = new MainViewModel(Store, PlayerService) { Page = Section.Widgets, ThemeIndex = 1,
@@ -656,7 +733,9 @@ public class WindowTests : Fixture
             var start = keys.TranslatePoint(new Point(24,24), window)!.Value;
             window.MouseDown(start, MouseButton.Left);
             window.MouseMove(new Point(430,350), RawInputModifiers.LeftMouseButton);
+            Assert.True(window.DragGrid.IsVisible);
             window.MouseUp(new Point(430,350), MouseButton.Left);
+            Assert.False(window.DragGrid.IsVisible);
             Assert.InRange(model.Meter(MeterKind.Keystrokes).X,.3,.5);
             model.SetMeter(MeterKind.Keystrokes, model.Meter(MeterKind.Keystrokes) with { Large = true });
             Assert.Equal(206, keys.Width);
@@ -698,11 +777,11 @@ public class WindowTests : Fixture
             await WaitForEntrance(player);
             model.MusicLocked = true;
             var before = model.Music;
-            ClickControl(window, "Add Music Player");
+            ClickControl(window, "Reposition Music Player");
             Assert.Equal(before, model.Music);
             Assert.True(player.IsHitTestVisible);
             model.MusicLocked = false;
-            ClickControl(window, "Add Music Player");
+            ClickControl(window, "Reposition Music Player");
             Assert.False(player.IsHitTestVisible);
             Assert.InRange(Canvas.GetLeft(player), 360, 385);
             Assert.Equal((window.FloatingLayer.Bounds.Width - player.Width) / 2, Canvas.GetLeft(player), 2);
@@ -727,7 +806,7 @@ public class WindowTests : Fixture
             Assert.Equal(1, window.Pages.Opacity);
             Capture(window, "widgets-return");
             window.GetVisualDescendants().OfType<WidgetCatalog>().Single().Clock = clock;
-            ClickControl(window, "Add Music Player");
+            ClickControl(window, "Reposition Music Player");
             Assert.False(player.IsHitTestVisible);
             clock.Now += 500;
             for (int i = 0; i < 80 && !player.IsHitTestVisible; i++)

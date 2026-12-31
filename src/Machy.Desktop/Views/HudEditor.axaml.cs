@@ -37,6 +37,7 @@ public partial class HudEditor : Window
         Width = display.Size.Width;
         Height = display.Size.Height;
         Position = display.Area.Position;
+        Choices.MaxHeight = Math.Clamp(Height - 300, 105, 360);
         Brand.IsVisible = Width >= 580;
         Label.IsVisible = Width >= 585;
         Backdrop.Children.Add(_guides);
@@ -59,9 +60,7 @@ public partial class HudEditor : Window
             Commands.IsVisible = !Commands.IsVisible;
             Chevron.RenderTransform = new RotateTransform(Commands.IsVisible ? 180 : 0);
         };
-        ShowGrid.Click += (_, _) => { session.Grid = ShowGrid.IsChecked == true; session.Refresh(); };
-        Snap.Click += (_, _) => { session.Snap = Snap.IsChecked == true; session.Refresh(); };
-        Spacing.Click += (_, _) => { session.Spacing = Spacing.IsChecked == true; session.Refresh(); };
+        Settings.Changed += options => { session.Options = options; session.Refresh(); };
         Cancel.Click += (_, _) => session.Main.Desktops.EndEdit();
         Save.Click += (_, _) => session.Save();
         Smaller.Click += (_, _) => SizeStep(-1);
@@ -104,6 +103,7 @@ public partial class HudEditor : Window
         Preferences.IsVisible = false;
         Library.IsVisible = true;
         Query.Text = "";
+        Choices.Offset = default;
         Filter();
         OverlaySurface.Reveal(this, Library, _session.Main);
         if (focus) Query.Focus();
@@ -116,13 +116,19 @@ public partial class HudEditor : Window
         {
             var name = item.Definition.Title;
             if (!name.Contains(Query.Text?.Trim() ?? "", StringComparison.OrdinalIgnoreCase)) continue;
-            var row = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 8 };
+            var row = new Grid { ColumnDefinitions = new("108,*,Auto"), ColumnSpacing = 10 };
+            var preview = new Viewbox { Child = Preview(item), IsHitTestVisible = false, Margin = new(4) };
+            var tile = new Border { Height = 56, CornerRadius = new(13), Child = preview };
+            tile.Bind(Border.BackgroundProperty, this.GetResourceObservable("WidgetBar"));
+            row.Children.Add(tile);
             var status = new TextBlock { Text = item.Locked ? "Locked" : item.Position == null ? "Add" : "Select",
                 VerticalAlignment = VerticalAlignment.Center, FontSize = 12, Foreground = (IBrush)Resources["Accent"]! };
-            Grid.SetColumn(status, 1);
-            row.Children.Add(new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center });
+            Grid.SetColumn(status, 2);
+            var title = new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(title, 1);
+            row.Children.Add(title);
             row.Children.Add(status);
-            var button = new Button { Content = row, HorizontalAlignment = HorizontalAlignment.Stretch,
+            var button = new Button { Content = row, Height = 68, Padding = new(6), HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch, IsEnabled = !item.Locked || item.Position != null };
             button.Classes.Add("hud");
             AutomationProperties.SetName(button, name);
@@ -134,6 +140,15 @@ public partial class HudEditor : Window
             Results.Children.Add(button);
         }
         NoMatch.IsVisible = Results.Children.Count == 0;
+    }
+
+    private Control Preview(HudItem item)
+    {
+        var preview = item.Definition.Sample;
+        if (preview is MeterWidget sample) sample.Configure(_session.Model.Meter(sample.Kind) with { Large = item.Large });
+        if (preview is MusicPlayer music)
+            music.Configure(_session.Model.Music with { Enabled = true, HidePaused = false, Docked = false, Size = 100 }, true);
+        return preview;
     }
 
     private void Dismiss()
@@ -150,26 +165,22 @@ public partial class HudEditor : Window
 
     internal void Refresh()
     {
-        ShowGrid.IsChecked = _session.Grid;
-        Snap.IsChecked = _session.Snap;
-        Spacing.IsChecked = _session.Spacing;
-        Spacing.IsEnabled = _session.Snap;
+        Settings.Update(_session.Options);
         var current = _session.On(this).ToArray();
         foreach (var pair in _faces) pair.Value.IsVisible = current.Contains(pair.Key);
         foreach (var item in current)
         {
             if (!_faces.TryGetValue(item, out var box))
             {
-                var preview = item.Definition.Sample;
-                if (preview is MusicPlayer music)
-                    music.Configure(_session.Model.Music with { Enabled = true, HidePaused = false, Docked = false, Size = 100 }, true);
+                var preview = Preview(item);
                 _faces[item] = box = new Viewbox { Child = preview, Cursor = new(item.Locked ? StandardCursorType.No : StandardCursorType.SizeAll) };
                 AutomationProperties.SetName(box, item.Definition.Title);
                 Stage.Children.Add(box);
+                if (item.Changed) WidgetMotion.Transition(_session.Main, box, true);
             }
             box.IsVisible = true;
             box.ZIndex = item == _session.Selected ? 1 : 0;
-            if (box.Child is MeterWidget meter && meter.Width != item.Size.Width) meter.Resize(item.Large);
+            if (box.Child is MeterWidget meter && meter.Width != item.Size.Width) meter.Configure(_session.Model.Meter(meter.Kind) with { Large = item.Large });
             Place(box, Face(item));
         }
 
@@ -214,7 +225,7 @@ public partial class HudEditor : Window
         _session.Add(this, item);
         Activate();
         var center = new Vector(item.Size.Width / 2, item.Size.Height / 2);
-        Move(item, Display.Local(cursor) - center, _session.Snap);
+        Move(item, Display.Local(cursor) - center, _session.Options.Snap);
         _session.PendingPlacement = item;
     }
 
@@ -261,7 +272,7 @@ public partial class HudEditor : Window
         {
             var width = point.X - Face(item).X;
             if (item.Definition.Kind is { } kind)
-                item.Large = width > (MeterWidget.FaceSize(kind, true).Width + MeterWidget.FaceSize(kind, false).Width) / 2;
+                item.Large = width * 100 / _session.Model.Meter(kind).Scale > (MeterWidget.FaceSize(kind, true).Width + MeterWidget.FaceSize(kind, false).Width) / 2;
             else item.Percent = Math.Clamp((int)Math.Round(width * 100 / (_session.Model.Music.Expanded ? 320 : 366)), 80, 120);
             Move(item, Face(item).Position, false);
             return;
@@ -273,7 +284,7 @@ public partial class HudEditor : Window
             editor._x = editor._y = null;
             editor.Header.IsVisible = editor.Footer.IsVisible = false;
         }
-        target.Move(item, target.Display.Local(pixel) - _grab, _session.Snap && !e.KeyModifiers.HasFlag(KeyModifiers.Alt));
+        target.Move(item, target.Display.Local(pixel) - _grab, _session.Options.Snap && !e.KeyModifiers.HasFlag(KeyModifiers.Alt));
     }
 
     private void EndDrag()
@@ -294,9 +305,9 @@ public partial class HudEditor : Window
         {
             var others = _session.On(this).Where(i => i != item).Select(Face).ToArray();
             var x = HudDisplay.Snap(point.X, item.Size.Width, Display.Size.Width,
-                others.Select(r => (r.Left, r.Right)), _session.Spacing);
+                others.Select(r => (r.Left, r.Right)), _session.Options.Spacing);
             var y = HudDisplay.Snap(point.Y, item.Size.Height, Display.Size.Height,
-                others.Select(r => (r.Top, r.Bottom)), _session.Spacing);
+                others.Select(r => (r.Top, r.Bottom)), _session.Options.Spacing);
             point = new(x.Start, y.Start);
             _x = x.Guide;
             _y = y.Guide;
@@ -317,6 +328,12 @@ public partial class HudEditor : Window
 
     private void Keys(object? sender, KeyEventArgs e)
     {
+        if (e.Key == Key.S && e.KeyModifiers.HasFlag(KeyModifiers.Control) && _drag == null)
+        {
+            e.Handled = true;
+            _session.Save();
+            return;
+        }
         if (e.Key == Key.Escape)
         {
             e.Handled = true;
@@ -346,15 +363,7 @@ public partial class HudEditor : Window
         public override void Render(DrawingContext context)
         {
             var size = Bounds.Size;
-            if (editor._session.Grid)
-            {
-                using var fade = context.PushOpacity(.12);
-                var line = new Pen(Brushes.White);
-                for (int x = HudDisplay.GridStep; x < size.Width; x += HudDisplay.GridStep)
-                    context.DrawLine(line, new(x, 0), new(x, size.Height));
-                for (int y = HudDisplay.GridStep; y < size.Height; y += HudDisplay.GridStep)
-                    context.DrawLine(line, new(0, y), new(size.Width, y));
-            }
+            if (editor._session.Options.Grid) PlacementGrid.Draw(context, size, Brushes.White);
             var accent = new Pen((IBrush)editor.Resources["WidgetAccent"]!, 2);
             if (editor._x is double left) context.DrawLine(accent, new(left, 0), new(left, size.Height));
             if (editor._y is double top) context.DrawLine(accent, new(0, top), new(size.Width, top));

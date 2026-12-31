@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Machy.Core;
+using Machy.Desktop.Services;
 
 namespace Machy.Desktop.Views;
 
@@ -24,6 +25,8 @@ internal sealed class MeterDisplay(MeterKind kind, bool sample) : Control
     }
     private static readonly Typeface Font = new(new FontFamily("avares://Avalonia.Fonts.Inter/Assets#Inter"), FontStyle.Normal, FontWeight.SemiBold);
     internal bool Large;
+    internal double Scale = 1;
+    internal WidgetReading? Reading;
     private readonly HashSet<Key> _keys = [];
     private readonly Queue<(double cpu, double ram)> _history = new();
     private readonly List<Vector> _trail = [];
@@ -117,7 +120,8 @@ internal sealed class MeterDisplay(MeterKind kind, bool sample) : Control
     {
         if (Mirror != null) { Mirror.Render(c); return; }
         var accent = GetValue(AccentProperty);
-        double w = Bounds.Width, h = Bounds.Height;
+        using var scale = c.PushTransform(Matrix.CreateScale(Scale, Scale));
+        double w = Bounds.Width / Scale, h = Bounds.Height / Scale;
         if (w < 10 || h < 10) return;
         void Text(string value, double x, double y, int size, IBrush ink, bool center = false)
         {
@@ -125,7 +129,20 @@ internal sealed class MeterDisplay(MeterKind kind, bool sample) : Control
                 Font, size, ink);
             c.DrawText(label, new Point(center ? x - label.Width / 2 : x, y - label.Height / 2));
         }
-        if (kind == MeterKind.Performance)
+        if (kind is MeterKind.Clock or MeterKind.Battery or MeterKind.Weather)
+        {
+            var reading = Reading ?? kind switch
+            {
+                MeterKind.Clock => new WidgetReading("Local time", "14:32", "Friday, 12 April"),
+                MeterKind.Battery => new WidgetReading("Charging", "82%", "Plugged in"),
+                _ => new WidgetReading("Weather", "18°C  Clear", "Open-Meteo")
+            };
+            string Fit(string line, int max) => line.Length > max ? line[..(max - 1)] + "…" : line;
+            Text(Fit(reading.Caption, 21), 18, 20, 12, accent);
+            Text(reading.Value, 18, 48, kind == MeterKind.Clock ? 25 : 19, Brushes.White);
+            if (Large) Text(Fit(reading.Detail, 27), 18, 80, 13, Muted);
+        }
+        else if (kind == MeterKind.Performance)
         {
             void Stat(double x, string name, double amount, IBrush color)
             {

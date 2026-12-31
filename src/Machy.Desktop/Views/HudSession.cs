@@ -16,7 +16,7 @@ internal sealed class HudItem(WidgetDefinition definition, MainViewModel model)
         : model.Music.Enabled ? model.Music.Desktop : null;
     internal bool Large { get; set; } = definition.Kind is { } k && model.Meter(k).Large;
     internal int Percent { get; set; } = model.Music.Size;
-    internal Size Size => definition.Kind is { } m ? MeterWidget.FaceSize(m, Large)
+    internal Size Size => definition.Kind is { } m ? MeterWidget.FaceSize(m, Large) * (model.Meter(m).Scale / 100d)
         : (model.Music.Expanded ? new Size(320, 464) : new Size(366, 84)) * (Percent / 100d);
     internal bool Changed { get; set; }
 }
@@ -29,7 +29,7 @@ internal sealed class HudSession(MainWindow main, MainViewModel model)
     // Pointer capture belongs to the source HWND. Resume a Shift-drag on
     // whichever display receives the first move after minimizing Machy.
     internal HudItem? PendingPlacement;
-    internal bool Grid = true, Snap = true, Spacing = true;
+    internal HudOptions Options = model.Tools.Hud;
     internal MainWindow Main => main;
     internal MainViewModel Model => model;
     private readonly WindowState _state = main.WindowState;
@@ -106,7 +106,7 @@ internal sealed class HudSession(MainWindow main, MainViewModel model)
                 meters[kind] = model.Meter(kind) with { Enabled = true, Desktop = item.Position, Large = item.Large };
             else music = music with { Enabled = true, Desktop = item.Position, Size = item.Percent, Docked = false };
         }
-        if (Items.Any(i => i.Changed) && !model.SaveDesktopLayout(meters, music))
+        if ((Options != model.Tools.Hud || Items.Any(i => i.Changed)) && !model.SaveDesktopLayout(meters, music, Options))
         {
             foreach (var editor in Editors) editor.ShowError(model.Notice);
             return;

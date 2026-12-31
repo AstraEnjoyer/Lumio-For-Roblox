@@ -22,7 +22,7 @@ public sealed record WidgetDefinition(string Title, string Description,
     Action<MainViewModel, Point> Save, Func<MainWindow, Control?> Current)
 {
     public string DragLabel => $"Drag {Title}";
-    public string AddLabel => $"Add {Title}";
+    public string MoveLabel => $"Reposition {Title}";
     public string SettingsLabel => $"{Title} settings";
     public Control Sample => Preview();
     public MeterKind? Kind { get; init; }
@@ -31,11 +31,14 @@ public sealed record WidgetDefinition(string Title, string Description,
         MeterKind.Performance => "CPU   /   RAM",
         MeterKind.Keystrokes => "WASD",
         MeterKind.Mouse => "XY",
+        MeterKind.Clock => "LOCAL TIME",
+        MeterKind.Weather => "CURRENT WEATHER",
+        MeterKind.Battery => "POWER",
         _ => "MEDIA"
     };
     public double PreviewWidth => Kind switch
     {
-        MeterKind.Mouse => 136, MeterKind.Keystrokes => 198, MeterKind.Performance => 270, _ => 310
+        MeterKind.Mouse => 136, MeterKind.Keystrokes => 198, MeterKind.Performance => 270, null => 310, _ => 224
     };
 
     private static WidgetDefinition Meter(MeterKind kind, string title, string description) =>
@@ -44,7 +47,7 @@ public sealed record WidgetDefinition(string Title, string Description,
             m => m.Meter(kind) is { Enabled: true, Desktop: null } o ? new Point(o.X, o.Y) : null,
             m => m.Meter(kind).Locked,
             (m, p) => m.SetMeter(kind, m.Meter(kind) with { Enabled = true, Desktop = null, X = p.X, Y = p.Y }),
-            w => w.FloatingLayer.Children.OfType<MeterWidget>().FirstOrDefault(c => c.Kind == kind && !c.Sample))
+            w => w.FloatingLayer.Children.OfType<MeterWidget>().FirstOrDefault(c => c.Kind == kind && !c.Sample && c.IsHitTestVisible))
         { Kind = kind };
 
     internal static readonly WidgetDefinition[] All =
@@ -66,7 +69,10 @@ public sealed record WidgetDefinition(string Title, string Description,
             w => w.FloatingLayer.Children.OfType<MusicPlayer>().FirstOrDefault(c => c.IsVisible && c.IsHitTestVisible)),
         Meter(MeterKind.Performance, "Performance", "Windows processor and memory"),
         Meter(MeterKind.Keystrokes, "Keystrokes", "Movement keys and space"),
-        Meter(MeterKind.Mouse, "Mouse Motion", "Pointer direction and speed")
+        Meter(MeterKind.Mouse, "Mouse Motion", "Pointer direction and speed"),
+        Meter(MeterKind.Clock, "Clock", "Local time and date"),
+        Meter(MeterKind.Battery, "Battery", "Device charge and power"),
+        Meter(MeterKind.Weather, "Weather", "Current weather by city")
     ];
 }
 
@@ -110,6 +116,14 @@ public partial class WidgetCatalog : UserControl
     {
         InitializeComponent();
         Cards.ItemsSource = WidgetDefinition.All;
+        MainViewModel? attached = null;
+        Settings.Changed += options => { Model.SetHud(options); Settings.Update(Model.Tools.Hud); };
+        AttachedToVisualTree += (_, _) =>
+        {
+            attached = Model;
+            attached.PropertyChanged += SyncCatalog;
+            Settings.Update(Model.Tools.Hud);
+        };
         Cards.SizeChanged += (_, _) =>
         {
             if (Cards.ItemsPanelRoot is Avalonia.Controls.Primitives.UniformGrid grid)
@@ -129,12 +143,51 @@ public partial class WidgetCatalog : UserControl
         };
         DetachedFromVisualTree += (_, _) =>
         {
+            if (attached != null) attached.PropertyChanged -= SyncCatalog;
+            attached = null;
             Cancel();
             _wallpaperVersion++;
             foreach (var sky in this.GetVisualDescendants().OfType<WidgetSky>()) sky.Wallpaper = null;
             _paper?.Dispose();
             _paper = null;
         };
+    }
+
+    private void SyncCatalog(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(Model.Tools)) return;
+        Settings.Update(Model.Tools.Hud);
+        foreach (var row in Cards.GetVisualDescendants().OfType<StackPanel>().Where(p => p.Classes.Contains("actions")))
+            SyncActions(row);
+    }
+
+    private void ActionsLoaded(object? sender, RoutedEventArgs e) => SyncActions((StackPanel)sender!);
+
+    private bool Enabled(WidgetDefinition entry) =>
+        entry.Kind is { } kind ? Model.Meter(kind).Enabled : Model.MusicEnabled;
+
+    private void SyncActions(StackPanel row)
+    {
+        var entry = (WidgetDefinition)row.DataContext!;
+        var active = Enabled(entry);
+        row.Children[0].IsVisible = active;
+        var button = (Button)row.Children[1];
+        var glyph = (Glyph)button.Content!;
+        var label = $"{(active ? "Remove" : "Add")} {entry.Title}";
+        Avalonia.Automation.AutomationProperties.SetName(button, label);
+        ToolTip.SetTip(button, label);
+        glyph.Kind = active ? "Dash" : "Plus";
+        button.Classes.Set("remove", active);
+    }
+
+    private void ToggleWidget(object? sender, RoutedEventArgs e)
+    {
+        var entry = (WidgetDefinition)((Button)sender!).DataContext!;
+        if (!Enabled(entry)) { Add(sender, e); return; }
+        Cancel();
+        if (entry.Kind is { } kind) Model.SetMeter(kind, Model.Meter(kind) with { Enabled = false });
+        else Model.MusicEnabled = false;
+        if (!Enabled(entry)) Feedback.Text = $"{entry.Title} removed.";
     }
 
     private int _wallpaperVersion;
@@ -208,7 +261,7 @@ public partial class WidgetCatalog : UserControl
         else
         {
             _sample = entry.Preview();
-            if (_sample is MeterWidget meter) meter.Resize(Model.Meter(meter.Kind).Large);
+            if (_sample is MeterWidget meter) meter.Configure(Model.Meter(meter.Kind));
             Window.FloatingLayer.Children.Add(_sample);
         }
         _sample.IsHitTestVisible = false;
@@ -260,10 +313,34 @@ public partial class WidgetCatalog : UserControl
         var entry = _entry!;
         Cancel();
         entry.Save(Model, fraction);
+        // The flying sample already entered at the center. Keep its landing seamless.
+        if (entry.Current(Window) is MeterWidget meter) meter.FinishEntry();
         if (entry.Position(Model) == fraction)
             Feedback.Text = entry.Current(Window) == null
                 ? $"{entry.Title} added. {entry.IdleMessage}"
                 : $"{entry.Title} placed.";
+    }
+
+    private Point ClearLanding(Point target)
+    {
+        var room = Travel;
+        var at = WidgetLayout.Position(room, target);
+        var size = SampleSize;
+        var avoid = new List<Rect>();
+        foreach (var item in Window.FloatingLayer.Children.OfType<Control>())
+            if (item != _sample && item.IsVisible && item.IsHitTestVisible)
+                avoid.Add(item.Bounds.Inflate(8));
+        // Leave the add and remove buttons accessible after automatic placement.
+        foreach (var row in Cards.GetVisualDescendants().OfType<StackPanel>().Where(p => p.Classes.Contains("actions")))
+            if (row.TranslatePoint(default, Window.FloatingLayer) is { } pos)
+                avoid.Add(new Rect(pos, row.Bounds.Size).Inflate(10));
+        if (avoid.All(r => !r.Intersects(new Rect(at, size)))) return target;
+        var candidates = avoid.SelectMany(r => new[] { r.Top - size.Height, r.Bottom })
+            .Where(y => y >= Math.Max(room.Top, Window.TopBar.Bounds.Height) && y <= room.Bottom)
+            .Select(y => new Point(at.X, y)).OrderBy(p => Math.Abs(p.Y - at.Y));
+        foreach (var next in candidates)
+            if (avoid.All(r => !r.Intersects(new Rect(next, size)))) return WidgetLayout.Relative(room, next);
+        return target;
     }
 
     private void Add(object? sender, RoutedEventArgs e)
@@ -277,9 +354,15 @@ public partial class WidgetCatalog : UserControl
         // Manual dragging still has access to the whole canvas.
         if (target.X == 0) target = new Point(Math.Min(.4, (Window.Sidebar.Bounds.Right + 8) / Travel.Width), .5);
         if (target.Y == 0) target = new Point(.5, Math.Min(.4, Window.TopBar.Bounds.Height / Travel.Height));
+        if (_sample is MeterWidget) target = ClearLanding(target);
         if (Model.ReducedMotion) { Finish(target); return; }
         int generation = _generation;
         var start = Clock.GetTimestamp();
+        if (!_live && _sample is MeterWidget meter)
+        {
+            WidgetMotion.Transition(Window, meter, true);
+            meter.IsHitTestVisible = false;
+        }
         Point center = new(.5, .5);
         Position(center);
         Window.RequestAnimationFrame(Animate);

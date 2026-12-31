@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Threading;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -17,12 +18,28 @@ internal sealed class DesktopWidgets
     private readonly Dictionary<Control, WidgetWindow> _windows = new();
     internal IEnumerable<WidgetWindow> Windows => _windows.Values;
 
+    private readonly DispatcherTimer _focus = new() { Interval = TimeSpan.FromMilliseconds(180) };
+    private bool _allowDesktop = true;
+    internal bool ShowDesktop => Editor == null && _allowDesktop;
+
+    private void CheckFocus()
+    {
+        bool watch = _model.Tools.Hud.RobloxOnly && OperatingSystem.IsWindows() && _windows.Count != 0 && Editor == null;
+        if (_focus.IsEnabled != watch) _focus.IsEnabled = watch;
+        bool visible = !watch || OverlaySurface.RobloxFocused();
+        if (_allowDesktop == visible) return;
+        _allowDesktop = visible;
+        foreach (var widget in Windows) widget.RefreshVisibility();
+        ArrangeBars();
+    }
+
     internal HudSession? Editor { get; private set; }
 
     internal void Edit()
     {
         if (Editor != null) return;
         Editor = new HudSession(_main, _model);
+        _focus.Stop();
         Editor.Start();
     }
 
@@ -32,16 +49,27 @@ internal sealed class DesktopWidgets
         Editor = null;
         session.Close(restore);
         if (!restore) return;
+        CheckFocus();
         foreach (var widget in Windows) widget.RefreshVisibility();
         ArrangeBars();
+        // HWNDs can get their final DPI and position only after being shown again.
+        Dispatcher.UIThread.Post(ArrangeBars, DispatcherPriority.Loaded);
     }
 
     internal DesktopWidgets(MainWindow main, MainViewModel model)
     {
         _main = main;
         _model = model;
+        _focus.Tick += (_, _) => CheckFocus();
+        model.PropertyChanged += Changed;
+        void Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(model.Tools)) CheckFocus();
+        }
         main.Closed += (_, _) =>
         {
+            model.PropertyChanged -= Changed;
+            _focus.Stop();
             EndEdit(false);
             foreach (var widget in _windows.Keys.ToArray()) Remove(widget);
         };
@@ -65,6 +93,7 @@ internal sealed class DesktopWidgets
         if (_windows.Remove(widget, out var desktop))
         {
             desktop.DisposeWindow();
+            if (_windows.Count == 0) _focus.Stop();
             ArrangeBars();
         }
     }
@@ -102,6 +131,7 @@ internal sealed class DesktopWidgets
                     ?.Open(WidgetDefinition.All.Single(w => w.Kind == kind));
             });
             _windows.Add(widget, desktop);
+            CheckFocus();
         }
         desktop.Apply(position);
     }
@@ -130,6 +160,7 @@ internal sealed class WidgetWindow : Window
     internal WidgetWindow(MainWindow main, Control widget, MeterKind? kind, Action settings)
     {
         Main = main;
+        OverlaySurface.HideFromSwitcher(this);
         WidgetGlass.CopyPalette(main, this);
         _widget = widget;
         Title = "Machy · " + WidgetDefinition.All.Single(w => w.Kind == kind).Title;
@@ -190,16 +221,18 @@ internal sealed class WidgetWindow : Window
         Canvas.SetTop(_toolbar, 6);
         Opened += (_, _) =>
         {
-            if (widget is MeterWidget meter && ControlsWindow == null && OverlaySurface.MakePassive(this))
+            if (ControlsWindow == null && (widget is MusicPlayer && OverlaySurface.Native(this) ||
+                widget is MeterWidget && OverlaySurface.MakePassive(this)))
             {
                 ((Canvas)Content!).Children.Remove(_toolbar);
-                ControlsWindow = new MeterToolbar(this, meter, _toolbar) { Topmost = Topmost };
-                ControlsWindow.SetLocked(((MainViewModel)DataContext!).Meter(meter.Kind).Locked);
+                ControlsWindow = new MeterToolbar(this, widget, _toolbar) { Topmost = Topmost };
+                ControlsWindow.SetLocked(_widget is MeterWidget m ? ((MainViewModel)DataContext!).Meter(m.Kind).Locked : ((MainViewModel)DataContext!).MusicLocked);
                 Main.Desktops.ArrangeBars();
                 ControlsWindow.Show(this);
             }
             Shape();
-            OverlaySurface.Reveal(this, (Control)Content!, Main);
+            if (widget is MeterWidget { IsHitTestVisible: true } meter) WidgetMotion.Transition(Main, meter, true);
+            else OverlaySurface.Reveal(this, (Control)Content!, Main);
         };
         ScalingChanged += (_, _) => { Shape(); Main.Desktops.ArrangeBars(); };
         widget.PropertyChanged += WidgetChanged;
@@ -237,10 +270,10 @@ internal sealed class WidgetWindow : Window
     {
         _position = position;
         Topmost = position.Pinned;
-        if (ControlsWindow != null && _widget is MeterWidget meter)
+        if (ControlsWindow != null)
         {
             ControlsWindow.Topmost = Topmost;
-            ControlsWindow.SetLocked(((MainViewModel)DataContext!).Meter(meter.Kind).Locked);
+            ControlsWindow.SetLocked(_widget is MeterWidget m ? ((MainViewModel)DataContext!).Meter(m.Kind).Locked : ((MainViewModel)DataContext!).MusicLocked);
         }
         _pin.Background = Topmost ? (IBrush)Resources["WidgetPin"]! : Brushes.Transparent;
         AutomationProperties.SetHelpText(_pin, Topmost ? "On" : "Off");
@@ -256,7 +289,9 @@ internal sealed class WidgetWindow : Window
 
     internal void RefreshVisibility()
     {
-        bool visible = _widget.IsVisible && Main.Desktops.Editor == null;
+        if (_position == null || _closing) return;
+        bool visible = _widget.IsVisible && Main.Desktops.ShowDesktop;
+        if (_widget is MeterWidget meter) meter.Listen(visible && meter.IsHitTestVisible);
         if (visible && !IsVisible) Show();
         else if (!visible && IsVisible) Hide();
         if (ControlsWindow is { } bar && bar.IsVisible != visible)
@@ -265,6 +300,8 @@ internal sealed class WidgetWindow : Window
             else bar.Hide();
         }
     }
+
+    internal Size BodySize => _size;
 
     internal void RestorePosition() => Fit(_size);
 

@@ -47,7 +47,7 @@ internal sealed class MusicHost(MainWindow window, MainViewModel model, Func<IMe
     {
         if (!_opened || !model.Music.Enabled || model.Music.Desktop == null && (!window.IsVisible || window.WindowState == WindowState.Minimized))
         {
-            Stop();
+            Stop(animate: _opened && !model.Music.Enabled && !model.ReducedMotion);
             return;
         }
         if (_player != null) Mount();
@@ -126,13 +126,18 @@ internal sealed class MusicHost(MainWindow window, MainViewModel model, Func<IMe
         if (source == _source) model.Notice = "The media app couldn't perform this action.";
     }
 
-    private void Stop()
+    private void Stop(bool animate = false)
     {
         _watch?.Cancel();
         _watch?.Dispose();
         _watch = null;
         _source = null;
-        Clear();
+        _gap.Stop();
+        if (animate && _player is { IsVisible: true } && TopLevel.GetTopLevel(_player) is Window { IsVisible: true })
+        {
+            if (!_player.Dismissing) _player.Dismiss(Clear);
+        }
+        else Clear();
     }
 
     private void Clear()

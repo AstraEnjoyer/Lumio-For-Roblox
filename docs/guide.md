@@ -76,7 +76,7 @@ Open **Statistics** to review your current session, daily playtime and activity 
 
 ## Widgets
 
-Open **Widgets** in the sidebar. Drag a preview into place or select the blue **+** to move it from the center to a free side of the window. With Reduce motion on, placement is immediate. Adding an existing widget repositions it. Unlock its position before moving it.
+Open **Widgets** in the sidebar. Drag a preview into place or select the blue **+** to move it from the center to a free side of the window. With Reduce motion on, placement is immediate. For an active widget, use the red **−** to remove it or the arrow to reposition it. Adding and removing widgets uses a short scale and blur effect that follows your motion settings. Unlock its position before moving it.
 
 Select **Music Player** below its preview to adjust the same controls as **Settings → Music Player**. If nothing is playing, Machy remembers the placement for the next Windows media session.
 
@@ -86,20 +86,27 @@ The gallery adapts to one or two columns. It uses a local copy of your Windows w
 - **Keystrokes** lights up W, A, S, D and Space while held. Large adds left Shift. Machy text boxes are excluded.
 - **Mouse Motion** shows pointer movement. Its trail fades back to the center. Reduce motion hides the trail.
 
+- **Clock** uses local time. Choose 12-hour or 24-hour time. Large adds the date.
+- **Battery** reads Windows power status every 30 seconds. Large adds an estimate when Windows provides one. Desktops without a battery show **No battery**.
+- **Weather** requires a city. Select **Weather**, enter a city and choose **Set**. While the widget is active, Machy sends the saved city to [Open-Meteo geocoding](https://open-meteo.com/en/docs/geocoding-api) and uses the first match’s coordinates for current conditions. Clear the field and choose **Set** to stop requests. Choose Celsius or Fahrenheit. Updates are about 20 minutes apart. Weather data by [Open-Meteo](https://open-meteo.com/) and location data by [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+For all meters, **Widget scale** adjusts size from 75% to 150% independently of the **Large size** layout. **Solid background** and **Accent border** improve contrast. Music Player has its own size and cover tint controls.
+
 ### Desktop HUD editor
 
 Choose **Widgets → Edit desktop HUD** or right-click a desktop grip and choose **Edit desktop HUD**. You can also open the editor from the tray. Hold **Shift** while dragging a gallery preview or a meter grip to start editing with that widget selected. Ordinary dragging still works.
 
 - Select **Add HUD** or **Search** to place a widget or select one already on the desktop. The editor uses previews. Selecting Music Player for desktop placement moves it out of the dock only when you save.
-- Drag to move, or use the arrow keys for small adjustments. **Shift** makes arrow steps larger. Hold **Alt** while dragging to bypass snapping. **Preferences** controls the grid, snapping and spacing guides for this session.
+- Drag to move, or use the arrow keys for small adjustments. **Shift** makes arrow steps larger. Hold **Alt** while dragging to bypass snapping. **Preferences** controls the grid, snapping and spacing guides. The grid also appears during ordinary dragging when enabled.
+- The same **HUD preferences** appear below all cards in **Widgets**. Changes there save immediately. In the editor they save with the layout. **Show only when Roblox is focused** hides desktop widgets and their controls while another app has focus. In-window widgets and the editor stay available.
 - Drag the lower-right handle or use **−** and **+** to change size. **Pin** keeps the widget above other windows after saving. To move a locked widget, unlock it in its settings first.
-- **Save layout** applies the draft together. **Cancel** or **Esc** discards it. Machy returns to its previous window or tray state. If a save fails, the editor keeps the draft open for another attempt.
+- **Save layout** or **Ctrl+S** applies the draft and repositions toolbars around the saved widgets. **Cancel** or **Esc** discards it. Machy returns to its previous window or tray state. If a save fails, the editor keeps the draft open for another attempt.
 
 ### Desktop widgets
 
-With Machy in a restored window, drag a card preview or a placed widget beyond the window edge and release. Drag it back into Machy to bring it inside. You can also select **+** in the gallery to bring an unlocked widget back. Desktop positions and pin settings survive a restart. If you disconnect a display, Machy fits the widget to an available work area.
+With Machy in a restored window, drag a card preview or a placed widget beyond the window edge and release. Drag it back into Machy to bring it inside. You can also select the reposition arrow in the gallery to bring an unlocked widget back. Desktop positions and pin settings survive a restart. If you disconnect a display, Machy fits the widget to an available work area.
 
-On Windows, clicks, wheel scrolling and drags pass through the desktop bodies of **Mouse Motion**, **Keystrokes** and **Performance** to the app underneath. Drag the six-dot grip on a toolbar to move its widget or bring it back inside Machy. Right-click the grip to remove the widget. If the grip is dimmed, unlock the position in widget settings. When another widget covers the space above a meter, its toolbar turns vertically beside it and returns to the top when the space clears. The brief blur follows your motion blur setting. Reduce motion and Performance mode make the change instant. The Music Player stays interactive, including its controls, seek bar and drag gestures.
+On Windows, clicks, wheel scrolling and drags pass through the desktop bodies of **Mouse Motion**, **Keystrokes**, **Performance**, **Clock**, **Battery** and **Weather** to the app underneath. Drag the six-dot grip on a toolbar to move its widget or bring it back inside Machy. Right-click the grip to remove the widget. If the grip is dimmed, unlock the position in widget settings. When another widget covers the space above a meter, its toolbar turns vertically beside it and returns to the top when the space clears. The brief blur follows your motion blur setting. Reduce motion and Performance mode make the change instant. The Music Player stays interactive, including its controls, seek bar and drag gestures.
 
 The three toolbar buttons open Machy, open that widget’s settings, and toggle **Always on top**. The theme accent highlights the pin when enabled. Desktop widgets stay active when you minimize Machy or send it to the tray. Quit Machy to close them all.
 
@@ -107,7 +114,7 @@ Input displays normally use Machy window events. When another app has focus, pla
 
 On Windows, Mouse Motion uses Raw Input to show physical mouse movement when a game hides or recenters the cursor. In menus, the dot follows the moving pointer. Devices that report only absolute positions and systems where Raw Input is unavailable rely on cursor movement, so a locked cursor can still leave the dot centered.
 
-Each overlay is a separate Windows window. Machy does not inject anything into Roblox. Use windowed or borderless mode if exclusive fullscreen covers the widgets.
+Desktop widgets and controls stay out of **Alt+Tab**. See [OneClient HUD research](oneclient-hud.md) for the design references. Machy does not inject anything into Roblox. Use windowed or borderless mode if exclusive fullscreen covers the widgets.
 
 ## Music Player
 

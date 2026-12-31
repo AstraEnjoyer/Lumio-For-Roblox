@@ -1,6 +1,16 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:v="using:Machy.Desktop.Views" xmlns:vm="using:Machy.Desktop.ViewModels"
              x:Class="Machy.Desktop.Views.WidgetCatalog" x:DataType="vm:MainViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.toggleWidget">
+      <Setter Property="Background" Value="{DynamicResource SolidAccent}"/>
+      <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/>
+    </Style>
+    <Style Selector="Button.toggleWidget.remove">
+      <Setter Property="Background" Value="#C73142"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+  </UserControl.Styles>
   <Grid>
     <StackPanel Name="Library" Spacing="16">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -42,16 +52,28 @@
                       <TextBlock Text="{Binding Description}" Classes="sub" FontSize="13"/>
                     </StackPanel>
                   </Button>
-                  <Button Grid.Column="1" Width="38" Height="38" BorderThickness="0" Padding="0" CornerRadius="19" Background="{DynamicResource SolidAccent}"
-                          VerticalAlignment="Center" Click="Add" AutomationProperties.Name="{Binding AddLabel}">
-                    <v:Glyph Kind="Plus" Foreground="{DynamicResource OnAccent}"/>
-                  </Button>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Classes="actions" Spacing="4" Loaded="ActionsLoaded">
+                    <Button Width="32" Height="32" Padding="0" CornerRadius="16" Click="Add" BorderThickness="0"
+                            ToolTip.Tip="Place on a free side in Machy" AutomationProperties.Name="{Binding MoveLabel}">
+                      <v:Glyph Kind="Arrow" Width="16" Height="16"/>
+                    </Button>
+                    <Button Width="38" Height="38" BorderThickness="0" Padding="0" CornerRadius="19"
+                            Classes="toggleWidget" Click="ToggleWidget">
+                      <v:Glyph Kind="Plus"/>
+                    </Button>
+                  </StackPanel>
                 </Grid>
               </StackPanel>
             </Border>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      <Border Classes="group" Padding="20">
+        <StackPanel Spacing="10">
+          <TextBlock Text="HUD preferences" FontSize="17" FontWeight="SemiBold"/>
+          <v:HudPreferences Name="Settings"/>
+        </StackPanel>
+      </Border>
       <TextBlock Name="Feedback" Classes="sub" TextWrapping="Wrap"/>
     </StackPanel>
     <StackPanel Name="Page" Spacing="16" IsVisible="False">

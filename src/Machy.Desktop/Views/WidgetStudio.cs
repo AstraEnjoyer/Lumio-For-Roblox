@@ -70,6 +70,31 @@ internal sealed class WidgetStudio : Panel
                 on => model.SetMeter(kind, Read() with { Large = on }), new(.91, .64));
             Toggle("Lock position", "Panel", () => Read().Locked,
                 on => model.SetMeter(kind, Read() with { Locked = on }), new(.22,.9));
+            Slider("Widget scale", "Sliders", 75, 150, () => Read().Scale,
+                value => model.SetMeter(kind, Read() with { Scale = (int)value }), new(.85,.85));
+            Toggle("Solid background", "Layers", () => Read().Solid,
+                on => model.SetMeter(kind, Read() with { Solid = on }), new(.08,.62));
+            Toggle("Accent border", "Star", () => Read().AccentBorder,
+                on => model.SetMeter(kind, Read() with { AccentBorder = on }), new(.92,.27));
+            if (kind == MeterKind.Clock)
+                Toggle("12-hour time", "History", () => Read().TwelveHour,
+                    on => model.SetMeter(kind, Read() with { TwelveHour = on }), new(.22,.18));
+            if (kind == MeterKind.Weather)
+            {
+                var city = new TextBox { Text = Read().City, MaxLength = 80, Watermark = "City", MinWidth = 70 };
+                AutomationProperties.SetName(city, "Weather city");
+                var save = new Button { Content = "Set", Padding = new(9, 6) };
+                save.Click += (_, _) => model.SetMeter(kind, Read() with { City = city.Text?.Trim() ?? "" });
+                var form = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 4 };
+                Grid.SetColumn(save, 1);
+                form.Children.Add(city);
+                form.Children.Add(save);
+                var content = new StackPanel { Spacing = 2, Children =
+                    { new TextBlock { Text = "City sent to Open-Meteo", FontSize = 11 }, form } };
+                Card("", "Globe", content, new(.12,.23));
+                Toggle("Fahrenheit", "Sun", () => Read().Fahrenheit,
+                    on => model.SetMeter(kind, Read() with { Fahrenheit = on }), new(.9,.62));
+            }
         }
         else
         {
@@ -126,7 +151,7 @@ internal sealed class WidgetStudio : Panel
             if (_sample is MeterWidget meter)
             {
                 var options = _model.Meter(meter.Kind);
-                meter.Resize(options.Large);
+                meter.Configure(options);
                 enabled = options.Enabled;
                 locked = options.Locked;
             }
@@ -176,6 +201,12 @@ internal sealed class WidgetStudio : Panel
             if (e.Property == Scrubber.SettingProperty && !_updating) write(slider.Setting);
             if (e.Property != Scrubber.ValueProperty) return;
             percent.Text = $"{slider.Value:0}%";
+            if (_sample is MeterWidget meter)
+            {
+                meter.Configure(_model.Meter(meter.Kind) with { Scale = (int)slider.Value });
+                InvalidateMeasure();
+                return;
+            }
             Refresh(false, low == 0 ? _model.Music with { Tint = (int)slider.Value } :
                 _model.Music with { Size = (int)slider.Value });
         };
