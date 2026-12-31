@@ -65,6 +65,7 @@ public partial class MainWindow
         if (_tray != null) return;
         var menu = new NativeMenu();
         Add("Open Machy", ShowWindow);
+        Add("Edit desktop HUD", Desktops.Edit);
         Add("Quick Play", () => Go(Section.QuickPlay));
         Add("Profiles", () => Go(Section.Profiles));
         Add("Reopen last game", () =>
@@ -89,6 +90,7 @@ public partial class MainWindow
     internal void ShowWindow()
     {
         if (_lifetime.IsCancellationRequested) return;
+        Desktops.EndEdit();
         if (!IsVisible)
         {
             Show();

@@ -67,7 +67,9 @@ internal sealed class MeterToolbar : Window
         _row.Children.Insert(0, _grip);
         var remove = new MenuItem { Header = "Remove widget" };
         remove.Click += (_, _) => model.SetMeter(meter.Kind, model.Meter(meter.Kind) with { Enabled = false });
-        _grip.ContextMenu = new ContextMenu { Items = { remove } };
+        var edit = new MenuItem { Header = "Edit desktop HUD" };
+        edit.Click += (_, _) => main.Desktops.Edit();
+        _grip.ContextMenu = new ContextMenu { Items = { edit, remove } };
 
         // Both borderless windows use physical desktop origins. Their local
         // coordinates may be in different DPI scales at a monitor boundary.
@@ -92,6 +94,15 @@ internal sealed class MeterToolbar : Window
             var cursor = ScreenPoint(e);
             var delta = cursor - _start;
             if (!_drag.Active && Math.Abs(delta.X) < 3 && Math.Abs(delta.Y) < 3) return;
+            if (!_drag.Active && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+            {
+                _grab = null;
+                e.Pointer.Capture(null);
+                main.Desktops.Edit();
+                if (main.Desktops.Editor is { } session)
+                    session.At(cursor).StartPlacement(WidgetDefinition.All.Single(w => w.Kind == meter.Kind), cursor);
+                return;
+            }
             _drag.Move(main, meter, cursor, grab, new(meter.Width, meter.Height));
             if (Position != _barStart + delta)
             {

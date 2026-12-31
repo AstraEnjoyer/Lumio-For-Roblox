@@ -3,7 +3,15 @@
              x:Class="Machy.Desktop.Views.WidgetCatalog" x:DataType="vm:MainViewModel">
   <Grid>
     <StackPanel Name="Library" Spacing="16">
-      <TextBlock Text="Drag inside Machy or onto your desktop  ·  Select + for a free side  ·  Tap a card to customize" Classes="sub" TextWrapping="Wrap"/>
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <TextBlock VerticalAlignment="Center" Text="Drag to place  ·  Shift + drag to edit on desktop  ·  Select a card to customize" Classes="sub" TextWrapping="Wrap"/>
+        <Button Grid.Column="1" Click="EditDesktop" CornerRadius="19">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <v:Glyph Kind="Layers" Width="16" Height="16"/>
+            <TextBlock Text="Edit desktop HUD"/>
+          </StackPanel>
+        </Button>
+      </Grid>
       <ItemsControl Name="Cards" MaxWidth="1070" HorizontalAlignment="Stretch" Margin="-8,0">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><UniformGrid Columns="1"/></ItemsPanelTemplate>

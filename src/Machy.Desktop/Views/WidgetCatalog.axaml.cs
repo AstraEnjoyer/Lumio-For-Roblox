@@ -104,6 +104,8 @@ public partial class WidgetCatalog : UserControl
     internal TimeProvider Clock { get; set; } = TimeProvider.System;
     private MainWindow Window => (MainWindow)TopLevel.GetTopLevel(this)!;
 
+    private void EditDesktop(object? sender, RoutedEventArgs e) => Window.Desktops.Edit();
+
     public WidgetCatalog()
     {
         InitializeComponent();
@@ -309,7 +311,19 @@ public partial class WidgetCatalog : UserControl
         if (_sample == null)
         {
             if (((Vector)(e.GetPosition(Window.FloatingLayer) - start)).Length < 5) return;
-            if (!Begin((WidgetDefinition)((Control)sender!).DataContext!)) { _start = null; return; }
+            var entry = (WidgetDefinition)((Control)sender!).DataContext!;
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) && !entry.Locked(Model))
+            {
+                var cursor = Window.PointToScreen(e.GetPosition(Window));
+                _start = null;
+                e.Pointer.Capture(null);
+                Window.Desktops.Edit();
+                if (Window.Desktops.Editor is { } session)
+                    session.At(cursor).StartPlacement(entry, cursor);
+                e.Handled = true;
+                return;
+            }
+            if (!Begin(entry)) { _start = null; return; }
         }
         Position(DropPoint(e));
         _drag.Move(Window, _sample!, Window.PointToScreen(e.GetPosition(Window)),
