@@ -1978,6 +1978,7 @@ public class WindowTests : Fixture
             Assert.Equal(selected.TranslatePoint(default, window), marker.TranslatePoint(default, window));
             Assert.Same(recent[0].Cover, art.Source);
             Assert.Null(art.Effect);
+            Assert.Equal(BitmapInterpolationMode.HighQuality, RenderOptions.GetBitmapInterpolationMode(art));
             model.ReducedMotion = false;
             bool entered = false;
             tile.PropertyChanged += (_, e) =>
@@ -1990,6 +1991,7 @@ public class WindowTests : Fixture
             Assert.All(vignette, edge => Assert.Equal(.89, edge.Opacity, 2));
             Assert.Equal(.5, window.ArtLayers.Opacity, 2);
             Assert.InRange(Assert.IsType<BlurEffect>(art.Effect).Radius, 9, 13);
+            Assert.Equal(BitmapInterpolationMode.LowQuality, RenderOptions.GetBitmapInterpolationMode(art));
             // The library is interactive before the hero has scrolled completely away.
             await HoverSecondCard();
             Capture(window, "partial-preview");

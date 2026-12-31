@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Machy.Desktop.ViewModels;
 
@@ -108,7 +110,8 @@ internal sealed class HomeBackdrop(MainWindow window, MainViewModel model)
         _art = null;
         window.HomeStage.IsVisible = false;
         window.StageArt.DataContext = window.LeavingArt.DataContext = null;
-        window.StageArt.Effect = window.LeavingArt.Effect = null;
+        BlurCover(window.StageArt, 0);
+        window.LeavingArt.Effect = null;
         _slideBlur = _captionShift.X = 0;
         window.HomeView.Caption.Opacity = 1;
         window.Motion.Soften(window.HomeView.Caption, 0);
@@ -120,8 +123,13 @@ internal sealed class HomeBackdrop(MainWindow window, MainViewModel model)
         BlurCover(window.StageArt, radius);
     }
 
-    internal static void BlurCover(Avalonia.Controls.Image cover, double radius)
+    internal static void BlurCover(Image cover, double radius)
     {
+        // Avoid a full-window cubic resample immediately before the blur pass.
+        // Keep the original high-quality sampling for the sharp cover at rest.
+        var sampling = radius < .1 ? BitmapInterpolationMode.HighQuality : BitmapInterpolationMode.LowQuality;
+        if (RenderOptions.GetBitmapInterpolationMode(cover) != sampling)
+            RenderOptions.SetBitmapInterpolationMode(cover, sampling);
         if (radius < .1) cover.Effect = null;
         else if (cover.Effect is BlurEffect blur) blur.Radius = radius;
         else cover.Effect = new BlurEffect { Radius = radius };
