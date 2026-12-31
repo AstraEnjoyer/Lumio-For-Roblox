@@ -26,6 +26,46 @@ public static class TestApp
 
 public class WindowTests : Fixture
 {
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task HudHoverFadesOnlyTheThemeTint(bool light, bool mono)
+    {
+        var model = new MainViewModel(Store, PlayerService)
+        {
+            ReducedMotion = false, ThemeIndex = (int)(light ? Appearance.Light : Appearance.Dark)
+        };
+        if (mono) model.Themes.Single(t => t.Family.Name == ColourScheme.Mono).Choose.Execute(null);
+        var main = new MainWindow(model);
+        main.Show();
+        try
+        {
+            main.Desktops.Edit();
+            var editor = Assert.Single(main.Desktops.Editor!.Editors);
+            editor.UpdateLayout();
+            var search = editor.FindControl<Button>("Find")!;
+            var layer = search.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "HoverLayer");
+            Assert.Equal(0, layer.Opacity);
+            foreach (var entering in new[] { true, false })
+            {
+                editor.MouseMove(entering ? search.TranslatePoint(new Point(20, 15), editor)!.Value : new Point(2, 2));
+                double target = entering ? 1 : 0;
+                for (int frame = 0; frame < 60; frame++)
+                {
+                    await Task.Delay(16);
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                    Dispatcher.UIThread.RunJobs();
+                    Assert.Same(editor.Resources["Hover"], layer.Background);
+                    Assert.Equal(0, Assert.IsAssignableFrom<ISolidColorBrush>(search.Background).Color.A);
+                    if (layer.Opacity == target) break;
+                }
+                Assert.Equal(target, layer.Opacity);
+            }
+        }
+        finally { main.Close(); }
+    }
+
     [AvaloniaFact]
     public async Task HudFoldReversesAndWheelChangesDirection()
     {
