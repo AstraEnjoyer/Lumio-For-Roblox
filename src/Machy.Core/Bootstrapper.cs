@@ -104,7 +104,7 @@ public sealed class Bootstrapper(ClientSettings settings) : IBootstrapper
 
     public static string DestinationUrl(Destination destination)
     {
-        const string repository = "https://github.com/AstraEnjoyer/Lumio-For-Roblox";
+        const string repository = "https://github.com/AstraEnjoyer/Machy-Roblox";
         return destination switch
         {
             Destination.Repository => repository,

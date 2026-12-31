@@ -2,7 +2,7 @@
 
 ## Setup and updates
 
-[**Download the latest Windows x64 release**](https://github.com/AstraEnjoyer/Lumio-For-Roblox/releases/latest). Choose the Machy ZIP ending in **win-x64.zip**. Right-click the ZIP, choose **Extract All**, and open **Machy.exe**. The unsigned build includes the .NET runtime.
+[**Download the latest Windows x64 release**](https://github.com/AstraEnjoyer/Machy-Roblox/releases/latest). Choose the Machy ZIP ending in **win-x64.zip**. Right-click the ZIP, choose **Extract All**, and open **Machy.exe**. The unsigned build includes the .NET runtime.
 
 Machy opens centered in the primary display’s work area. It uses up to 1445 × 874 logical pixels and at most 90% of each available dimension.
 
