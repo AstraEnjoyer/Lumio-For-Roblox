@@ -1,9 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:v="using:Lumio.Desktop.Views" x:Class="Lumio.Desktop.Views.StartupPanel">
-  <Grid>
+  <Grid Name="Layers">
     <Border Background="{DynamicResource Surface}"/>
     <StackPanel Name="Brand" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12">
-      <Image Name="Mark" Source="/Assets/Lumio.png" Width="76" Height="76" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+      <v:StartupMark Name="Mark" Source="/Assets/Lumio.png" Width="76" Height="76" RenderOptions.BitmapInterpolationMode="HighQuality"/>
       <TextBlock Text="Lumio" FontSize="30" FontWeight="SemiBold" HorizontalAlignment="Center"/>
       <TextBlock Text="Starting Lumio…" Classes="sub" HorizontalAlignment="Center"/>
     </StackPanel>

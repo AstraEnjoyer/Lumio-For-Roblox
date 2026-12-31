@@ -1,5 +1,7 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Lumio.Desktop.ViewModels;
@@ -9,6 +11,48 @@ namespace Lumio.Tests;
 
 public sealed class StartupTests : Fixture
 {
+    [AvaloniaTheory]
+    [InlineData(false, false, false)]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    public async Task StartupOnlyWarmsWithMotionAndPreservesUserSearch(bool reduced, bool performance, bool openSearch)
+    {
+        var model = new MainViewModel(Store, PlayerService)
+        {
+            ReducedMotion = reduced, MotionBlur = 70, PerformanceMode = performance
+        };
+        var window = new MainWindow(model);
+        var panel = new StartupPanel(window, model, null);
+        var warmed = false;
+        window.Spotlight.LayoutUpdated += (_, _) =>
+        {
+            if (warmed || !window.Spotlight.IsVisible || model.Search.IsOpen) return;
+            if (window.Spotlight.Sheet is not { Effect: BlurEffect, RenderTransform: TranslateTransform { Y: > 0 } }) return;
+            warmed = true;
+            if (openSearch) Dispatcher.UIThread.Post(() => model.Search.ShowCommand.Execute(null));
+        };
+        window.Show();
+        try
+        {
+            for (int i = 0; i < 75 && panel.Parent != null; i++)
+            {
+                await Task.Delay(16);
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                Dispatcher.UIThread.RunJobs();
+            }
+            Assert.Null(panel.Parent);
+            Assert.Equal(!reduced && !performance, warmed);
+            Assert.Equal(openSearch, window.Spotlight.IsVisible);
+            Assert.Equal(openSearch, model.Search.IsOpen);
+            Assert.Null(window.Spotlight.Sheet.Effect);
+            Assert.Equal(1, window.Spotlight.Opacity);
+            Assert.Null(window.PreferencesView.Content);
+            Assert.True(model.Home);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void HomeLeavesHiddenPagesEmptyAndEachVisitReusesItsControls()
     {
