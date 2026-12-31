@@ -90,7 +90,9 @@ The gallery adapts to one or two columns. It uses a local copy of your Windows w
 
 With Lumio in a restored window, drag a card preview or a placed widget beyond the window edge and release. Drag it back into Lumio to bring it inside. You can also select **+** in the gallery to bring an unlocked widget back. Desktop positions and pin settings survive a restart. If you disconnect a display, Lumio fits the widget to an available work area.
 
-The three buttons above the widget open Lumio, open that widget’s settings, and toggle **Always on top**. The theme accent highlights the pin when enabled. Desktop widgets stay active when you minimize Lumio or send it to the tray. Quit Lumio to close them all.
+On Windows, clicks, wheel scrolling and drags pass through the desktop bodies of **Mouse Motion**, **Keystrokes** and **Performance** to the app underneath. Drag the six-dot grip on a toolbar to move its widget or bring it back inside Lumio. Right-click the grip to remove the widget. If the grip is dimmed, unlock the position in widget settings. When widgets are stacked, the toolbar can move to a nearby free spot. The Music Player stays interactive, including its controls, seek bar and drag gestures.
+
+The three toolbar buttons open Lumio, open that widget’s settings, and toggle **Always on top**. The theme accent highlights the pin when enabled. Desktop widgets stay active when you minimize Lumio or send it to the tray. Quit Lumio to close them all.
 
 Input displays normally use Lumio window events. When another app has focus, placed input widgets in a visible Lumio window or on the desktop show mouse motion or the current state of W, A, S, D, Space and optionally left Shift across other apps, including while you type. Remove them to stop background input display. Minimizing Lumio also stops its in-window input widgets. Lumio does not save or send input history.
 
