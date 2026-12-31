@@ -33,6 +33,14 @@ internal sealed class WindowMotion(MainWindow window, MainViewModel model)
         }
     }
 
+    internal double DrawScroll(ScrollViewer viewport, ScrollEdges edges, double position, double gap, double fraction)
+    {
+        edges.ScrollBlur = BlurScale * Math.Min(2.8, Math.Abs(gap) / 60);
+        position += gap * fraction;
+        viewport.Offset = new Vector(0, position);
+        return position;
+    }
+
     internal void FlyIn(Control control, int delay)
     {
         var shift = new TranslateTransform();
@@ -44,14 +52,19 @@ internal sealed class WindowMotion(MainWindow window, MainViewModel model)
             if (control.RenderTransform != shift || window.Lifetime.IsCancellationRequested) return;
             double t = model.ReducedMotion || !control.IsEffectivelyVisible ? 1 :
                 Math.Clamp((Stopwatch.GetElapsedTime(start).TotalMilliseconds - delay) / 310, 0, 1);
-            double rest = Math.Pow(1 - t, 3);
-            shift.X = rest * 9;
-            shift.Y = rest * 17;
-            control.Opacity = 1 - rest;
-            Soften(control, rest * 5);
+            DrawFlyIn(control, shift, t);
             if (t < 1) window.RequestAnimationFrame(Frame);
             else control.RenderTransform = null;
         }
+    }
+
+    internal void DrawFlyIn(Control control, TranslateTransform shift, double progress)
+    {
+        double rest = Math.Pow(1 - progress, 3);
+        shift.X = rest * 9;
+        shift.Y = rest * 17;
+        control.Opacity = 1 - rest;
+        Soften(control, rest * 5);
     }
 
     private int _searchVersion, _topVersion;

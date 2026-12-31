@@ -688,9 +688,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        Edges.ScrollBlur = Motion.BlurScale * Math.Min(2.8, Math.Abs(gap) / 60);
-        _scrollPosition += gap * fraction;
-        Scroll.Offset = new Vector(0, _scrollPosition);
+        _scrollPosition = Motion.DrawScroll(Scroll, Edges, _scrollPosition, gap, fraction);
         if (_scrollFramePending) return;
         _scrollFramePending = true;
         RequestAnimationFrame(ScrollFrame);

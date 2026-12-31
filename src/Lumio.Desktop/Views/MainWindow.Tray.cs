@@ -23,6 +23,16 @@ public partial class MainWindow
 
     internal void ConfigureDesktop()
     {
+        // Request foreground once, when the main HWND exists. A delayed activation
+        // after the startup animation could steal focus back after an Alt+Tab.
+        ShowActivated = true;
+        Opened += ActivateFirstWindow;
+        void ActivateFirstWindow(object? sender, EventArgs args)
+        {
+            Opened -= ActivateFirstWindow;
+            if (WindowState != WindowState.Minimized) ActivateLauncher();
+        }
+
         if (Screens.Primary is { } screen)
         {
             var (width, height, origin) = Placement(screen.WorkingArea, screen.Scaling);
@@ -86,6 +96,12 @@ public partial class MainWindow
             ScheduleThumbnails();
         }
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        ActivateLauncher();
+    }
+
+    private void ActivateLauncher()
+    {
         Activate();
+        if (FocusManager?.GetFocusedElement() == null) Focus();
     }
 }

@@ -21,6 +21,8 @@ public static class CaptionCheck {
     [DllImport("user32.dll")]
     public static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")]
+    public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(IntPtr window);
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
@@ -68,6 +70,9 @@ try {
     }
     $window = $app.MainWindowHandle
     if ($window -eq 0) { throw "No Lumio window found." }
+    for ($i = 0; $i -lt 50 -and [CaptionCheck]::GetForegroundWindow() -ne $window; $i++) { Start-Sleep -Milliseconds 100 }
+    if ([CaptionCheck]::GetForegroundWindow() -ne $window) { throw "Launcher did not receive foreground on startup." }
+    Write-Host "Launcher received foreground on startup."
     # Check the real HWND on startup, maximize, restore, minimize and restore.
     foreach ($command in 0, 3, 9, 6, 9) {
         if ($command) { [void][CaptionCheck]::ShowWindow($window, $command) }
