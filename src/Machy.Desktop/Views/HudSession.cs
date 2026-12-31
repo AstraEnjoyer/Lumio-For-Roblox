@@ -98,6 +98,7 @@ internal sealed class HudSession(MainWindow main, MainViewModel model)
 
     internal void Save()
     {
+        if (Finishing) return;
         var meters = new Dictionary<MeterKind, MeterOptions>(model.Tools.Meters);
         var music = model.Music;
         foreach (var item in Items.Where(i => i.Changed && !i.Locked && i.Position != null))
@@ -111,7 +112,27 @@ internal sealed class HudSession(MainWindow main, MainViewModel model)
             foreach (var editor in Editors) editor.ShowError(model.Notice);
             return;
         }
-        main.Desktops.EndEdit();
+        Finish();
+    }
+
+    internal bool Finishing { get; private set; }
+    internal void Finish()
+    {
+        if (Finishing) return;
+        Finishing = true;
+        void Complete()
+        {
+            if (main.Desktops.Editor == this) main.Desktops.EndEdit();
+        }
+        if (model.ReducedMotion || Editors.Count == 0) { Complete(); return; }
+        var primary = Editors[0];
+        foreach (var editor in Editors.ToArray())
+        {
+            editor.Root.IsHitTestVisible = false;
+            editor.Fade(false, editor == primary ? Complete : null);
+        }
+        // A display disconnect or suspended renderer can stop frame callbacks.
+        Avalonia.Threading.DispatcherTimer.RunOnce(Complete, TimeSpan.FromMilliseconds(240));
     }
 
     internal void Close(bool restore)

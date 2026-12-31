@@ -116,6 +116,12 @@ public partial class WidgetCatalog : UserControl
     {
         InitializeComponent();
         Cards.ItemsSource = WidgetDefinition.All;
+        HudTransition? preferences = null;
+        PreferencesButton.Click += (_, _) =>
+        {
+            preferences ??= new(Window, PreferencesPanel, vertical: true);
+            preferences.Show(!preferences.Open);
+        };
         MainViewModel? attached = null;
         Settings.Changed += options => { Model.SetHud(options); Settings.Update(Model.Tools.Hud); };
         AttachedToVisualTree += (_, _) =>

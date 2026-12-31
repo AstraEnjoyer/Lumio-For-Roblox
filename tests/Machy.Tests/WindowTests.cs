@@ -27,6 +27,50 @@ public static class TestApp
 public class WindowTests : Fixture
 {
     [AvaloniaFact]
+    public async Task HudFoldReversesAndWheelChangesDirection()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = false };
+        var main = new MainWindow(model);
+        main.Show();
+        try
+        {
+            main.Desktops.Edit();
+            var editor = Assert.Single(main.Desktops.Editor!.Editors);
+            var commands = editor.FindControl<StackPanel>("Commands")!;
+            var list = editor.FindControl<ScrollViewer>("Choices")!;
+            async Task Until(Func<bool> done)
+            {
+                for (int i = 0; i < 80 && !done(); i++)
+                {
+                    await Task.Delay(16);
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                    Dispatcher.UIThread.RunJobs();
+                    editor.UpdateLayout();
+                }
+                Assert.True(done());
+            }
+            await Until(() => list.Bounds.Height > 0 && list.Extent.Height > list.Viewport.Height);
+            var point = list.TranslatePoint(new Point(50, 50), editor)!.Value;
+            editor.MouseMove(point);
+            editor.MouseWheel(point, new Vector(0, -1));
+            await Until(() => list.Offset.Y > 0);
+            editor.MouseWheel(point, new Vector(0, 1));
+            await Until(() => list.Offset.Y == 0);
+            double wide = commands.Bounds.Width;
+            ClickControl(editor, "Toggle toolbar");
+            Assert.False(commands.IsHitTestVisible);
+            await Until(() => !commands.IsVisible);
+            Assert.True(editor.FindControl<Button>("Fold")!.IsVisible);
+            ClickControl(editor, "Toggle toolbar");
+            await Until(() => commands.IsVisible && commands.Bounds.Width == wide);
+            Assert.True(commands.IsHitTestVisible);
+            Assert.Equal(1, commands.Opacity);
+            Assert.Null(commands.Effect);
+        }
+        finally { main.Close(); }
+    }
+
+    [AvaloniaFact]
     public void HudShiftDragStartsOnlyAfterMovementAndResizeCanBeCancelled()
     {
         var model = new MainViewModel(Store, PlayerService) { Page = Section.Widgets, ReducedMotion = true };
@@ -675,8 +719,14 @@ public class WindowTests : Fixture
             Assert.False(model.Meter(MeterKind.Performance).Enabled);
             Assert.Empty(window.FloatingLayer.Children.OfType<MeterWidget>());
 
-            window.FindControl<ScrollViewer>("Scroll")!.ScrollToEnd();
-            Capture(window, "widgets-bottom");
+            ClickControl(window, "HUD preferences");
+            Capture(window, "widgets-options");
+            var settings = window.GetVisualDescendants().OfType<HudPreferences>().Single();
+            var panel = Assert.IsType<Border>(settings.Parent);
+            var card = window.GetVisualDescendants().OfType<Border>()
+                .First(c => AutomationProperties.GetName(c) == "Drag Music Player");
+            Assert.Equal(panel.TranslatePoint(default, window)!.Value.X + 10,
+                card.TranslatePoint(default, window)!.Value.X, 1);
             static CheckBox FocusOption(Window host) => host.GetVisualDescendants().OfType<CheckBox>()
                 .Single(c => c.Content is "Show only when Roblox is focused");
             ClickAt(window, FocusOption(window));

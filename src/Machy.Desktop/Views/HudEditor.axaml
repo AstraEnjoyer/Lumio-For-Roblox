@@ -19,6 +19,15 @@
       <Setter Property="Padding" Value="12,0"/>
       <Setter Property="CornerRadius" Value="19"/>
     </Style>
+    <Style Selector="Window.motion Button.hud">
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.12"/>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.12"/>
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.13" Easing="CubicEaseOut"/>
+        </Transitions>
+      </Setter>
+    </Style>
     <Style Selector="Button.hud:pointerover">
       <Setter Property="Background" Value="{DynamicResource Hover}"/>
     </Style>
@@ -63,19 +72,21 @@
           </Button>
         </StackPanel>
       </Border>
-      <Border Name="Library" Classes="hudBar" Width="386" Padding="12" IsVisible="False">
-        <StackPanel Spacing="6">
-          <TextBox Name="Query" Watermark="Search widgets" CornerRadius="17" AutomationProperties.Name="Find a widget"/>
-          <ScrollViewer Name="Choices" MaxHeight="312" HorizontalScrollBarVisibility="Disabled"><StackPanel Name="Results" Spacing="4"/></ScrollViewer>
-          <TextBlock Name="NoMatch" Classes="sub" Text="No matching widgets" Margin="12"/>
-        </StackPanel>
-      </Border>
-      <Border Name="Preferences" Classes="hudBar" Padding="20,12" IsVisible="False" HorizontalAlignment="Center">
-        <StackPanel Spacing="4">
-          <v:HudPreferences Name="Settings"/>
-          <TextBlock Classes="sub" Text="Hold Alt to move freely" Margin="0,4,0,2"/>
-        </StackPanel>
-      </Border>
+      <Grid>
+        <Border Name="Library" HorizontalAlignment="Center" VerticalAlignment="Top" Classes="hudBar" Width="386" Padding="12" IsVisible="False">
+          <StackPanel Spacing="6">
+            <TextBox Name="Query" Watermark="Search widgets" CornerRadius="17" AutomationProperties.Name="Find a widget"/>
+            <ScrollViewer Name="Choices" MaxHeight="312" HorizontalScrollBarVisibility="Disabled"><StackPanel Name="Results" Spacing="4"/></ScrollViewer>
+            <TextBlock Name="NoMatch" Classes="sub" Text="No matching widgets" Margin="12"/>
+          </StackPanel>
+        </Border>
+        <Border Name="Preferences" VerticalAlignment="Top" Classes="hudBar" Padding="20,12" IsVisible="False" HorizontalAlignment="Center">
+          <StackPanel Spacing="4">
+            <v:HudPreferences Name="Settings"/>
+            <TextBlock Classes="sub" Text="Hold Alt to move freely" Margin="0,4,0,2"/>
+          </StackPanel>
+        </Border>
+      </Grid>
     </StackPanel>
     <StackPanel Name="Footer" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="8,16">
       <Border Name="Message" Classes="hudBar" Padding="16,8" HorizontalAlignment="Center">
@@ -83,7 +94,7 @@
       </Border>
       <Border Classes="hudBar" HorizontalAlignment="Center">
         <StackPanel Orientation="Horizontal" Spacing="4">
-          <StackPanel Name="Selection" Orientation="Horizontal" Spacing="2">
+          <StackPanel Name="Selection" IsVisible="False" Orientation="Horizontal" Spacing="2">
             <TextBlock Name="Label" VerticalAlignment="Center" Margin="12,0,6,0" FontWeight="SemiBold"/>
             <Button Name="Smaller" Classes="hud" Content="−" FontSize="18" AutomationProperties.Name="Smaller widget"/>
             <TextBlock Name="SizeLabel" VerticalAlignment="Center" FontSize="13"/>

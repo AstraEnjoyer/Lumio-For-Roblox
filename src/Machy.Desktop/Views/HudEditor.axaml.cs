@@ -18,6 +18,8 @@ public partial class HudEditor : Window
     private readonly Border _frame = new() { BorderThickness = new(2), CornerRadius = new(28), IsHitTestVisible = false };
     private readonly Border _handle = new() { Width = 20, Height = 20, CornerRadius = new(10),
         BorderBrush = Brushes.White, BorderThickness = new(2), Cursor = new(StandardCursorType.BottomRightCorner) };
+    private readonly HudTransition _commands = null!, _library = null!, _preferences = null!,
+        _grid = null!, _header = null!, _footer = null!, _selection = null!;
     private HudItem? _drag;
     private Point _grab;
     private bool _resizing;
@@ -40,28 +42,40 @@ public partial class HudEditor : Window
         Choices.MaxHeight = Math.Clamp(Height - 300, 105, 360);
         Brand.IsVisible = Width >= 580;
         Label.IsVisible = Width >= 585;
+        var grid = new PlacementGrid { IsHitTestVisible = false };
+        grid.Resources["Ink"] = Brushes.White;
+        Backdrop.Children.Add(grid);
+        _grid = new(session.Main, grid);
         Backdrop.Children.Add(_guides);
         Stage.Children.Add(_frame);
         Stage.Children.Add(_handle);
         _frame.ZIndex = 2;
         _handle.ZIndex = 3;
+        var arrow = new RotateTransform(180);
+        Chevron.RenderTransform = arrow;
+        _commands = new(session.Main, Commands, horizontal: true, arrow: arrow);
+        _library = new(session.Main, Library);
+        _preferences = new(session.Main, Preferences);
+        _header = new(session.Main, Header);
+        _footer = new(session.Main, Footer);
+        _selection = new(session.Main, Selection, horizontal: true);
+        Choices.AddHandler(PointerWheelChangedEvent, Wheel, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        Choices.AddHandler(PointerPressedEvent, (_, _) => _scrolling = false, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         Add.Click += (_, _) => ShowLibrary(false);
         Find.Click += (_, _) => ShowLibrary(true);
         Query.TextChanged += (_, _) => Filter();
         Options.Click += (_, _) =>
         {
-            Library.IsVisible = false;
-            Preferences.IsVisible = !Preferences.IsVisible;
-            if (Preferences.IsVisible) OverlaySurface.Reveal(this, Preferences, session.Main);
+            _library.Show(false);
+            _preferences.Show(!_preferences.Open);
         };
         Fold.Click += (_, _) =>
         {
             Dismiss();
-            Commands.IsVisible = !Commands.IsVisible;
-            Chevron.RenderTransform = new RotateTransform(Commands.IsVisible ? 180 : 0);
+            _commands.Show(!_commands.Open);
         };
         Settings.Changed += options => { session.Options = options; session.Refresh(); };
-        Cancel.Click += (_, _) => session.Main.Desktops.EndEdit();
+        Cancel.Click += (_, _) => session.Finish();
         Save.Click += (_, _) => session.Save();
         Smaller.Click += (_, _) => SizeStep(-1);
         Larger.Click += (_, _) => SizeStep(1);
@@ -79,13 +93,31 @@ public partial class HudEditor : Window
         Stage.PointerReleased += (_, e) => e.Pointer.Capture(null);
         Stage.PointerCaptureLost += (_, _) => EndDrag();
         AddHandler(KeyDownEvent, Keys, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        Opened += (_, _) => OverlaySurface.Reveal(this, Header, session.Main);
+        Opened += (_, _) => Fade(true);
         Closing += (_, e) =>
         {
             if (!session.Editors.Contains(this) || e.CloseReason != WindowCloseReason.WindowClosing) return;
             e.Cancel = true;
-            Dispatcher.UIThread.Post(() => { if (session.Editors.Contains(this)) session.Main.Desktops.EndEdit(); });
+            Dispatcher.UIThread.Post(() => { if (session.Editors.Contains(this)) session.Finish(); });
         };
+    }
+
+    private int _fadeVersion;
+    internal void Fade(bool entering, Action? done = null)
+    {
+        int version = ++_fadeVersion;
+        double from = entering ? 0 : Root.Opacity;
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        Frame(default);
+        void Frame(TimeSpan _)
+        {
+            if (version != _fadeVersion) return;
+            double t = !IsVisible || _session.Model.ReducedMotion ? 1 :
+                Math.Min(1, System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds / 155);
+            Root.Opacity = entering ? 1 - Math.Pow(1 - t, 3) : from * (1 - t * t);
+            if (t < 1) RequestAnimationFrame(Frame);
+            else done?.Invoke();
+        }
     }
 
     internal void SyncTheme()
@@ -100,17 +132,46 @@ public partial class HudEditor : Window
 
     internal void ShowLibrary(bool focus)
     {
-        Preferences.IsVisible = false;
-        Library.IsVisible = true;
+        _preferences.Show(false);
+        _library.Show(true);
         Query.Text = "";
         Choices.Offset = default;
         Filter();
-        OverlaySurface.Reveal(this, Library, _session.Main);
         if (focus) Query.Focus();
+    }
+
+    private bool _scrolling;
+    private double _destination;
+    private int _wheelVersion;
+
+    private void Wheel(object? sender, PointerWheelEventArgs e)
+    {
+        if (_session.Model.ReducedMotion || e.Delta.Y == 0 || e.KeyModifiers != KeyModifiers.None) return;
+        var limit = Math.Max(0, Choices.Extent.Height - Choices.Viewport.Height);
+        if (limit == 0) return;
+        double from = Choices.Offset.Y, delta = -e.Delta.Y * 72;
+        // Accumulate wheel ticks, dropping the old destination on reversal.
+        double origin = _scrolling && (_destination - from) * delta > 0 ? _destination : from;
+        _destination = Math.Clamp(origin + delta, 0, limit);
+        _scrolling = e.Handled = true;
+        int version = ++_wheelVersion;
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        Frame(default);
+        void Frame(TimeSpan _)
+        {
+            if (!_scrolling || version != _wheelVersion) return;
+            double t = _session.Model.ReducedMotion || !_library.Open ? 1 :
+                Math.Min(1, System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds / 195);
+            Choices.Offset = new Vector(0, _destination + (from - _destination) * Math.Pow(1 - t, 3));
+            if (t < 1) RequestAnimationFrame(Frame);
+            else _scrolling = false;
+        }
     }
 
     private void Filter()
     {
+        _scrolling = false;
+        Choices.Offset = default;
         Results.Children.Clear();
         foreach (var item in _session.Items)
         {
@@ -153,7 +214,8 @@ public partial class HudEditor : Window
 
     private void Dismiss()
     {
-        Library.IsVisible = Preferences.IsVisible = false;
+        _library.Show(false);
+        _preferences.Show(false);
         Stage.Focus();
     }
 
@@ -165,6 +227,7 @@ public partial class HudEditor : Window
 
     internal void Refresh()
     {
+        _grid.Show(_session.Options.Grid);
         Settings.Update(_session.Options);
         var current = _session.On(this).ToArray();
         foreach (var pair in _faces) pair.Value.IsVisible = current.Contains(pair.Key);
@@ -185,14 +248,13 @@ public partial class HudEditor : Window
         }
 
         var selected = current.FirstOrDefault(i => i == _session.Selected);
-        Selection.IsVisible = _frame.IsVisible = selected != null;
+        _frame.IsVisible = selected != null;
         _handle.IsVisible = selected is { Locked: false };
         if (selected != null)
         {
             var rect = Face(selected);
             Place(_frame, rect.Inflate(4));
             Place(_handle, new(rect.Right - 8, rect.Bottom - 8, 20, 20));
-            Selection.IsEnabled = !selected.Locked;
             Label.Text = selected.Definition.Title;
             Pin.Content = selected.Position!.Pinned ? "Pinned" : "Pin";
             Pin.Background = selected.Position.Pinned ? (IBrush)Resources["Active"]! : Brushes.Transparent;
@@ -206,6 +268,8 @@ public partial class HudEditor : Window
                 : music ? "Preview only · Music Player appears during playback" : "Arrow keys to nudge  ·  Hold Alt to move freely";
         }
         else Hint.Text = current.Length == 0 ? "Choose Add HUD to place a widget" : "Drag a widget to move it  ·  Esc to cancel";
+        _selection.Show(selected != null);
+        if (selected != null) Selection.IsEnabled = !selected.Locked;
         Message.IsVisible = true;
         _guides.InvalidateVisual();
     }
@@ -282,7 +346,8 @@ public partial class HudEditor : Window
         foreach (var editor in _session.Editors)
         {
             editor._x = editor._y = null;
-            editor.Header.IsVisible = editor.Footer.IsVisible = false;
+            editor._header.Show(false);
+            editor._footer.Show(false);
         }
         target.Move(item, target.Display.Local(pixel) - _grab, _session.Options.Snap && !e.KeyModifiers.HasFlag(KeyModifiers.Alt));
     }
@@ -294,7 +359,8 @@ public partial class HudEditor : Window
         foreach (var editor in _session.Editors)
         {
             editor._x = editor._y = null;
-            editor.Header.IsVisible = editor.Footer.IsVisible = true;
+            editor._header.Show(true);
+            editor._footer.Show(true);
             editor._guides.InvalidateVisual();
         }
     }
@@ -324,10 +390,12 @@ public partial class HudEditor : Window
         if (item.Definition.Kind == null) item.Percent = Math.Clamp(item.Percent + step * 5, 80, 120);
         else item.Large = step > 0;
         Move(item, point, false);
+        if (_faces.TryGetValue(item, out var face)) OverlaySurface.Reveal(this, face.Child!, _session.Main);
     }
 
     private void Keys(object? sender, KeyEventArgs e)
     {
+        if (_session.Finishing) { e.Handled = true; return; }
         if (e.Key == Key.S && e.KeyModifiers.HasFlag(KeyModifiers.Control) && _drag == null)
         {
             e.Handled = true;
@@ -337,17 +405,17 @@ public partial class HudEditor : Window
         if (e.Key == Key.Escape)
         {
             e.Handled = true;
-            _session.Main.Desktops.EndEdit();
+            _session.Finish();
             return;
         }
-        if (e.Key == Key.Enter && Library.IsVisible && Query.IsFocused)
+        if (e.Key == Key.Enter && _library.Open && Query.IsFocused)
         {
             if (Results.Children.OfType<Button>().FirstOrDefault(b => b.IsEnabled) is { } button)
                 button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             e.Handled = true;
             return;
         }
-        if (Library.IsVisible || Preferences.IsVisible || _session.Selected is not { Locked: false } item ||
+        if (_library.Open || _preferences.Open || _session.Selected is not { Locked: false } item ||
             !_session.On(this).Contains(item)) return;
         Vector delta = e.Key switch
         {
@@ -363,7 +431,6 @@ public partial class HudEditor : Window
         public override void Render(DrawingContext context)
         {
             var size = Bounds.Size;
-            if (editor._session.Options.Grid) PlacementGrid.Draw(context, size, Brushes.White);
             var accent = new Pen((IBrush)editor.Resources["WidgetAccent"]!, 2);
             if (editor._x is double left) context.DrawLine(accent, new(left, 0), new(left, size.Height));
             if (editor._y is double top) context.DrawLine(accent, new(0, top), new(size.Width, top));
