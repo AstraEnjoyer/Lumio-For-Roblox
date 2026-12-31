@@ -55,6 +55,13 @@ internal sealed class WindowMotion(MainWindow window, MainViewModel model)
     }
 
     private int _searchVersion, _topVersion;
+    internal void DrawSearch(TranslateTransform shift, double opacity, bool finished = false)
+    {
+        window.Spotlight.Opacity = opacity;
+        shift.Y = 12 * (1 - opacity);
+        Soften(window.Spotlight.Sheet, finished ? 0 : 7 * (1 - opacity));
+    }
+
     internal void AnimateSearch(bool open)
     {
         int version = ++_searchVersion;
@@ -71,9 +78,7 @@ internal sealed class WindowMotion(MainWindow window, MainViewModel model)
             double t = model.ReducedMotion ? 1 : Math.Min(1, Stopwatch.GetElapsedTime(start).TotalMilliseconds / (open ? 195 : 145));
             double progress = open ? 1 - Math.Pow(1 - t, 3) : t * t;
             double opacity = from + ((open ? 1 : 0) - from) * progress;
-            window.Spotlight.Opacity = opacity;
-            shift.Y = 12 * (1 - opacity);
-            Soften(window.Spotlight.Sheet, t == 1 ? 0 : 7 * (1 - opacity));
+            DrawSearch(shift, opacity, t == 1);
             if (t < 1) window.RequestAnimationFrame(Frame);
             else window.Spotlight.IsVisible = open;
         }

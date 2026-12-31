@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Lumio.Desktop.ViewModels;
 
@@ -39,52 +41,147 @@ public partial class StartupPanel : UserControl
         Loaded += Prepare;
     }
 
-    private void Prepare(object? sender, RoutedEventArgs e)
+    private IDisposable? _fallback;
+    private TranslateTransform? _searchShift;
+    private Grid? _samples;
+
+    private async void Prepare(object? sender, RoutedEventArgs e)
     {
         Loaded -= Prepare;
         if (Host is not { DataContext: MainViewModel model } main) return;
-        // Render the actual Home page under the startup layer. Exercise the same
-        // transform, text and blur paths used by navigation on this compositor.
-        if (!model.ReducedMotion && _reason == null)
+        // A suspended compositor (e.g. minimized on launch) must not strand the cover.
+        _fallback = DispatcherTimer.RunOnce(() => FinishStartup(main), TimeSpan.FromSeconds(2));
+        var compositor = ElementComposition.GetElementVisual(this)?.Compositor;
+        if (compositor == null)
         {
-            Mark.RenderTransform = new ScaleTransform(.96,.96);
-            main.Motion.Soften(Mark, 4);
-        }
-        main.RequestAnimationFrame(_ =>
-        {
-            Mark.RenderTransform = null;
-            Mark.Effect = null;
-            // Count from the first rendered frame, not window construction.
-            // Keep startup work running and avoid a busy animation loop while waiting.
-            DispatcherTimer.RunOnce(() =>
-            {
-                if (!main.Lifetime.IsCancellationRequested) main.RequestAnimationFrame(Reveal);
-            }, TimeSpan.FromMilliseconds(model.ReducedMotion ? 320 : 560));
-        });
-    }
-
-    private void Reveal(TimeSpan time)
-    {
-        if (Host is not { DataContext: MainViewModel model } main || main.Lifetime.IsCancellationRequested) return;
-        if (_reason != null)
-        {
-            Brand.IsVisible = false;
-            Reason.Text = _reason + " Performance mode reduces Lumio’s animations and turns off motion blur to leave more resources for games.";
-            Suggestion.IsVisible = true;
-            Keep.Focus();
+            FinishStartup(main);
             return;
         }
-        IsHitTestVisible = false;
-        long start = Stopwatch.GetTimestamp();
-        void Fade(TimeSpan _)
+
+        try
         {
-            if (main.Lifetime.IsCancellationRequested) return;
-            var t = model.ReducedMotion ? 1 : Math.Min(1, Stopwatch.GetElapsedTime(start).TotalMilliseconds / 180);
-            Opacity = 1 - t * t * (3 - 2 * t);
-            if (t < 1) main.RequestAnimationFrame(Fade);
-            else (Parent as Panel)?.Children.Remove(this);
+            // Present Home and the cover before doing optional work on this window.
+            await RenderFrame();
+            if (!Active()) return;
+            if (model.ReducedMotion || _reason != null)
+            {
+                FinishStartup(main);
+                return;
+            }
+
+            ShowSamples(main, model);
+            await RenderFrame();
+            if (!Active()) return;
+            ClearSamples(main);
+            await RenderFrame();
+            if (!Active()) return;
+            if (model.ReducedMotion) FinishStartup(main);
+            else Reveal(main, model);
         }
-        Fade(time);
+        catch (Exception error) when (error is OperationCanceledException or InvalidOperationException)
+        {
+            // Losing the renderer during startup should leave the normal window usable.
+            FinishStartup(main);
+        }
+
+        bool Active() => _fallback != null && !main.Lifetime.IsCancellationRequested;
+        async Task RenderFrame()
+        {
+            var rendered = compositor.RequestCompositionBatchCommitAsync().Rendered;
+            await rendered.WaitAsync(main.Lifetime);
+            await Task.Yield(); // Never mutate the scene inside a synchronous render callback.
+        }
+    }
+
+    private void ShowSamples(MainWindow main, MainViewModel model)
+    {
+        // Reuse the real search controls without opening a search or taking focus.
+        if (!main.Spotlight.IsVisible)
+        {
+            _searchShift = new TranslateTransform();
+            KeyboardNavigation.SetTabNavigation(main.Spotlight, KeyboardNavigationMode.None);
+            main.Spotlight.Sheet.RenderTransform = _searchShift;
+            main.Spotlight.IsVisible = true;
+            main.Motion.DrawSearch(_searchShift, .45);
+        }
+
+        // Exercise Settings templates and navigation blur under the opaque cover.
+        // Keep the full Settings page deferred and avoid binding to preferences.
+        var edges = new ScrollEdges { PageBlur = main.Motion.BlurScale * 4 };
+        _samples = new Grid
+        {
+            Width = 240, IsHitTestVisible = false,
+            Children =
+            {
+                new StackPanel
+                {
+                    Children =
+                    {
+                        new ComboBox { ItemsSource = model.Backdrops, SelectedIndex = 0 },
+                        new Scrubber { Setting = model.MotionBlur, Suffix = "%" },
+                        new ToggleSwitch { Content = "Reduce motion" }
+                    }
+                },
+                edges
+            }
+        };
+        KeyboardNavigation.SetTabNavigation(_samples, KeyboardNavigationMode.None);
+        Layers.Children.Insert(0, _samples);
+    }
+
+    private void ClearSamples(MainWindow main)
+    {
+        if (_samples != null) Layers.Children.Remove(_samples);
+        _samples = null;
+        if (_searchShift == null) return;
+        KeyboardNavigation.SetTabNavigation(main.Spotlight, KeyboardNavigationMode.Cycle);
+        // A real Ctrl+K replaces the transform and owns the panel from then on.
+        if (main.Spotlight.Sheet.RenderTransform == _searchShift)
+        {
+            main.Spotlight.IsVisible = false;
+            main.Spotlight.Sheet.RenderTransform = null;
+            main.Spotlight.Sheet.Effect = null;
+            main.Spotlight.Opacity = 1;
+        }
+        _searchShift = null;
+    }
+
+    private void Reveal(MainWindow main, MainViewModel model)
+    {
+        long start = Stopwatch.GetTimestamp();
+        main.RequestAnimationFrame(Frame);
+        void Frame(TimeSpan _)
+        {
+            if (_fallback == null || main.Lifetime.IsCancellationRequested) return;
+            var elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            if (model.ReducedMotion || elapsed >= 490)
+            {
+                FinishStartup(main);
+                return;
+            }
+            Mark.Wink(elapsed);
+            var t = Math.Max(0, (elapsed - 280) / 210);
+            Opacity = 1 - t * t * (3 - 2 * t);
+            if (t > 0) IsHitTestVisible = false;
+            main.RequestAnimationFrame(Frame);
+        }
+    }
+
+    private void FinishStartup(MainWindow main)
+    {
+        _fallback?.Dispose();
+        _fallback = null;
+        ClearSamples(main);
+        if (main.Lifetime.IsCancellationRequested) return;
+        if (_reason == null)
+        {
+            (Parent as Panel)?.Children.Remove(this);
+            return;
+        }
+        Brand.IsVisible = false;
+        Reason.Text = _reason + " Performance mode reduces Lumio’s animations and turns off motion blur to leave more resources for games.";
+        Suggestion.IsVisible = true;
+        Keep.Focus();
     }
 
     private void Accept(object? sender, RoutedEventArgs e) => Finish(true);
