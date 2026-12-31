@@ -328,6 +328,7 @@
       </Grid>
     </Border>
 
+    <v:PlacementGrid Name="DragGrid" Grid.ColumnSpan="2" IsHitTestVisible="False" IsVisible="False"/>
     <Canvas Name="FloatingLayer" Grid.ColumnSpan="2" ClipToBounds="True"/>
     <Grid Grid.ColumnSpan="2" Background="{DynamicResource Scrim}" IsVisible="{Binding AwaitingLaunch}" KeyboardNavigation.TabNavigation="Cycle">
       <Border Width="390" VerticalAlignment="Center" HorizontalAlignment="Center" Background="{DynamicResource Surface}"

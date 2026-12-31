@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Machy.Core;
+using Machy.Desktop.Services;
 using Machy.Desktop.ViewModels;
 
 namespace Machy.Desktop.Views;
@@ -15,6 +16,11 @@ internal sealed class MeterWidget : Grid
     internal MeterKind Kind { get; }
     internal bool Sample { get; }
     private readonly MeterDisplay _display;
+    private readonly Border _surface;
+    private MeterOptions _options = new();
+    private IDisposable? _accent;
+    private CancellationTokenSource? _weather;
+    private DateTimeOffset _nextWeather;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private MainWindow? _window;
     private MainViewModel Model => (MainViewModel)_window!.DataContext!;
@@ -31,7 +37,7 @@ internal sealed class MeterWidget : Grid
         const double radius = 24;
         if (!sample) Children.Add(new Border { CornerRadius = new(radius), BoxShadow = WidgetGlass.Shadow });
         Children.Add(new WidgetGlass { Radius = radius, IsHitTestVisible = false });
-        Children.Add(new Border
+        Children.Add(_surface = new Border
         {
             CornerRadius = new(radius), Background = WidgetGlass.Shade,
             BorderBrush = WidgetGlass.Rim, BorderThickness = new(1), Child = _display
@@ -43,10 +49,11 @@ internal sealed class MeterWidget : Grid
             // A transfer starts listening again on the new host after Restore.
             if (Kind == MeterKind.Mouse) Listen(false);
         };
-        _timer.Tick += (_, _) => _display.ReadSystem();
+        _timer.Tick += (_, _) => Read();
         PointerPressed += (_, e) =>
         {
             if (Model.Meter(Kind).Locked || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+            FinishEntry();
             _drag = e.GetPosition(this);
             e.Pointer.Capture(this);
             e.Handled = true;
@@ -72,10 +79,18 @@ internal sealed class MeterWidget : Grid
         ContextMenu = new ContextMenu { Items = { remove } };
     }
 
+    internal void FinishEntry()
+    {
+        if (RenderTransform is not ScaleTransform) return;
+        Opacity = 1;
+        RenderTransform = null;
+        Effect = null;
+    }
+
     internal MeterWidget DragCopy()
     {
         var copy = new MeterWidget(Kind, true, _display);
-        copy.Resize(_display.Large);
+        copy.Configure(_options);
         return copy;
     }
 
@@ -83,12 +98,79 @@ internal sealed class MeterWidget : Grid
     {
         MeterKind.Performance => large ? new(290, 132) : new(235, 76),
         MeterKind.Keystrokes => large ? new(206, 155) : new(166, 112),
-        _ => large ? new(176, 176) : new(120, 120)
+        MeterKind.Mouse => large ? new(176, 176) : new(120, 120),
+        MeterKind.Weather => large ? new(266, 104) : new(238, 76),
+        _ => large ? new(238, 104) : new(190, 76)
     };
+
+    internal void Configure(MeterOptions options)
+    {
+        if (_options == options) return;
+        bool refresh = _options.City != options.City || _options.Fahrenheit != options.Fahrenheit ||
+            _options.TwelveHour != options.TwelveHour;
+        _options = options;
+        if (refresh) _nextWeather = default;
+        if (Sample)
+            _display.Reading = Kind switch
+            {
+                MeterKind.Clock when options.TwelveHour => new("Local time", "2:32 PM", "Friday, 12 April"),
+                MeterKind.Weather when options.Fahrenheit => new("Weather", "64°F  Clear", "Open-Meteo"),
+                _ => null
+            };
+        _display.Scale = options.Scale / 100d;
+        _surface.Background = options.Solid ? Brushes.Black : WidgetGlass.Shade;
+        _accent?.Dispose();
+        _surface.BorderBrush = WidgetGlass.Rim;
+        _accent = options.AccentBorder ? _surface.Bind(Border.BorderBrushProperty, this.GetResourceObservable("WidgetAccent")) : null;
+        _surface.BorderThickness = new(options.AccentBorder ? 2 : 1);
+        Resize(options.Large);
+        if (refresh && _listening) Read();
+    }
+
+    private void Read()
+    {
+        if (Kind == MeterKind.Performance) { _display.ReadSystem(); return; }
+        if (Kind == MeterKind.Weather) { ReadWeather(); return; }
+        var now = DateTime.Now;
+        _display.Reading = Kind == MeterKind.Battery ? WidgetReadings.Battery() :
+            new WidgetReading("Local time", now.ToString(_options.TwelveHour ? "h:mm tt" : "HH:mm"), now.ToString("dddd, d MMMM"));
+        _display.InvalidateVisual();
+    }
+
+    private async void ReadWeather()
+    {
+        // A quick return to Roblox should reuse the last reading.
+        var remaining = _nextWeather - DateTimeOffset.UtcNow;
+        if (remaining > TimeSpan.Zero) { _timer.Interval = remaining; return; }
+        _timer.Interval = TimeSpan.FromMinutes(20);
+        _weather?.Cancel();
+        using var request = _weather = new CancellationTokenSource();
+        _display.Reading = new("Weather", "Updating…", "Open-Meteo");
+        _display.InvalidateVisual();
+        try
+        {
+            var reading = await WidgetReadings.Weather(_options.City, _options.Fahrenheit, request.Token);
+            if (!request.IsCancellationRequested) _display.Reading = reading;
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException
+            or InvalidOperationException or KeyNotFoundException or FormatException)
+        {
+            if (!request.IsCancellationRequested) _display.Reading = new("Weather", "Unavailable", "Open-Meteo");
+        }
+        finally
+        {
+            if (_weather == request)
+            {
+                _weather = null;
+                if (!request.IsCancellationRequested) _nextWeather = DateTimeOffset.UtcNow.AddMinutes(20);
+            }
+            _display.InvalidateVisual();
+        }
+    }
 
     internal void Resize(bool large)
     {
-        var size = FaceSize(Kind, large);
+        var size = FaceSize(Kind, large) * _display.Scale;
         Width = size.Width;
         Height = size.Height;
         _display.Large = large;
@@ -100,7 +182,7 @@ internal sealed class MeterWidget : Grid
     private void Restore()
     {
         var options = Model.Meter(Kind);
-        Resize(options.Large);
+        Configure(options);
         _window!.Desktops.Sync(this, Kind, options.Desktop);
         if (options.Desktop == null) Place(new Point(options.X, options.Y));
     }
@@ -126,17 +208,21 @@ internal sealed class MeterWidget : Grid
                     {
                         old.Listen(false);
                         old._transfer.Cancel();
-                        window.Desktops.Remove(old);
+                        if (closed) window.Desktops.Remove(old);
+                        else WidgetMotion.Transition(window, old, false, () => window.Desktops.Remove(old));
                     }
                     continue;
                 }
-                if (!widgets.TryGetValue(kind, out var item))
+                var added = !widgets.TryGetValue(kind, out var item);
+                if (item == null)
                 {
                     widgets[kind] = item = new MeterWidget(kind, false) { _window = window };
                     window.FloatingLayer.Children.Add(item);
                 }
                 item.Restore();
-                item.Listen(model.Meter(kind).Desktop != null || window.IsVisible && window.WindowState != WindowState.Minimized);
+                if (added && model.Meter(kind).Desktop == null) WidgetMotion.Transition(window, item, true);
+                if (model.Meter(kind).Desktop == null)
+                    item.Listen(window.IsVisible && window.WindowState != WindowState.Minimized);
             }
         }
         void Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -161,7 +247,7 @@ internal sealed class MeterWidget : Grid
     private bool _listening;
     private void UpdateMovement()
     {
-        if (Kind == MeterKind.Performance) return;
+        if (Kind is not (MeterKind.Keystrokes or MeterKind.Mouse)) return;
         ClearInput();
         bool external = _listening && OperatingSystem.IsWindows() && !_window!.IsActive &&
             _window.TryGetPlatformHandle()?.HandleDescriptor == "HWND";
@@ -177,7 +263,7 @@ internal sealed class MeterWidget : Grid
         }
     }
 
-    private void Listen(bool active)
+    internal void Listen(bool active)
     {
         if (_listening == active) return;
         _listening = active;
@@ -185,14 +271,21 @@ internal sealed class MeterWidget : Grid
         if (!active)
         {
             _timer.Stop();
+            _weather?.Cancel();
             _window!.RemoveHandler(KeyDownEvent, Keys);
             _window.RemoveHandler(KeyUpEvent, Keys);
             _window.RemoveHandler(PointerMovedEvent, Mouse);
             ClearInput();
         }
-        else if (Kind == MeterKind.Performance)
+        else if (Kind is not (MeterKind.Keystrokes or MeterKind.Mouse))
         {
-            _display.ReadSystem();
+            _timer.Interval = Kind switch
+            {
+                MeterKind.Weather => TimeSpan.FromMinutes(20),
+                MeterKind.Battery => TimeSpan.FromSeconds(30),
+                _ => TimeSpan.FromSeconds(1)
+            };
+            Read();
             _timer.Start();
         }
         else if (Kind == MeterKind.Keystrokes)

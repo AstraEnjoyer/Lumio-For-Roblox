@@ -12,9 +12,11 @@ public sealed record MusicOptions(bool Enabled = true, bool HidePaused = false,
     bool Marquee = true, bool Expanded = false, bool Locked = false, int Size = 100, int Tint = 75,
     double X = 1, double Y = 1, bool Docked = false, DesktopPosition? Desktop = null);
 
-public enum MeterKind { Performance, Keystrokes, Mouse }
+public enum MeterKind { Performance, Keystrokes, Mouse, Clock, Battery, Weather }
+public sealed record HudOptions(bool Grid = true, bool Snap = true, bool Spacing = true, bool RobloxOnly = false);
 public sealed record MeterOptions(bool Enabled = false, bool Large = false, bool Locked = false,
-    double X = 1, double Y = .5, DesktopPosition? Desktop = null);
+    double X = 1, double Y = .5, DesktopPosition? Desktop = null, int Scale = 100,
+    bool Solid = false, bool AccentBorder = false, bool TwelveHour = false, string City = "", bool Fahrenheit = false);
 
 public sealed record Toolkit
 {
@@ -25,6 +27,7 @@ public sealed record Toolkit
     public string StudioBuild { get; init; } = "";
     public string PlayerBuild { get; init; } = "";
     public Dictionary<MeterKind, MeterOptions> Meters { get; init; } = [];
+    public HudOptions Hud { get; init; } = new();
     public MusicOptions Music { get; init; } = new();
     public bool MatchCursorTheme { get; init; }
     public string CursorStart { get; init; } = "#FFFFFF";
@@ -56,8 +59,8 @@ public sealed record Toolkit
         value is { Length: 7 } && value[0] == '#' && value.AsSpan(1).IndexOfAnyExcept("0123456789abcdefABCDEF") < 0;
 
     public bool Valid() => IsColour(CursorStart) && IsColour(CursorEnd) && DailySeconds != null && DailySeconds.Values.All(seconds => seconds >= 0 && seconds <= Seconds)
-        && Meters != null && Meters.All(pair => Enum.IsDefined(pair.Key)
-            && pair.Value is { X: >= 0 and <= 1, Y: >= 0 and <= 1 })
+        && Hud != null && Meters != null && Meters.All(pair => Enum.IsDefined(pair.Key)
+            && pair.Value is { Scale: >= 75 and <= 150, City.Length: <= 80, X: >= 0 and <= 1, Y: >= 0 and <= 1 })
         && Music is { Size: >= 80 and <= 120, Tint: >= 0 and <= 100, X: >= 0 and <= 1, Y: >= 0 and <= 1 }
         && Globals != null && PlayerOptions.Valid(PlayerOptions.Globals, Globals)
         && Packs is { Length: <= 100 } && Packs.All(p => p is { Name.Length: > 0 and <= 100 } && Enum.IsDefined(p.Target)

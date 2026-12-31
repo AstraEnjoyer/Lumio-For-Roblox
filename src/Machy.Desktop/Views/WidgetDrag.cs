@@ -12,6 +12,29 @@ internal sealed class WidgetDrag(Func<MainWindow, WidgetWindow?, PixelPoint, boo
 {
     private readonly Func<MainWindow, WidgetWindow?, PixelPoint, bool> _canDrop = canDrop ?? OverlaySurface.CanDrop;
     private Window? _preview;
+    private DesktopGrid? _grid;
+    private MainWindow? _gridHost;
+    private HudDisplay _display;
+
+    private void Grid(MainWindow main, PixelPoint cursor, bool desktop)
+    {
+        _gridHost = main;
+        bool enabled = ((MainViewModel)main.DataContext!).Tools.Hud.Grid;
+        main.DragGrid.IsVisible = enabled && !desktop;
+        var screen = main.Screens.ScreenFromPoint(cursor);
+        if (!desktop || !enabled || screen == null || !OverlaySurface.Native(main))
+        {
+            _grid?.Close();
+            _grid = null;
+            return;
+        }
+        var display = new HudDisplay(screen.WorkingArea, screen.Scaling);
+        if (_grid != null && _display == display) return;
+        _grid?.Close();
+        _display = display;
+        _grid = new DesktopGrid(main, display);
+        _grid.Show();
+    }
     private WidgetWindow? _desktop;
     private Control? _source;
     private readonly BlurEffect _blur = new();
@@ -45,9 +68,12 @@ internal sealed class WidgetDrag(Func<MainWindow, WidgetWindow?, PixelPoint, boo
             point.Y + size.Height - grab.Y <= main.Bounds.Height;
         if (!fromDesktop && (docking || fits))
         {
-            Cancel();
+            if (_source != null) Cancel();
+            if (!docking) Grid(main, cursor, false);
+            else ClearGrid();
             return;
         }
+        Grid(main, cursor, _outside);
         var scale = main.Screens.ScreenFromPoint(cursor)?.Scaling ?? main.RenderScaling;
         _target = new(cursor.X - (int)Math.Round((grab.X + WidgetWindow.Inset) * scale),
             cursor.Y - (int)Math.Round((grab.Y + WidgetWindow.Header) * scale));
@@ -76,6 +102,7 @@ internal sealed class WidgetDrag(Func<MainWindow, WidgetWindow?, PixelPoint, boo
                 Width = size.Width + 48, Height = size.Height + 48, WindowStartupLocation = WindowStartupLocation.Manual,
                 Content = new Viewbox { Child = copy, Stretch = Stretch.Uniform, Margin = new(24), ClipToBounds = false }
             };
+            OverlaySurface.HideFromSwitcher(_preview);
             var preview = _preview;
             void Shape() => OverlaySurface.Shape(preview, new Rect(new Point(24, 24), size),
                 source is MusicPlayer m ? m.Glass.Radius * size.Width / m.Width : 24);
@@ -97,7 +124,7 @@ internal sealed class WidgetDrag(Func<MainWindow, WidgetWindow?, PixelPoint, boo
 
     internal bool Drop(MainWindow main, MeterKind? kind, Size size)
     {
-        if (_source == null) return false;
+        if (_source == null) { ClearGrid(); return false; }
         bool desktop = TopLevel.GetTopLevel(_source) is WidgetWindow;
         if (desktop && !_canDrop(main, _desktop, _cursor)) _outside = true;
         _desktop = null;
@@ -115,8 +142,17 @@ internal sealed class WidgetDrag(Func<MainWindow, WidgetWindow?, PixelPoint, boo
         return true;
     }
 
+    private void ClearGrid()
+    {
+        if (_gridHost != null) _gridHost.DragGrid.IsVisible = false;
+        _gridHost = null;
+        _grid?.Close();
+        _grid = null;
+    }
+
     internal void Cancel()
     {
+        ClearGrid();
         _desktop?.RestorePosition();
         _desktop = null;
         if (_source != null)

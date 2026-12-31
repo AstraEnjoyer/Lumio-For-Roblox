@@ -25,14 +25,14 @@ internal sealed class MeterToolbar : Window
     private Point? _grab;
     private PixelPoint _start, _barStart;
 
-    internal MeterToolbar(WidgetWindow owner, MeterWidget meter, Border bar)
+    internal MeterToolbar(WidgetWindow owner, Control widget, Border bar)
     {
         var main = _main = owner.Main;
         var model = (MainViewModel)main.DataContext!;
+        var kind = (widget as MeterWidget)?.Kind;
         Title = owner.Title + " controls";
         WidgetGlass.CopyPalette(main, this);
-        if (OperatingSystem.IsWindows())
-            Win32Properties.AddWindowStylesCallback(this, (style, ex) => (style, ex | 0x08000000)); // WS_EX_NOACTIVATE
+        OverlaySurface.HideFromSwitcher(this);
         SystemDecorations = SystemDecorations.None;
         WindowStartupLocation = WindowStartupLocation.Manual;
         ShowActivated = ShowInTaskbar = CanResize = false;
@@ -66,7 +66,11 @@ internal sealed class MeterToolbar : Window
         ToolTip.SetTip(_grip, "Drag to move or return to Machy");
         _row.Children.Insert(0, _grip);
         var remove = new MenuItem { Header = "Remove widget" };
-        remove.Click += (_, _) => model.SetMeter(meter.Kind, model.Meter(meter.Kind) with { Enabled = false });
+        remove.Click += (_, _) =>
+        {
+            if (kind is { } k) model.SetMeter(k, model.Meter(k) with { Enabled = false });
+            else model.MusicEnabled = false;
+        };
         var edit = new MenuItem { Header = "Edit desktop HUD" };
         edit.Click += (_, _) => main.Desktops.Edit();
         _grip.ContextMenu = new ContextMenu { Items = { edit, remove } };
@@ -77,7 +81,8 @@ internal sealed class MeterToolbar : Window
 
         _grip.PointerPressed += (_, e) =>
         {
-            if (model.Meter(meter.Kind).Locked || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+            if ((kind is { } k ? model.Meter(k).Locked : model.MusicLocked) || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+            if (widget is MeterWidget meter) meter.FinishEntry();
             _generation++;
             _destination = null;
             _lastDrag = 0;
@@ -100,10 +105,10 @@ internal sealed class MeterToolbar : Window
                 e.Pointer.Capture(null);
                 main.Desktops.Edit();
                 if (main.Desktops.Editor is { } session)
-                    session.At(cursor).StartPlacement(WidgetDefinition.All.Single(w => w.Kind == meter.Kind), cursor);
+                    session.At(cursor).StartPlacement(WidgetDefinition.All.Single(w => w.Kind == kind), cursor);
                 return;
             }
-            _drag.Move(main, meter, cursor, grab, new(meter.Width, meter.Height));
+            _drag.Move(main, widget, cursor, grab, owner.BodySize);
             if (Position != _barStart + delta)
             {
                 Position = _barStart + delta;
@@ -120,7 +125,7 @@ internal sealed class MeterToolbar : Window
             if (_grab == null || e.InitialPressMouseButton != MouseButton.Left) return;
             _grab = null;
             e.Pointer.Capture(null);
-            _drag.Drop(main, meter.Kind, new(meter.Width, meter.Height));
+            _drag.Drop(main, kind, owner.BodySize);
             main.Desktops.ArrangeBars();
         };
         _grip.PointerCaptureLost += (_, _) =>
@@ -175,7 +180,7 @@ internal sealed class MeterToolbar : Window
 
     internal void MoveTo(PixelRect target)
     {
-        if (_destination == target) return;
+        if (_destination == target && IsVisible) return;
         _destination = target;
         var start = Position;
         var from = _turn.Angle;
