@@ -6,7 +6,7 @@ Machy is an independent desktop launcher for Roblox Player, built with C#, .NET 
 
 ## Download and setup
 
-1. Download **Machy-…-win-x64.zip** from the [latest release](https://github.com/AstraEnjoyer/Lumio-For-Roblox/releases/latest). The unsigned Windows x64 build includes .NET.
+1. Download **Machy-…-win-x64.zip** from the [latest release](https://github.com/AstraEnjoyer/Machy-Roblox/releases/latest). The unsigned Windows x64 build includes .NET.
 2. Right-click the ZIP, choose **Extract All**, then open **Machy.exe**. For updates, close Machy first and extract into a fresh folder.
 3. If needed, choose **Install Roblox**. Close any running Player, pick a graphics profile and select **Launch Roblox**. Sign in through Roblox.
 

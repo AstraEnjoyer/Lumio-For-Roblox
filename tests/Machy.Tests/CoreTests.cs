@@ -8,8 +8,8 @@ namespace Machy.Tests;
 public class CoreTests : Fixture
 {
     [Theory]
-    [InlineData(Destination.Repository, "https://github.com/AstraEnjoyer/Lumio-For-Roblox")]
-    [InlineData(Destination.Releases, "https://github.com/AstraEnjoyer/Lumio-For-Roblox/releases/latest")]
+    [InlineData(Destination.Repository, "https://github.com/AstraEnjoyer/Machy-Roblox")]
+    [InlineData(Destination.Releases, "https://github.com/AstraEnjoyer/Machy-Roblox/releases/latest")]
     public void GitHubLinksUseProjectRepository(Destination destination, string expected) =>
         Assert.Equal(expected, Bootstrapper.DestinationUrl(destination));
 

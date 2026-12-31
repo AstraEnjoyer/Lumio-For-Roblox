@@ -34,12 +34,12 @@ public sealed class StartupMark : Control
         var eye = new StreamGeometry();
         using (var path = eye.Open())
         {
-            var lift = 7 * _closed;
+            var lift = 8 * _closed;
             path.BeginFigure(new Point(144, 150 - lift), true);
-            path.CubicBezierTo(new Point(147, 119 + 34 * _closed), new Point(198, 119 + 34 * _closed), new Point(200, 150 - lift));
-            path.QuadraticBezierTo(new Point(201, 158 - lift), new Point(193, 155 - lift));
-            path.QuadraticBezierTo(new Point(172, 145 + 24 * _closed), new Point(151, 155 - lift));
-            path.QuadraticBezierTo(new Point(143, 158 - lift), new Point(144, 150 - lift));
+            path.CubicBezierTo(new Point(147, 119 + 30 * _closed), new Point(198, 119 + 30 * _closed), new Point(200, 150 - lift));
+            path.QuadraticBezierTo(new Point(201, 158 - 4 * _closed), new Point(193, 155 - _closed));
+            path.QuadraticBezierTo(new Point(172, 145 + 23 * _closed), new Point(151, 155 - _closed));
+            path.QuadraticBezierTo(new Point(143, 158 - 4 * _closed), new Point(144, 150 - lift));
             path.EndFigure(true);
         }
         context.DrawGeometry(Ink, null, eye);
