@@ -86,6 +86,15 @@ The gallery adapts to one or two columns. It uses a local copy of your Windows w
 - **Keystrokes** lights up W, A, S, D and Space while held. Large adds left Shift. Machy text boxes are excluded.
 - **Mouse Motion** shows pointer movement. Its trail fades back to the center. Reduce motion hides the trail.
 
+### Desktop HUD editor
+
+Choose **Widgets → Edit desktop HUD** or right-click a desktop grip and choose **Edit desktop HUD**. You can also open the editor from the tray. Hold **Shift** while dragging a gallery preview or a meter grip to start editing with that widget selected. Ordinary dragging still works.
+
+- Select **Add HUD** or **Search** to place a widget or select one already on the desktop. The editor uses previews. Selecting Music Player for desktop placement moves it out of the dock only when you save.
+- Drag to move, or use the arrow keys for small adjustments. **Shift** makes arrow steps larger. Hold **Alt** while dragging to bypass snapping. **Preferences** controls the grid, snapping and spacing guides for this session.
+- Drag the lower-right handle or use **−** and **+** to change size. **Pin** keeps the widget above other windows after saving. To move a locked widget, unlock it in its settings first.
+- **Save layout** applies the draft together. **Cancel** or **Esc** discards it. Machy returns to its previous window or tray state. If a save fails, the editor keeps the draft open for another attempt.
+
 ### Desktop widgets
 
 With Machy in a restored window, drag a card preview or a placed widget beyond the window edge and release. Drag it back into Machy to bring it inside. You can also select **+** in the gallery to bring an unlocked widget back. Desktop positions and pin settings survive a restart. If you disconnect a display, Machy fits the widget to an available work area.

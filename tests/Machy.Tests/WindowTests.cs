@@ -27,6 +27,193 @@ public static class TestApp
 public class WindowTests : Fixture
 {
     [AvaloniaFact]
+    public void HudShiftDragStartsOnlyAfterMovementAndResizeCanBeCancelled()
+    {
+        var model = new MainViewModel(Store, PlayerService) { Page = Section.Widgets, ReducedMotion = true };
+        var main = new MainWindow(model) { Width = 820, Height = 630 };
+        main.Show();
+        try
+        {
+            Capture(main, "hud-compact");
+            var card = main.GetVisualDescendants().OfType<Border>()
+                .Single(c => AutomationProperties.GetName(c) == "Drag Performance");
+            var start = card.TranslatePoint(new Point(80, 50), main)!.Value;
+            main.MouseDown(start, MouseButton.Left, RawInputModifiers.Shift);
+            main.MouseMove(start + new Vector(1, 1), RawInputModifiers.LeftMouseButton | RawInputModifiers.Shift);
+            Assert.Null(main.Desktops.Editor);
+            main.MouseMove(start + new Vector(22, 15), RawInputModifiers.LeftMouseButton | RawInputModifiers.Shift);
+            var session = Assert.IsType<HudSession>(main.Desktops.Editor);
+            var editor = Assert.Single(session.Editors);
+            var item = Assert.IsType<HudItem>(session.Selected);
+            Assert.Equal(MeterKind.Performance, item.Definition.Kind);
+            var destination = new Point(490, 416);
+            editor.MouseMove(destination, RawInputModifiers.LeftMouseButton);
+            editor.MouseUp(destination, MouseButton.Left);
+            Capture(editor, "hud-drop");
+            Assert.InRange(((Vector)(editor.Face(item).Center - destination)).Length, 0, 18);
+            var corner = editor.Face(item).BottomRight;
+            editor.MouseDown(corner, MouseButton.Left);
+            editor.MouseMove(corner + new Vector(52, 32), RawInputModifiers.LeftMouseButton);
+            editor.MouseUp(corner + new Vector(52, 32), MouseButton.Left);
+            Assert.True(item.Large);
+            Click(editor, "Cancel");
+            Assert.Null(main.Desktops.Editor);
+            Assert.False(model.Meter(MeterKind.Performance).Enabled);
+            Assert.Empty(main.Desktops.Windows);
+        }
+        finally { main.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void HudFailedWriteRetainsDraftAndAllowsRetry()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = true };
+        var main = new MainWindow(model);
+        main.Show();
+        try
+        {
+            main.Desktops.Edit();
+            var session = main.Desktops.Editor!;
+            var editor = Assert.Single(session.Editors);
+            session.Add(editor, session.Items.Single(i => i.Definition.Kind == MeterKind.Keystrokes));
+            var draft = session.Selected!.Position;
+            var path = Path.Combine(Root, "preferences.json");
+            if (File.Exists(path)) File.Move(path, path + ".bak");
+            Directory.CreateDirectory(path);
+            session.Save();
+            Assert.Same(session, main.Desktops.Editor);
+            Assert.True(editor.IsVisible);
+            Assert.Equal(draft, session.Selected.Position);
+            Assert.False(model.Meter(MeterKind.Keystrokes).Enabled);
+            Directory.Delete(path);
+            session.Save();
+            Assert.Null(main.Desktops.Editor);
+            Assert.Equal(draft, Store.Load().Tools.Meters[MeterKind.Keystrokes].Desktop);
+        }
+        finally { main.Close(); }
+    }
+
+    [Fact]
+    public void HudCoordinatesRecoverFromTemporaryClampingAndRespectMixedDpi()
+    {
+        var size = new Size(290, 132);
+        var original = new DesktopPosition(2170, 1230, false);
+        foreach (var display in new HudDisplay[]
+        {
+            new(new(0, 0, 2560, 1600), 1), new(new(0, 0, 2048, 1536), 1.25),
+            new(new(0, 0, 800, 600), 1), new(new(-1920, -60, 1920, 1080), 1.5),
+            new(new(0, 0, 2560, 1600), 1)
+        })
+        {
+            var face = display.Face(original, size);
+            Assert.InRange(face.Right, 0, display.Size.Width);
+            Assert.InRange(face.Bottom, 0, display.Size.Height);
+            var saved = display.Position(face.Position, size, false);
+            Assert.False(saved.Pinned);
+            if (display.Area.Width == 2560) Assert.Equal(original, saved);
+            else Assert.NotEqual(original, saved);
+            Assert.Equal(face, display.Face(saved, size));
+        }
+        Assert.Equal((350d, (double?)400), HudDisplay.Snap(354, 100, 800, [], true));
+        Assert.Equal((120d, (double?)120), HudDisplay.Snap(117, 60, 800, [(20, 96)], true));
+        Assert.Equal((180d, (double?)210), HudDisplay.Snap(177, 60, 800, [(20, 140), (280, 410)], true));
+        Assert.Null(HudDisplay.Snap(177, 60, 800, [(20, 140), (280, 410)], false).Guide);
+    }
+
+    [AvaloniaFact]
+    public void HudEditsStayInTheDraftUntilSaveAndRestoreTheLauncher()
+    {
+        var model = new MainViewModel(Store, PlayerService) { Page = Section.Widgets, ReducedMotion = true };
+        model.SetMusic(model.Music with { Docked = true });
+        var music = model.Music;
+        var main = new MainWindow(model);
+        main.Show();
+        try
+        {
+            Capture(main, "hud-entry");
+            Click(main, "Edit desktop HUD");
+            var session = Assert.IsType<HudSession>(main.Desktops.Editor);
+            var editor = Assert.Single(session.Editors);
+            Capture(editor, "hud-empty");
+            ClickControl(editor, "Performance");
+            var item = Assert.IsType<HudItem>(session.Selected);
+            var initial = editor.Face(item);
+            editor.MouseDown(initial.Center, MouseButton.Left);
+            editor.MouseMove(initial.Center + new Vector(105, 42), RawInputModifiers.LeftMouseButton);
+            editor.MouseUp(initial.Center + new Vector(105, 42), MouseButton.Left);
+            Assert.NotEqual(initial, editor.Face(item));
+            var x = item.Position!.X;
+            Press(editor, PhysicalKey.ArrowRight);
+            Assert.True(item.Position.X > x);
+            ClickControl(editor, "Larger widget");
+            ClickControl(editor, "Toggle always on top");
+            Assert.True(item.Large);
+            Assert.False(item.Position.Pinned);
+            Capture(editor, "hud-selected");
+            ClickControl(editor, "Search widgets");
+            editor.FindControl<TextBox>("Query")!.Text = "mouse";
+            Capture(editor, "hud-search");
+            ClickControl(editor, "Mouse Motion");
+            Assert.Empty(Store.Load().Tools.Meters);
+            Assert.Empty(main.Desktops.Windows);
+            model.ThemeIndex = (int)Appearance.Dark;
+            ClickControl(editor, "HUD preferences");
+            Capture(editor, "hud-preferences");
+            ClickControl(editor, "Toggle toolbar");
+            model.Themes.Single(t => t.Family.Name == ColourScheme.Mono).Choose.Execute(null);
+            Capture(editor, "hud-mono");
+            Click(editor, "Save layout");
+            Assert.Null(main.Desktops.Editor);
+            Assert.Equal(WindowState.Normal, main.WindowState);
+            Assert.Equal(2, main.Desktops.Windows.Count());
+            var saved = Store.Load().Tools;
+            Assert.Equal(item.Position, saved.Meters[MeterKind.Performance].Desktop);
+            Assert.True(saved.Meters[MeterKind.Performance].Large);
+            Assert.NotNull(saved.Meters[MeterKind.Mouse].Desktop);
+            Assert.Equal(music, saved.Music);
+        }
+        finally { main.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void HudCancelKeepsTrayLocksPinAndMusicDock()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = true };
+        model.SetMusic(model.Music with { Docked = true });
+        model.SetMeter(MeterKind.Mouse, new(Enabled: true, Locked: true, Desktop: new(190, 260, false)));
+        var initial = model.Tools;
+        var main = new MainWindow(model);
+        main.Show();
+        try
+        {
+            main.Hide();
+            var live = Assert.Single(main.Desktops.Windows);
+            main.Desktops.Edit();
+            var session = main.Desktops.Editor!;
+            var editor = Assert.Single(session.Editors);
+            Assert.False(live.IsVisible);
+            Capture(editor, "hud-tray");
+            var locked = session.Items.Single(i => i.Locked);
+            var center = editor.Face(locked).Center;
+            editor.MouseDown(center, MouseButton.Left);
+            editor.MouseMove(new(400, 332), RawInputModifiers.LeftMouseButton);
+            editor.MouseUp(new(400, 332), MouseButton.Left);
+            Assert.False(locked.Changed);
+            ClickControl(editor, "Add HUD");
+            ClickControl(editor, "Music Player");
+            Capture(editor, "hud-music");
+            editor.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Assert.Null(main.Desktops.Editor);
+            Assert.False(main.IsVisible);
+            Assert.True(live.IsVisible);
+            Assert.False(live.Topmost);
+            Assert.Equal(initial, model.Tools);
+            Assert.True(Store.Load().Tools.Music.Docked);
+        }
+        finally { main.Close(); }
+    }
+
+    [AvaloniaFact]
     public void MachiFollowsTheThemeAndOnlyAppearsInEmptyListsAndAbout()
     {
         Store.Save(new Preferences { History = [new(DateTimeOffset.Now, "Test", "Entry")] });

@@ -79,14 +79,18 @@ internal sealed class MeterWidget : Grid
         return copy;
     }
 
+    internal static Size FaceSize(MeterKind kind, bool large) => kind switch
+    {
+        MeterKind.Performance => large ? new(290, 132) : new(235, 76),
+        MeterKind.Keystrokes => large ? new(206, 155) : new(166, 112),
+        _ => large ? new(176, 176) : new(120, 120)
+    };
+
     internal void Resize(bool large)
     {
-        (Width, Height) = Kind switch
-        {
-            MeterKind.Performance => large ? (290, 132) : (235, 76),
-            MeterKind.Keystrokes => large ? (206, 155) : (166, 112),
-            _ => large ? (176, 176) : (120, 120)
-        };
+        var size = FaceSize(Kind, large);
+        Width = size.Width;
+        Height = size.Height;
         _display.Large = large;
         _display.InvalidateVisual();
     }

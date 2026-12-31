@@ -17,12 +17,32 @@ internal sealed class DesktopWidgets
     private readonly Dictionary<Control, WidgetWindow> _windows = new();
     internal IEnumerable<WidgetWindow> Windows => _windows.Values;
 
+    internal HudSession? Editor { get; private set; }
+
+    internal void Edit()
+    {
+        if (Editor != null) return;
+        Editor = new HudSession(_main, _model);
+        Editor.Start();
+    }
+
+    internal void EndEdit(bool restore = true)
+    {
+        if (Editor is not { } session) return;
+        Editor = null;
+        session.Close(restore);
+        if (!restore) return;
+        foreach (var widget in Windows) widget.RefreshVisibility();
+        ArrangeBars();
+    }
+
     internal DesktopWidgets(MainWindow main, MainViewModel model)
     {
         _main = main;
         _model = model;
         main.Closed += (_, _) =>
         {
+            EndEdit(false);
             foreach (var widget in _windows.Keys.ToArray()) Remove(widget);
         };
     }
@@ -30,6 +50,7 @@ internal sealed class DesktopWidgets
     internal void SyncTheme()
     {
         foreach (var overlay in Windows) overlay.SyncTheme();
+        if (Editor != null) foreach (var editor in Editor.Editors) editor.SyncTheme();
     }
 
     internal void Save(MeterKind? kind, DesktopPosition position)
@@ -155,6 +176,9 @@ internal sealed class WidgetWindow : Window
         ActionButton("Widget settings", "M1 5H5V3H8V5H23V7H8V9H5V7H1Z M1 11H15V9H18V11H23V13H18V15H15V13H1Z M1 17H8V15H11V17H23V19H11V21H8V19H1Z", settings);
         _pin = ActionButton("Always on top", "M6 2H18V5H16V11L20 15V16H13L12 23 11 16H4V15L8 11V5H6Z",
             () => main.Desktops.Save(kind, _position! with { Pinned = !Topmost }));
+        var edit = new MenuItem { Header = "Edit desktop HUD" };
+        edit.Click += (_, _) => main.Desktops.Edit();
+        row.ContextMenu = new ContextMenu { Items = { edit } };
         _toolbar = new Border
         {
             Child = row, CornerRadius = new(18), Padding = new(2), Background = (IBrush)Resources["WidgetBar"]!,
@@ -226,9 +250,20 @@ internal sealed class WidgetWindow : Window
             music.Place();
         }
         else Fit(new(_widget.Width, _widget.Height));
-        if (_widget.IsVisible && !IsVisible) Show();
-        else if (!_widget.IsVisible && IsVisible) Hide();
+        RefreshVisibility();
         Main.Desktops.ArrangeBars();
+    }
+
+    internal void RefreshVisibility()
+    {
+        bool visible = _widget.IsVisible && Main.Desktops.Editor == null;
+        if (visible && !IsVisible) Show();
+        else if (!visible && IsVisible) Hide();
+        if (ControlsWindow is { } bar && bar.IsVisible != visible)
+        {
+            if (visible) bar.Show(this);
+            else bar.Hide();
+        }
     }
 
     internal void RestorePosition() => Fit(_size);

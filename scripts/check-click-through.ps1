@@ -17,6 +17,8 @@ public class InputTarget : Form {
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point at);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, int data, UIntPtr extra);
+    [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
     struct RectangleEdges { public int Left, Top, Right, Bottom; }
 
     int downs, ups, drags, wheels;
@@ -109,7 +111,47 @@ public class InputTarget : Form {
                     throw new Exception("Unexpected toolbar hit region after rotating.");
             }
             Console.WriteLine("Side and top grips work. Empty corners pass through.");
+            CheckHud(controls, title);
         }
+    }
+    void CheckHud(IntPtr controls, string title) {
+        RectangleEdges bar, before, after;
+        var meter = FindWindow(null, title);
+        if (!GetWindowRect(controls, out bar) || !GetWindowRect(meter, out before))
+            throw new Exception("Missing meter before HUD edit");
+        var grip = new Point((bar.Left+bar.Right)/2-51,(bar.Top+bar.Bottom)/2);
+        Cursor.Position = grip;
+        Pump(120);
+        keybd_event(0x10,0,0,UIntPtr.Zero);
+        try {
+            Pump(100);
+            mouse_event(2,0,0,0,UIntPtr.Zero);
+            Pump(100);
+            Cursor.Position = new Point(grip.X-40,grip.Y+50);
+            Pump(700);
+            Cursor.Position = new Point(360,380);
+            Pump(150);
+        } finally {
+            mouse_event(4,0,0,0,UIntPtr.Zero);
+            keybd_event(0x10,0,2,UIntPtr.Zero);
+        }
+        Pump(300);
+        var editor = FindWindow(null, "Machy \u00b7 Desktop HUD");
+        if (!IsWindowVisible(editor) || IsWindowVisible(meter) || IsWindowVisible(controls))
+            throw new Exception("Shift-drag did not replace the live widget with the HUD editor.");
+        // Activate the edit surface even if the no-activate grip did not transfer focus.
+        Cursor.Position = new Point(35,410);
+        Pump(100);
+        mouse_event(2,0,0,0,UIntPtr.Zero);
+        mouse_event(4,0,0,0,UIntPtr.Zero);
+        Pump(150);
+        if (GetForegroundWindow() != editor) throw new Exception("HUD did not take focus");
+        SendKeys.SendWait("{ESC}");
+        Pump(650);
+        if (IsWindowVisible(editor) || !IsWindowVisible(controls) || !IsWindowVisible(meter) ||
+            !GetWindowRect(meter,out after) || after.Left != before.Left || after.Top != before.Top)
+            throw new Exception("Cancel did not restore the desktop meter and grip.");
+        Console.WriteLine("Shift-drag entered the desktop HUD. Escape restored the original meter and grip.");
     }
     public void RunChecks() {
         Show(); Activate(); Pump(500);

@@ -1,0 +1,102 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:Machy.Desktop.Views" x:Class="Machy.Desktop.Views.HudEditor"
+        Title="Machy · Desktop HUD" Icon="/Assets/Machy.ico" Background="Transparent" TransparencyBackgroundFallback="{DynamicResource Sidebar}"
+        TransparencyLevelHint="Transparent" SystemDecorations="None" ShowInTaskbar="False"
+        Topmost="True" CanResize="False" WindowStartupLocation="Manual">
+  <Window.Styles>
+    <Style Selector="Border.hudBar">
+      <Setter Property="Background" Value="{DynamicResource OverlaySurface}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="26"/>
+      <Setter Property="Padding" Value="6"/>
+      <Setter Property="BoxShadow" Value="0 5 20 0 #30000000"/>
+    </Style>
+    <Style Selector="Button.hud">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Height" Value="38"/>
+      <Setter Property="Padding" Value="12,0"/>
+      <Setter Property="CornerRadius" Value="19"/>
+    </Style>
+    <Style Selector="Button.hud:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Hover}"/>
+    </Style>
+    <Style Selector="Button.action">
+      <Setter Property="Background" Value="{DynamicResource SolidAccent}"/>
+      <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/>
+      <Setter Property="Padding" Value="18,0"/>
+    </Style>
+    <Style Selector="Button.action:pointerover">
+      <Setter Property="Opacity" Value="0.85"/>
+    </Style>
+  </Window.Styles>
+  <Grid Name="Root" Background="{DynamicResource Scrim}">
+    <Grid Name="Backdrop" IsHitTestVisible="False"/>
+    <Canvas Name="Stage" Focusable="True" Background="Transparent" ClipToBounds="True"/>
+    <StackPanel Name="Header" Margin="10,16" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Top">
+      <Border Classes="hudBar" HorizontalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <StackPanel Name="Commands" Orientation="Horizontal" Spacing="4">
+            <StackPanel Name="Brand" Orientation="Horizontal" Margin="10,0,12,0" Spacing="7" VerticalAlignment="Center">
+              <Image Source="/Assets/Machy.png" Width="26" Height="26" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              <TextBlock Text="Machy" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"/>
+            </StackPanel>
+            <Button Classes="hud action" Name="Add" AutomationProperties.Name="Add HUD">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <v:Glyph Kind="Plus" Width="16" Height="16"/><TextBlock Text="Add HUD"/>
+              </StackPanel>
+            </Button>
+            <Button Classes="hud" Name="Find" AutomationProperties.Name="Search widgets">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <v:Glyph Kind="Search" Width="16" Height="16"/><TextBlock Text="Search"/>
+              </StackPanel>
+            </Button>
+            <Button Classes="hud" Name="Options" AutomationProperties.Name="HUD preferences">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <v:Glyph Kind="Settings" Width="16" Height="16"/><TextBlock Text="Preferences"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+          <Button Classes="hud" Name="Fold" AutomationProperties.Name="Toggle toolbar">
+            <v:Glyph Name="Chevron" Kind="Down" Width="16" Height="16" RenderTransform="rotate(180deg)"/>
+          </Button>
+        </StackPanel>
+      </Border>
+      <Border Name="Library" Classes="hudBar" Width="326" Padding="12" IsVisible="False">
+        <StackPanel Spacing="6">
+          <TextBox Name="Query" Watermark="Search widgets" CornerRadius="17" AutomationProperties.Name="Find a widget"/>
+          <StackPanel Name="Results"/>
+          <TextBlock Name="NoMatch" Classes="sub" Text="No matching widgets" Margin="12"/>
+        </StackPanel>
+      </Border>
+      <Border Name="Preferences" Classes="hudBar" Padding="20,12" IsVisible="False" HorizontalAlignment="Center">
+        <StackPanel Spacing="4">
+          <CheckBox Name="ShowGrid" Content="Show grid" IsChecked="True"/>
+          <CheckBox Name="Snap" Content="Snap to grid and guides" IsChecked="True"/>
+          <CheckBox Name="Spacing" Content="Match spacing" IsChecked="True"/>
+          <TextBlock Classes="sub" Text="Hold Alt to move freely" Margin="0,4,0,2"/>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+    <StackPanel Name="Footer" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="8,16">
+      <Border Name="Message" Classes="hudBar" Padding="16,8" HorizontalAlignment="Center">
+        <TextBlock Name="Hint" TextWrapping="Wrap" FontSize="13"/>
+      </Border>
+      <Border Classes="hudBar" HorizontalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <StackPanel Name="Selection" Orientation="Horizontal" Spacing="2">
+            <TextBlock Name="Label" VerticalAlignment="Center" Margin="12,0,6,0" FontWeight="SemiBold"/>
+            <Button Name="Smaller" Classes="hud" Content="−" FontSize="18" AutomationProperties.Name="Smaller widget"/>
+            <TextBlock Name="SizeLabel" VerticalAlignment="Center" FontSize="13"/>
+            <Button Name="Larger" Classes="hud" Content="+" FontSize="18" AutomationProperties.Name="Larger widget"/>
+            <Button Name="Pin" Classes="hud" AutomationProperties.Name="Toggle always on top"/>
+            <Border Width="1" Height="22" Margin="4,0" Background="{DynamicResource Line}"/>
+          </StackPanel>
+          <Button Name="Cancel" Classes="hud" Content="Cancel"/>
+          <Button Name="Save" Classes="hud action" Content="Save layout"/>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </Grid>
+</Window>

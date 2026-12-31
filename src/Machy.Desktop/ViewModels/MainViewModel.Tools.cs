@@ -20,6 +20,14 @@ public sealed partial class MainViewModel
     internal void SetMeter(MeterKind kind, MeterOptions options) =>
         SaveTools(Tools with { Meters = new(Tools.Meters) { [kind] = options } });
 
+    internal bool SaveDesktopLayout(Dictionary<MeterKind, MeterOptions> meters, MusicOptions music)
+    {
+        bool musicChanged = Music != music;
+        if (!SaveTools(Tools with { Meters = meters, Music = music })) return false;
+        if (musicChanged) RefreshMusic();
+        return true;
+    }
+
     private bool SaveTools(Toolkit next)
     {
         if (next == Tools) return true;
