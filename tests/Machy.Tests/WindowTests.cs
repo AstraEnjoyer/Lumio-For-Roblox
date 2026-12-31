@@ -27,6 +27,51 @@ public static class TestApp
 public class WindowTests : Fixture
 {
     [AvaloniaFact]
+    public void MachiFollowsTheThemeAndOnlyAppearsInEmptyListsAndAbout()
+    {
+        Store.Save(new Preferences { History = [new(DateTimeOffset.Now, "Test", "Entry")] });
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = true, ThemeIndex = (int)Appearance.Light };
+        var window = new MainWindow(model) { Width = 720, Height = 590 };
+        window.Show();
+        try
+        {
+            IEnumerable<ContentControl> VisiblePoses() => window.GetVisualDescendants().OfType<ContentControl>()
+                .Where(c => c.Classes.Contains("machi") && c.IsEffectivelyVisible);
+
+            void CheckPose(string pose)
+            {
+                Capture(window, $"machi-{pose}");
+                var illustration = Assert.Single(VisiblePoses());
+                Assert.Contains(pose, illustration.Classes);
+                Assert.False(illustration.IsHitTestVisible);
+                var scarf = illustration.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>()
+                    .Where(p => p.Classes.Contains("scarf")).ToArray();
+                Assert.NotEmpty(scarf);
+                Assert.All(scarf, p => Assert.Same(window.Resources["SolidAccent"], p.Fill));
+            }
+
+            model.NavigateCommand.Execute(Section.About);
+            CheckPose("wave");
+            model.ThemeIndex = (int)Appearance.Dark;
+            model.NavigateCommand.Execute(Section.Activity);
+            window.UpdateLayout();
+            Assert.Empty(VisiblePoses());
+            model.ClearHistoryCommand.Execute(null);
+            CheckPose("sleep");
+
+            model.NavigateCommand.Execute(Section.Home);
+            model.Themes.Single(t => t.Family.Name == ColourScheme.Mono).Choose.Execute(null);
+            model.Search.ShowCommand.Execute(null);
+            model.Search.Query = "zzznomatches";
+            CheckPose("peek");
+            model.Search.Query = "About Machy";
+            window.UpdateLayout();
+            Assert.Empty(VisiblePoses());
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void PerformanceModePreservesTheUsersMotionSettings()
     {
         var model = new MainViewModel(Store, PlayerService) { ReducedMotion = false, MotionBlur = 63 };

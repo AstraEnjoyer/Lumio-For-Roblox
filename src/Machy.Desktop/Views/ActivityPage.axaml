@@ -9,7 +9,10 @@
     <TextBlock Classes="sub" Text="Clearing history also resets the game genres saved for your feed on this device."/>
     <Border Classes="group" Padding="20">
       <Grid>
-        <TextBlock Margin="0,36" HorizontalAlignment="Center" Text="No activity yet" IsVisible="{Binding !HasHistory}"/>
+        <StackPanel IsVisible="{Binding !HasHistory}" Margin="0,22" Spacing="12" HorizontalAlignment="Center">
+          <ContentControl Classes="machi sleep" Width="156" Height="110" AutomationProperties.Name="Machi asleep"/>
+          <TextBlock HorizontalAlignment="Center" Text="No activity yet"/>
+        </StackPanel>
         <ItemsControl ItemsSource="{Binding History}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="c:ActivityEntry">

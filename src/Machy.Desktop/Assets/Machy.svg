@@ -1,26 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256">
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
   <title>Machy</title>
-  <defs>
-    <radialGradient id="night" cx=".5" cy=".09" r=".92">
-      <stop stop-color="#01030a"/>
-      <stop offset=".51" stop-color="#030817"/>
-      <stop offset=".72" stop-color="#051e4e"/>
-      <stop offset=".9" stop-color="#064bb7"/>
-      <stop offset="1" stop-color="#0868e9"/>
-    </radialGradient>
-    <linearGradient id="rim" x2="0" y2="1">
-      <stop stop-color="#90caff"/>
-      <stop offset=".38" stop-color="#1654ad"/>
-      <stop offset="1" stop-color="#449dff"/>
-    </linearGradient>
-    <linearGradient id="moon" x2="0" y2="1">
-      <stop offset=".5" stop-color="#fff"/>
-      <stop offset=".85" stop-color="#e4f1ff"/>
-      <stop offset="1" stop-color="#a4caff"/>
-    </linearGradient>
-  </defs>
-  <rect x="1.5" y="1.5" width="253" height="253" rx="61" fill="url(#night)" stroke="url(#rim)" stroke-width="3"/>
-  <path fill="url(#moon)" d="M48 135 54 66Q56 46 72 57L116 90Q128 99 140 90L184 57Q200 46 202 66L208 135C212 184 177 202 128 202S44 184 48 135Z"/>
-  <path fill="#030817" d="M76 149C79 126 108 126 112 149Q113 154 107 152Q94 148 81 152Q75 154 76 149Z
-                          M144 149C148 126 177 126 180 149Q181 154 175 152Q162 148 149 152Q143 154 144 149Z"/>
+  <path fill="#fff" stroke="#070E24" stroke-width="15" stroke-linejoin="round"
+        d="M128 77C122 77 119 75 113 70L69 34C61 27 57 24 50 24C39 24 32 33 30 46
+           C26 67 17 118 17 139C17 194 65 231 128 231C191 231 239 194 239 139
+           C239 118 230 67 226 46C224 33 217 24 206 24C199 24 195 27 187 34L143 70C137 75 134 77 128 77Z"/>
+  <path fill="#070E24"
+        d="M56 150C58 119 109 119 112 150Q113 158 105 155Q84 145 63 155Q55 158 56 150Z
+           M144 150C147 119 198 119 200 150Q201 158 193 155Q172 145 151 155Q143 158 144 150Z"/>
 </svg>

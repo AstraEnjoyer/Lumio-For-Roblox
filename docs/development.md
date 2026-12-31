@@ -33,6 +33,12 @@ For manual publishing from the tested commit on Linux, run `scripts/package-wind
 
 All pages apply the first wheel movement immediately, then use Avalonia frame callbacks and elapsed time for smooth scrolling. Vertical scroll edges fade only where content continues. Skia adds a light blur in the edge strips when the drawing surface is available. Windows uses Avalonia’s default hardware acceleration and composition options, with software rendering available as a fallback. The actual frame rate depends on the display and graphics driver. Theme previews reuse temporary images during a slide and return to vector rendering at rest.
 
+### Machi artwork
+
+The mascot poses live in [Machi.axaml](../src/Machy.Desktop/Views/Machi.axaml). Replace the contents of any pose template to update its illustration. Keep the scarf on `SolidAccent` so it follows Appearance settings.
+
+[Machy.svg](../src/Machy.Desktop/Assets/Machy.svg) is the source for the transparent 256 px PNG and the Windows ICO (256, 128, 64, 48, 40, 32, 24, 20 and 16 px). If the face changes, align the wink in `Views/StartupMark.cs` with the right eye in the SVG.
+
 ### Project structure
 
 - **Machy.Core** contains profile data, atomic JSON writes, version discovery, installer validation, process launch and per-version recovery, public game metadata and local join detection.

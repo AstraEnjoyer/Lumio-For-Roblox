@@ -43,6 +43,7 @@
   </Application.Resources>
   <Application.Styles>
     <FluentTheme/>
+    <StyleInclude Source="/Views/Machi.axaml"/>
     <Style Selector="Slider">
       <Setter Property="Height" Value="34"/>
       <Setter Property="Foreground" Value="{DynamicResource SolidAccent}"/>
