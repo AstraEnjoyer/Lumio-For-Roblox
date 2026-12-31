@@ -92,7 +92,9 @@ With Lumio in a restored window, drag a card preview or a placed widget beyond t
 
 The three buttons above the widget open Lumio, open that widget’s settings, and toggle **Always on top**. The theme accent highlights the pin when enabled. Desktop widgets stay active when you minimize Lumio or send it to the tray. Quit Lumio to close them all.
 
-Input displays normally use Lumio window events. When another app has focus, placed input widgets in a visible Lumio window or on the desktop show cursor motion or the current state of W, A, S, D, Space and optionally left Shift across other apps, including while you type. Remove them to stop background input display. Minimizing Lumio also stops its in-window input widgets. Lumio does not save or send input history. Games that lock the cursor may show little movement.
+Input displays normally use Lumio window events. When another app has focus, placed input widgets in a visible Lumio window or on the desktop show mouse motion or the current state of W, A, S, D, Space and optionally left Shift across other apps, including while you type. Remove them to stop background input display. Minimizing Lumio also stops its in-window input widgets. Lumio does not save or send input history.
+
+On Windows, Mouse Motion uses Raw Input to show physical mouse movement when a game hides or recenters the cursor. In menus, the dot follows the moving pointer. Devices that report only absolute positions and systems where Raw Input is unavailable rely on cursor movement, so a locked cursor can still leave the dot centered.
 
 Each overlay is a separate Windows window. Lumio does not inject anything into Roblox. Use windowed or borderless mode if exclusive fullscreen covers the widgets.
 
