@@ -2961,6 +2961,94 @@ public class WindowTests : Fixture
     }
 
     [AvaloniaFact]
+    public async Task SnowmenTradeSnowballsWithoutBlockingHome()
+    {
+        var model = new MainViewModel(Store, PlayerService, new FeatureService())
+            { ReducedMotion = true, ThemeIndex = (int)Appearance.Dark };
+        var window = new MainWindow(model);
+        window.Show();
+        try
+        {
+            var home = window.HomeView;
+            var pair = home.Snowmen;
+            Assert.False(pair.IsEffectivelyVisible);
+            window.Width = 720;
+            window.Height = 590;
+            model.Themes.Single(t => t.Family.Name == ColourScheme.Snow).Choose.Execute(null);
+            Capture(window, "snowmen-compact");
+            Assert.True(pair.IsEffectivelyVisible);
+            var players = pair.GetVisualChildren().OfType<Button>().ToArray();
+            Assert.Equal(2, players.Length);
+            Assert.True(players[0].Bounds.Contains(new Point(46, 55)));
+            Assert.True(players[1].Bounds.Contains(new Point(154, 55)));
+            ClickAt(window, players[0]);
+            Assert.Same(players[0], pair.Thrower);
+            Assert.False(pair.InFlight);
+            Assert.True(players[1].Focus(NavigationMethod.Tab));
+            Press(window, PhysicalKey.Space);
+            Assert.Same(players[1], pair.Thrower);
+            Assert.False(pair.InFlight);
+
+            for (int id = 1; id <= 2; id++)
+            {
+                var card = new GameCard(new Game(id, id, $"Game {id}", "Adventure"), _ => { });
+                var url = new Uri($"https://t0.rbxcdn.com/{id}");
+                card.Apply(new GameDetails(id, card.Game.Name, 100, url) { UniverseId = id });
+                card.ReplaceThumbnail(new RenderTargetBitmap(new PixelSize(96, 54)), url);
+                model.Browse.VisibleGames.Add(card);
+            }
+            Capture(window, "snowmen-feature");
+            Assert.True(home.HasFeature);
+            ClickAt(window, players[0]);
+            Assert.Same(players[0], pair.Thrower);
+            ClickControl(window, "Next featured game");
+            Assert.Equal(1, home.Rotation.Index);
+
+            // Inspect the throw on the click itself. Draining the headless render
+            // queue can outlast a whole toss on a software renderer.
+            model.ReducedMotion = false;
+            bool started = false;
+            void CheckThrow(object? sender, Avalonia.Interactivity.RoutedEventArgs args)
+            {
+                Assert.Same(sender, pair.Thrower);
+                Assert.True(pair.InFlight);
+                started = true;
+            }
+            players[1].Click += CheckThrow;
+            ClickAt(window, players[1]);
+            Assert.True(started);
+            ClickAt(window, players[0]);
+            Assert.Same(players[0], pair.Thrower);
+            for (int i = 0; i < 100 && pair.InFlight; i++)
+            {
+                await Task.Delay(16);
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                Dispatcher.UIThread.RunJobs();
+            }
+            Assert.False(pair.InFlight);
+            started = false;
+            players[1].Click += (_, _) => model.PerformanceMode = true;
+            ClickAt(window, players[1]);
+            Assert.True(started);
+            Assert.True(model.PerformanceMode);
+            Assert.False(pair.InFlight);
+            ClickAt(window, players[0]);
+            Assert.False(pair.InFlight);
+            Assert.Same(players[0], pair.Thrower);
+            window.Width = 1100;
+            window.Height = 760;
+            model.ThemeIndex = (int)Appearance.Light;
+            Capture(window, "snowmen-light");
+            ClickControl(window, "Browse games");
+            Assert.True(window.Scroll.Offset.Y > 0);
+            Assert.False(home.SnowScene.IsEnabled);
+            model.Themes.Single(t => t.Family.Name == ColourScheme.Mono).Choose.Execute(null);
+            Assert.False(pair.IsEffectivelyVisible);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public async Task SnowFollowsVisibilityAndMotionPreferences()
     {
         var model = new MainViewModel(Store, PlayerService) { ReducedMotion = true, ThemeIndex = (int)Appearance.Dark };

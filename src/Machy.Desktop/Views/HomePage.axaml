@@ -33,6 +33,26 @@
   </UserControl.Resources>
   <UserControl.Styles>
     <StyleInclude Source="/Views/SlideStyles.axaml"/>
+    <Style Selector="Viewbox#SnowScene">
+      <Setter Property="Width" Value="144"/>
+    </Style>
+    <Style Selector="Viewbox#SnowScene.featured">
+      <Setter Property="Width" Value="200"/>
+      <Setter Property="Margin" Value="0,0,0,70"/>
+    </Style>
+    <Style Selector="Window.short Viewbox#SnowScene.featured">
+      <Setter Property="Width" Value="154"/>
+    </Style>
+    <Style Selector="Button.snowman, Button.snowman:pointerover">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="FocusAdorner" Value="{x:Null}"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="2"/>
+      <Setter Property="CornerRadius" Value="34"/>
+    </Style>
+    <Style Selector="Button.snowman:focus-visible">
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
     <Style Selector="TextBlock#GameTitle"><Setter Property="FontSize" Value="56"/></Style>
     <Style Selector="Window.small TextBlock#GameTitle"><Setter Property="FontSize" Value="40"/></Style>
     <Style Selector="Window.short TextBlock#GameTitle"><Setter Property="FontSize" Value="38"/></Style>
@@ -97,6 +117,10 @@
   <Grid>
   <StackPanel Name="Landing">
     <Grid Name="Front">
+      <Viewbox Name="SnowScene" IsVisible="False" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+               Opacity="{Binding #FeatureCopy.Opacity}" IsEnabled="{Binding #FeatureCopy.IsHitTestVisible}">
+        <v:Snowmen Name="Snowmen" Width="200" Height="116" Accent="{DynamicResource SolidAccent}"/>
+      </Viewbox>
       <StackPanel Name="FeatureCopy" VerticalAlignment="Center" Margin="0,0,60,44" Spacing="24">
         <StackPanel Name="Caption" IsVisible="False" Spacing="14" MaxWidth="680" HorizontalAlignment="Left">
           <StackPanel Orientation="Horizontal" Spacing="9">

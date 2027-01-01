@@ -482,8 +482,12 @@ public partial class MainWindow : Window
         return .2126 * Linear(fill.R) + .7152 * Linear(fill.G) + .0722 * Linear(fill.B) > .179 ? Brushes.Black : Brushes.White;
     }
 
-    private void UpdateSnowfall() =>
-        Flakes.SetMotion(Winter.IsVisible && IsVisible && WindowState != WindowState.Minimized && !_model.ReducedMotion);
+    private void UpdateSnowfall()
+    {
+        bool moving = Winter.IsVisible && IsVisible && WindowState != WindowState.Minimized && !_model.ReducedMotion;
+        Flakes.SetMotion(moving);
+        HomeView.Snowmen.SetMotion(moving);
+    }
 
     private void ApplyPalette()
     {
@@ -493,7 +497,7 @@ public partial class MainWindow : Window
         var ink = Color.Parse(dark ? colour.Dark : colour.Light);
         var family = _model.CurrentTheme;
         var palette = dark ? family.Dark : family.Light;
-        Winter.IsVisible = family.Name == ColourScheme.Snow;
+        HomeView.SnowScene.IsVisible = Winter.IsVisible = family.Name == ColourScheme.Snow;
         Classes.Set("snow", Winter.IsVisible);
         if (Winter.IsVisible)
         {
