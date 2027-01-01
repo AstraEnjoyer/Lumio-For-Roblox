@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Machy.Core;
@@ -16,6 +17,164 @@ namespace Machy.Tests;
 
 public class ExpressiveWindowTests : Fixture
 {
+    [AvaloniaFact]
+    public async Task HomeKeepsTheSelectedGameProfileAndArtTogether()
+    {
+        PlayerService.SupportsPlayer = true;
+        PlayerService.Installation = new Player("version-ready");
+        var model = new MainViewModel(Store, PlayerService)
+            { Minimize = false, ReducedMotion = true, ThemeIndex = (int)Appearance.Dark };
+        var games = model.Browse.VisibleGames;
+        long opened = 0;
+        foreach (var (index, name) in new[] { "Sunset Valley", "Alpine Run", "Moonrise" }.Index())
+        {
+            var id = index + 1;
+            var uri = new Uri($"https://t0.rbxcdn.com/{id}");
+            var card = new GameCard(new Game(id, id, name, "Adventure"), place => opened = place);
+            card.Apply(new GameDetails(id, name, 4250, uri) { UniverseId = id, Visits = 12_300_000, MaxPlayers = 24 });
+            var cover = new RenderTargetBitmap(new PixelSize(768, 432));
+            using (var dc = cover.CreateDrawingContext())
+            {
+                Color sky = Color.Parse(index switch { 0 => "#FE805B", 1 => "#46DCC2", _ => "#8B80FF" });
+                dc.FillRectangle(new LinearGradientBrush
+                {
+                    StartPoint = RelativePoint.TopLeft, EndPoint = RelativePoint.BottomRight,
+                    GradientStops = { new(Colors.MidnightBlue, 0), new(sky, .78) }
+                }, new Rect(0, 0, 768, 432));
+                dc.DrawEllipse(Brushes.LemonChiffon, null, new Point(540, 158), 78, 78);
+                dc.DrawGeometry(Brushes.MidnightBlue, null, Geometry.Parse("M0 260L219 132L470 310L663 183L768 244V432H0Z"));
+            }
+            card.ReplaceThumbnail(cover, uri);
+            games.Add(card);
+        }
+        var window = new MainWindow(model, expressive: true);
+        window.Show();
+        try
+        {
+            var stage = window.HomeView.Stage!;
+            Capture(window, "home");
+            var tint = stage.Resources["CoverAction"];
+            var first = Assert.IsType<HomeSlide>(Assert.Single(stage.Covers.Children));
+            Assert.Same(games[0].Cover, first.Current.Source);
+            Assert.Same(games[1].Cover, first.Next.Source);
+            Assert.Same(games[2].Cover, first.Previous.Source);
+            Assert.Equal(stage.Details.Bounds.Width, stage.Details.Bounds.Height);
+            Assert.Equal(window.Scroll.Bounds.Height, window.HomeView.Front.Bounds.Height);
+            Click(window, stage.Next);
+            Assert.Same(games[1], stage.Play.CommandParameter);
+            Click(window, stage.Details);
+            Assert.Equal(2L, opened);
+            Assert.Same(games[1].Cover, Assert.IsType<HomeSlide>(Assert.Single(stage.Covers.Children)).Artwork.Source);
+            Assert.NotEqual(((ISolidColorBrush)tint!).Color, ((ISolidColorBrush)stage.Resources["CoverAction"]!).Color);
+            window.MouseWheel(new Point(380, 240), new Vector(1, 0));
+            Assert.Same(games[0], stage.Play.CommandParameter);
+            Click(window, stage.Selector.Picker);
+            var flyout = Assert.IsType<Flyout>(stage.Selector.Picker.Flyout);
+            Assert.True(flyout.IsOpen);
+            var content = (Control)flyout.Content!;
+            var popup = TopLevel.GetTopLevel(content)!;
+            Capture(popup, "profiles");
+            var choice = content.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Performance");
+            Click(popup, choice.FindAncestorOfType<Button>()!);
+            Assert.False(flyout.IsOpen);
+            Assert.Equal("Performance", model.ActiveName);
+            Click(window, stage.Play);
+            if (model.PlayFeaturedCommand.ExecutionTask is { } task) await task;
+            Assert.Equal(1L, PlayerService.Joined?.Place);
+            Assert.Equal(Profile.Create(Preset.Performance).Graphics, PlayerService.Configured);
+            model.ThemeIndex = (int)Appearance.Light;
+            Capture(window, "home-light");
+            window.Width = 720;
+            window.Height = 590;
+            model.Themes.Single(t => t.Family.Name == ColourScheme.Snow).Choose.Execute(null);
+            Capture(window, "home-snow");
+            Assert.Equal(window.Scroll.Bounds.Height, window.HomeView.Front.Bounds.Height);
+            Click(window, window.Collapse);
+            Capture(window, "home-expanded");
+            Assert.True(stage.TranslatePoint(default, window)!.Value.X > window.Sidebar.Bounds.Right);
+            Assert.True(stage.Details.TranslatePoint(new Point(stage.Details.Bounds.Width, 0), stage)!.Value.X <= stage.Bounds.Width);
+            Click(window, window.Collapse);
+            model.ReducedMotion = false;
+            Capture(window, "home-motion");
+            Assert.True(stage.Pause.IsEffectivelyVisible);
+            Click(window, stage.Pause);
+            Assert.True(window.HomeView.Paused);
+            void AdvanceFrames()
+            {
+                for (int i = 0; i < 12; i++)
+                {
+                    stage.Advance(1d / 60);
+                    Assert.InRange(stage.Covers.Children.OfType<HomeSlide>().Count(layer => layer.Copy.Opacity > 0), 0, 1);
+                }
+            }
+            Click(window, stage.Next);
+            AdvanceFrames();
+            Assert.Same(games[1], stage.Play.CommandParameter);
+            Click(window, stage.Previous);
+            AdvanceFrames();
+            Assert.Same(games[0], stage.Play.CommandParameter);
+            model.ReducedMotion = true;
+            Layout(window);
+            Assert.Same(games[0], Assert.IsType<HomeSlide>(Assert.Single(stage.Covers.Children)).Card);
+            Assert.Same(games[0].Cover, Assert.IsType<Image>(Assert.Single(stage.CurrentImages.Children)).Source);
+            Click(window, stage.Browse);
+            Assert.Equal(window.HomeView.Front.Bounds.Height, window.Scroll.Offset.Y);
+            Capture(window, "library");
+            var tile = window.HomeView.DiscoverCards.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("game"));
+            Assert.Equal(new CornerRadius(22), tile.CornerRadius);
+            Assert.Equal(14, tile.CornerRadius.TopLeft - tile.Padding.Left - tile.BorderThickness.Left);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task HomeReservesSpaceForLoadingRetryAndTheFirstCover()
+    {
+        var service = new RecommendationTests.RankedGames { Picture = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+        var model = new MainViewModel(Store, PlayerService, service) { ReducedMotion = true };
+        var window = new MainWindow(model, expressive: true);
+        window.Show();
+        try
+        {
+            var home = window.HomeView;
+            var stage = home.Stage!;
+            Capture(window, "loading");
+            Assert.True(stage.Loading.IsEffectivelyVisible && stage.Sleep.IsEffectivelyVisible);
+            Assert.True(stage.Browse.IsEffectivelyVisible && stage.Launch.IsEffectivelyVisible);
+            var before = home.Library.Bounds.Y;
+            service.Picture.SetException(new HttpRequestException());
+            for (int i = 0; i < 150 && !stage.Unavailable.IsEffectivelyVisible; i++) await Task.Delay(10);
+            window.Width = 720;
+            model.Themes.Single(t => t.Family.Name == ColourScheme.Mono).Choose.Execute(null);
+            Capture(window, "retry");
+            Assert.True(stage.Unavailable.IsEffectivelyVisible);
+            service.Picture = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            Click(window, stage.Unavailable.GetVisualDescendants().OfType<Button>().Single());
+            for (int i = 0; i < 150 && !stage.Loading.IsEffectivelyVisible; i++) await Task.Delay(10);
+            Assert.True(stage.Loading.IsEffectivelyVisible);
+            using var asset = Avalonia.Platform.AssetLoader.Open(new Uri("avares://Machy/Assets/Machy.png"));
+            using var bytes = new MemoryStream();
+            asset.CopyTo(bytes);
+            service.Picture.SetResult(bytes.ToArray());
+            for (int i = 0; i < 150 && !home.HasFeature; i++) await Task.Delay(10);
+            Layout(window);
+            Assert.True(home.HasFeature && stage.Play.IsEffectivelyVisible);
+            Assert.False(stage.Waiting.IsVisible);
+            Assert.Equal(before, home.Library.Bounds.Y);
+            Assert.Equal(window.Scroll.Bounds.Height, before);
+        }
+        finally { window.Close(); }
+    }
+
+    private static void Capture(TopLevel root, string name)
+    {
+        Layout(root);
+        using var frame = root.CaptureRenderedFrame();
+        Assert.NotNull(frame);
+        if (Environment.GetEnvironmentVariable("MACHY_CAPTURE_DIR") is { } dir)
+            frame.Save(Path.Combine(dir, $"expressive-{name}.png"));
+    }
+
     [AvaloniaFact]
     public void RailChangesOncePerDestinationAcrossInputMethods()
     {
@@ -52,9 +211,26 @@ public class ExpressiveWindowTests : Fixture
 
             Click(window, Link(window, "Settings"));
             ChangedTo(Section.Settings);
+            var appearance = preview.Rotation;
             Click(window, Link(window, "Go to Roblox Player"));
             Assert.True(model.PlayerSection);
+            ChangedTo(Section.Settings);
+            Assert.True(preview.Rotation > appearance);
+            AssertCentered(window, "Go to Roblox Player");
+            Click(window, Link(window, "Go to Roblox Player"));
             Assert.Equal(previous, preview.TargetIndex);
+            var player = preview.Rotation;
+            var performance = Link(window, "Go to Performance");
+            Assert.True(performance.Focus(NavigationMethod.Tab));
+            Press(window, PhysicalKey.Space);
+            Assert.True(model.PerformanceSection);
+            ChangedTo(Section.Settings);
+            Assert.True(preview.Rotation < player);
+            AssertCentered(window, "Go to Performance");
+            window.Scroll.ScrollToEnd();
+            Layout(window);
+            Assert.True(model.PlayerSection);
+            ChangedTo(Section.Settings);
             Press(window, PhysicalKey.Escape);
             ChangedTo(Section.Profiles);
             Press(window, PhysicalKey.K, RawInputModifiers.Control);
@@ -186,7 +362,7 @@ public class ExpressiveWindowTests : Fixture
         Assert.InRange(((Vector)(actual - center)).Length, 0, 1);
     }
 
-    private static void Click(MainWindow window, Button button)
+    private static void Click(TopLevel window, Button button)
     {
         var point = button.TranslatePoint(new Rect(button.Bounds.Size).Center, window)!.Value;
         window.MouseMove(point);
@@ -202,7 +378,7 @@ public class ExpressiveWindowTests : Fixture
         Layout(window);
     }
 
-    private static void Layout(MainWindow window)
+    private static void Layout(TopLevel window)
     {
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();

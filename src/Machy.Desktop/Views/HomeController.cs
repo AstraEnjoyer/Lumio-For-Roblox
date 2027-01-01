@@ -14,7 +14,8 @@ internal sealed class HomeController(MainWindow window, MainViewModel model)
     private bool _slideshowEligible;
     private long _lastSlideTick;
     private readonly SlideNavigation _slides = new();
-    private readonly TranslateTransform _featureShift = new(), _gridShift = new();
+    private TranslateTransform _featureShift = new();
+    private readonly TranslateTransform _gridShift = new();
     private readonly HomeBackdrop _backdrop = new(window, model);
     private bool _refreshQueued;
     private double _landingOffset;
@@ -50,16 +51,20 @@ internal sealed class HomeController(MainWindow window, MainViewModel model)
             window.ScheduleThumbnails();
         };
         _backdrop.Attach();
-        window.HomeView.FeatureCopy.RenderTransform = _featureShift;
+        if (window.HomeView.Stage is { } stage) _featureShift = stage.Parallax;
+        else window.HomeView.FeatureCopy.RenderTransform = _featureShift;
         window.HomeView.Library.RenderTransform = _gridShift;
         window.HomeView.Front.SizeChanged += (_, _) => SizeHero();
-        _slides.Attach(window.HomeView.SlideControls);
-        window.AddHandler(InputElement.PointerMovedEvent, (_, e) =>
+        if (window.HomeView.Stage == null)
         {
-            if (model.Home && !model.ViewingGame && !window.HomeView.InHistory && window.HomeView.SlideControls.IsHitTestVisible)
-                window.HomeView.TrackArrows(e.GetPosition(window.HomeView.SlideControls));
-        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        window.PointerExited += (_, _) => window.HomeView.TrackArrows(null);
+            _slides.Attach(window.HomeView.SlideControls);
+            window.AddHandler(InputElement.PointerMovedEvent, (_, e) =>
+            {
+                if (model.Home && !model.ViewingGame && !window.HomeView.InHistory && window.HomeView.SlideControls.IsHitTestVisible)
+                    window.HomeView.TrackArrows(e.GetPosition(window.HomeView.SlideControls));
+            }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+            window.PointerExited += (_, _) => window.HomeView.TrackArrows(null);
+        }
         window.HomeView.StepRequested += Advance;
         window.HomeView.BrowseRequested += () => window.ScrollTo(window.HomeView.Front.Bounds.Height);
         window.PropertyChanged += (_, e) =>
@@ -68,20 +73,24 @@ internal sealed class HomeController(MainWindow window, MainViewModel model)
                 e.Property == Window.IsActiveProperty)
                 UpdateSlideshow();
         };
+
         _slideshow.Tick += (_, _) =>
         {
             var now = Stopwatch.GetTimestamp();
             double seconds = Stopwatch.GetElapsedTime(_lastSlideTick, now).TotalSeconds;
             _lastSlideTick = now;
             if (!window.LiveHome || !window.IsActive || model.AwaitingLaunch || window.HomeView.Paused ||
-                window.HomeView.Previous.IsPressed || window.HomeView.Next.IsPressed ||
-                window.HomeView.Actions.IsPointerOver || window.HomeView.Actions.IsKeyboardFocusWithin ||
-                window.HomeView.Selector.Picker.Flyout?.IsOpen == true || !window.SidebarCollapsed) return;
+                window.HomeView.Interacting || !window.SidebarCollapsed || window.WelcomeVisible) return;
             window.HomeView.UpdateMeter(false, Math.Min(seconds, .25));
             if (window.HomeView.Progress >= 1) Advance(1);
         };
         window.Scroll.SizeChanged += (_, _) =>
         {
+            if (window.HomeView.Stage != null && window.Scroll.Bounds.Height > 0)
+            {
+                window.HomeView.Front.Height = window.HomeView.Library.MinHeight = window.Scroll.Bounds.Height;
+                SizeHero();
+            }
             if (model.Browse.SupportsCharts && !window.HomeView.HasFeature && window.Scroll.Bounds.Height > 0)
                 window.HomeView.Present(null, window.Scroll.Bounds.Height, model.ReducedMotion);
             QueueFeatureUpdate();
@@ -130,6 +139,13 @@ internal sealed class HomeController(MainWindow window, MainViewModel model)
 
     internal void SizeHero()
     {
+        if (window.HomeView.Stage is { } stage)
+        {
+            double gutter = Math.Max(0, (window.Scroll.Bounds.Width - window.HomeView.Front.Bounds.Width) / 2
+                - window.ContentArea.Margin.Left);
+            stage.Margin = new Thickness(Math.Max(0, window.Navigation.Bounds.Width - 66 - gutter), 0, 0, 0);
+            return;
+        }
         _featureShift.X = Math.Clamp(window.Navigation.Bounds.Width - 66, 0, 165);
         window.HomeView.Previous.Margin = new Thickness(_featureShift.X, 0, 0, 0);
         window.HomeView.Caption.MaxWidth = Math.Clamp(window.HomeView.Front.Bounds.Width - _featureShift.X - 124, 240, 680);
@@ -160,7 +176,7 @@ internal sealed class HomeController(MainWindow window, MainViewModel model)
         deck.Update(model.Browse, chooseLoaded: !window.HomeView.HasFeature);
         // Reserve the viewport before artwork arrives, even if the user has already scrolled.
         var current = deck.Current is { HasThumbnail: true } ready ? ready : null;
-        var reveal = current != null && !window.HomeView.HasFeature && window.HomeView.Waiting.IsVisible;
+        var reveal = window.HomeView.Stage == null && current != null && !window.HomeView.HasFeature && window.HomeView.Waiting.IsVisible;
         window.HomeView.Present(current, window.Scroll.Bounds.Height, model.ReducedMotion);
         if (reveal && !model.ReducedMotion && window.Scroll.Offset.Y < 1)
             _backdrop.ChangeArt(current!, 0, reveal: true);
@@ -177,8 +193,8 @@ internal sealed class HomeController(MainWindow window, MainViewModel model)
         if (!window.HomeView.HasFeature || !window.HomeView.Rotation.Step(direction)) return;
         _slideshow.Stop();
         var next = window.HomeView.Rotation.Current!;
-        window.HomeView.Present(next, window.Scroll.Bounds.Height, model.ReducedMotion);
-        _backdrop.ChangeArt(next, direction);
+        window.HomeView.Present(next, window.Scroll.Bounds.Height, model.ReducedMotion, direction);
+        if (window.HomeView.Stage == null) _backdrop.ChangeArt(next, direction);
         RevealLibrary();
         window.ScheduleThumbnails();
     }
@@ -192,16 +208,24 @@ internal sealed class HomeController(MainWindow window, MainViewModel model)
         if (!model.Home || model.ViewingGame) return;
         var hero = window.HomeView.HasStage && !window.HomeView.InHistory;
         double position = hero ? Math.Clamp(window.Scroll.Offset.Y / Math.Max(1, window.Scroll.Bounds.Height), 0, 1) : 1;
-        if (position >= .55) window.HomeView.TrackArrows(null);
         var reveal = ScrollReveal(position);
         var animate = hero && !model.ReducedMotion;
-        window.HomeView.FeatureCopy.Opacity = animate ? 1 - Math.Min(1, reveal * 1.7) : 1;
-        window.HomeView.SlideControls.Opacity = window.HomeView.FeatureCopy.Opacity;
-        window.HomeView.FeatureCopy.IsHitTestVisible = window.HomeView.SlideControls.IsHitTestVisible = !hero || position < .55;
-        window.HomeView.BrowseGames.Opacity = animate ? 1 - Math.Min(1, position * 1.5) : 1;
+        if (window.HomeView.Stage is { } stage)
+        {
+            stage.Reveal(animate ? reveal : 0);
+        }
+        else
+        {
+            if (position >= .55) window.HomeView.TrackArrows(null);
+            window.HomeView.FeatureCopy.Opacity = animate ? 1 - Math.Min(1, reveal * 1.7) : 1;
+            window.HomeView.SlideControls.Opacity = window.HomeView.FeatureCopy.Opacity;
+            window.HomeView.FeatureCopy.IsHitTestVisible = window.HomeView.SlideControls.IsHitTestVisible = !hero || position < .55;
+            window.HomeView.BrowseGames.Opacity = animate ? 1 - Math.Min(1, position * 1.5) : 1;
+        }
         MoveLayers(_featureShift, _gridShift, position * window.Scroll.Bounds.Height, reveal, animate);
         window.HomeView.Library.Opacity = animate ? .44 + .56 * Math.Min(1, reveal * 1.5) : 1;
-        _slideshowEligible = animate && window.HomeView.HasFeature && position < .01 && window.HomeView.Rotation.Multiple;
+        _slideshowEligible = animate && window.HomeView.HasFeature && position < .01 &&
+            (window.HomeView.Stage?.CanStep ?? window.HomeView.Rotation.Multiple);
         UpdateSlideshow();
         _backdrop.Reveal(position, reveal);
     }

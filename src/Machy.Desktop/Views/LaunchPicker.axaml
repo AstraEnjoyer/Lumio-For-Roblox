@@ -11,7 +11,7 @@
       <Flyout Placement="BottomEdgeAlignedLeft" HorizontalOffset="-9">
         <StackPanel Width="218" Spacing="4">
           <Grid>
-            <ScrollViewer MaxHeight="230">
+            <ScrollViewer Name="ProfileList" MaxHeight="230">
               <ItemsControl ItemsSource="{Binding Choices}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:ProfileChoice">

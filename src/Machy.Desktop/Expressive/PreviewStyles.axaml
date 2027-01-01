@@ -56,4 +56,22 @@
   <Style Selector="Border#RailSurface">
     <Setter Property="Background" Value="{DynamicResource ExpressiveRail}"/>
   </Style>
+  <Style Selector="FlyoutPresenter.expressiveProfiles /template/ Border.menuSurface">
+    <Setter Property="Background" Value="{DynamicResource ExpressiveSurface}"/>
+    <Setter Property="Padding" Value="9"/>
+    <Setter Property="CornerRadius" Value="26"/>
+  </Style>
+  <Style Selector="FlyoutPresenter.expressiveProfiles Button.menuChoice">
+    <Setter Property="Height" Value="44"/>
+    <Setter Property="CornerRadius" Value="16"/>
+    <Setter Property="Padding" Value="16,0"/>
+  </Style>
+  <Style Selector="FlyoutPresenter.expressiveProfiles Button.menuChoice.current">
+    <Setter Property="Background" Value="{DynamicResource ExpressivePrimaryContainer}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+  </Style>
+  <Style Selector="FlyoutPresenter.expressiveProfiles Button.menuChoice:pointerover, FlyoutPresenter.expressiveProfiles Button.menuChoice:focus-visible">
+    <Setter Property="Background" Value="{DynamicResource ExpressiveSecondaryContainer}"/>
+  </Style>
 </Styles>

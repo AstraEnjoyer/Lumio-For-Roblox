@@ -43,16 +43,28 @@ internal sealed class FeaturedGames
 
     private int Offset(int delta) => (_index + delta + _cards.Length) % _cards.Length;
 
-    public bool Step(int direction)
+    private int NextLoaded(int direction)
     {
         for (int i = 1; i < _cards.Length; i++)
         {
             int index = Offset(direction * i);
-            if (!_cards[index].HasThumbnail) continue;
-            _index = index;
-            return true;
+            if (_cards[index].HasThumbnail) return index;
         }
-        return false;
+        return -1;
+    }
+
+    internal GameCard? Neighbor(int direction)
+    {
+        int index = NextLoaded(direction);
+        return index < 0 ? null : _cards[index];
+    }
+
+    public bool Step(int direction)
+    {
+        int index = NextLoaded(direction);
+        if (index < 0) return false;
+        _index = index;
+        return true;
     }
 
     public IEnumerable<GameCard> Window(bool preload)
