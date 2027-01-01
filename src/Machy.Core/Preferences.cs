@@ -102,6 +102,10 @@ public sealed record Preferences
     public Appearance Theme { get; init; }
     public ColourScheme Scheme { get; init; }
     public Highlight Highlight { get; init; } = Highlight.Blue;
+    // Existing installations predate setup. Only a new store starts with it pending.
+    public bool WelcomeComplete { get; init; } = true;
+    public string DisplayName { get; init; } = "";
+    public long[] FavouritePlaces { get; init; } = [];
     public string Bio { get; init; } = "";
     public string[] Interests { get; init; } = [];
     public ActivityEntry[] History { get; init; } = [];
@@ -114,6 +118,9 @@ public sealed record Preferences
 
     public bool IsValid() => Profiles is { Length: >= 3 } && Active >= 0 && Active < Profiles.Length
         && SlopMode is >= 0 and <= 2 && GameShortcut is >= 0 and <= 3 && Enum.IsDefined(Theme) && Enum.IsDefined(Scheme) && Enum.IsDefined(Highlight)
+        && DisplayName is { Length: <= 32 } && !DisplayName.Any(char.IsControl)
+        && FavouritePlaces is { Length: 0 or >= 3 and <= 5 }
+        && FavouritePlaces.All(id => id > 0) && FavouritePlaces.Distinct().Count() == FavouritePlaces.Length
         && Bio is { Length: <= 240 } && Tools != null && Tools.Valid() && History != null && History.All(x => x != null)
         && Profiles.Select((p, i) => p is { Graphics: { } g } && !string.IsNullOrWhiteSpace(p.Name)
             && p.Preset == (i < 3 ? (Preset)i : Preset.Custom)
@@ -149,7 +156,7 @@ public sealed class PreferenceStore(string directory)
 
     public Preferences Load()
     {
-        if (!File.Exists(_path)) return new();
+        if (!File.Exists(_path)) return new() { WelcomeComplete = false };
         try
         {
             using var document = JsonDocument.Parse(File.ReadAllText(_path));
@@ -188,6 +195,7 @@ public sealed class PreferenceStore(string directory)
     public static void Export(string path, Preferences preferences) =>
         JsonFile.Write(path, preferences with
         {
+            DisplayName = "", FavouritePlaces = [], WelcomeComplete = true,
             Bio = "", History = [], Interests = [], Tools = preferences.Tools with { Packs = [], Seconds = 0, DailySeconds = [], GameTimes = [] }
         });
 
@@ -203,6 +211,7 @@ public sealed class PreferenceStore(string directory)
         backup = UpgradeTitle(backup);
         return backup with
         {
+            DisplayName = current.DisplayName, FavouritePlaces = current.FavouritePlaces, WelcomeComplete = current.WelcomeComplete,
             Bio = current.Bio, History = current.History, Interests = current.Interests,
             Tools = backup.Tools with
             {

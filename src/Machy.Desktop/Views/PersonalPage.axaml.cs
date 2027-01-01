@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
-using Avalonia.Platform.Storage;
 using Machy.Desktop.Services;
 using Machy.Desktop.ViewModels;
 
@@ -74,15 +73,9 @@ public partial class PersonalPage : UserControl
         bool wide = sender == Landscape;
         try
         {
-            var files = await window.StorageProvider.OpenFilePickerAsync(new()
-            {
-                Title = "Choose a picture · up to 8 MB",
-                FileTypeFilter = [new("Images") { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.webp"] }]
-            });
-            using var file = files.FirstOrDefault();
-            if (file == null || _owner != model) return;
-            await using var input = await file.OpenReadAsync();
-            await Task.Run(() => ProfileArt.Import(model.ProfileFolder, input, wide));
+            var crop = await ProfileArt.ChooseAsync(window, wide);
+            if (crop == null || _owner != model) return;
+            ProfileArt.Save(model.ProfileFolder, crop, wide);
             LoadImage(wide);
         }
         catch (OperationCanceledException) { }

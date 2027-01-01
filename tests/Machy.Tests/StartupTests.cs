@@ -64,6 +64,11 @@ public sealed class StartupTests : Fixture
             Assert.Empty(panel.Layers.GetVisualDescendants().OfType<StartupScroll>());
             Assert.Equal(openSearch, window.Spotlight.IsVisible);
             Assert.Equal(openSearch, model.Search.IsOpen);
+            if (openSearch)
+            {
+                Assert.Empty(window.GetVisualDescendants().OfType<WelcomePanel>());
+                Assert.True(model.NeedsWelcome);
+            }
             Assert.Null(window.Spotlight.Sheet.Effect);
             Assert.Equal(1, window.Spotlight.Opacity);
             Assert.Null(window.PreferencesView.Content);

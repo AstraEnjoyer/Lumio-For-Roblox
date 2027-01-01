@@ -98,7 +98,7 @@ public partial class MainWindow : Window
         UpdateLayoutSize();
         AddHandler(PointerPressedEvent, (_, e) =>
         {
-            if (!_collapsed && e.Source is Visual target && !Sidebar.IsVisualAncestorOf(target))
+            if (_welcome == null && !_collapsed && e.Source is Visual target && !Sidebar.IsVisualAncestorOf(target))
                 SetCollapsed(true);
         }, RoutingStrategies.Tunnel);
         Sidebar.AddHandler(Button.ClickEvent, (_, e) =>
@@ -281,6 +281,7 @@ public partial class MainWindow : Window
             {
                 ScheduleThumbnails();
                 SizeIcon.Kind = WindowState == WindowState.Maximized ? "Restore" : "Square";
+                if (_welcome != null) _welcome.SizeGlyph.Kind = SizeIcon.Kind;
                 Shell.CornerRadius = WindowState is WindowState.Maximized or WindowState.FullScreen ? default : new CornerRadius(14);
             }
         };
@@ -392,8 +393,47 @@ public partial class MainWindow : Window
         target.BringIntoView(new Rect(0, -28, target.Bounds.Width, target.Bounds.Height + 56));
     }
 
+    private WelcomePanel? _welcome;
+
+    private void ReplayWelcome(object? sender, RoutedEventArgs e) => ShowWelcome();
+
+    internal void ShowWelcome(StartupPanel? cover = null)
+    {
+        // A search opened during warm-up belongs to the user. Keep setup pending for next launch.
+        if (_welcome != null || _model.AwaitingLaunch || _model.Search.IsOpen) return;
+        var root = (Grid)Shell.Child!;
+        _welcome = new WelcomePanel();
+        WindowButtons.Opacity = 0;
+        TourShade.Opacity = 1;
+        _welcome.TitleStrip.PointerPressed += DragWindow;
+        _welcome.Minimize.Click += MinimizeWindow;
+        _welcome.Maximize.Click += MaximizeWindow;
+        _welcome.Exit.Click += CloseWindow;
+        Grid.SetColumnSpan(_welcome, 2);
+        root.Children.Insert(cover == null ? root.Children.Count : root.Children.IndexOf(cover), _welcome);
+    }
+
+    internal void TourPage(Section section, bool finished = false)
+    {
+        if (HomeView.InHistory) _home.SwitchHistory(false);
+        _homeOffset = 0;
+        _model.NavigateCommand.Execute(section);
+        SetCollapsed(finished);
+        TourShade.IsVisible = !finished;
+        if (!finished || _welcome == null) return;
+        ((Grid)Shell.Child!).Children.Remove(_welcome);
+        _welcome = null;
+        WindowButtons.Opacity = 1;
+        FindCompact.Focus();
+    }
+
     private void OnKey(object? sender, KeyEventArgs e)
     {
+        if (_welcome != null)
+        {
+            if (e.Key == Key.Escape) { _welcome.SkipSetup(); e.Handled = true; }
+            return;
+        }
         if (_model.AwaitingLaunch)
         {
             if (e.Key == Key.Escape) { _model.CancelLaunchCommand.Execute(null); e.Handled = true; }

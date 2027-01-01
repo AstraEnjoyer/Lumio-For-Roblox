@@ -8,6 +8,10 @@ Machy opens centered in the primary display’s work area. It uses up to 1445 ×
 
 On Windows, **Close** or **Alt+F4** sends Machy to the system tray by default. Click its tray icon or open Machy again to restore the same window. To quit, right-click the icon and choose **Exit Machy**. Turn off **Settings → Appearance → Close to system tray** to quit on close. The separate tray shortcuts setting controls whether the icon stays visible while the window is open.
 
+On first launch, Machi asks for a nickname, an optional picture and three to five games you like. Choose a PNG, JPEG or WebP up to 8 MB and 16 megapixels. These choices stay on this device and are excluded from settings backups. Game picks are saved for a future update. **Skip setup** discards your draft. Once the sidebar tour starts, **Skip tour** saves your choices and takes you Home.
+
+Existing installations go straight to Home. Choose **About Machy → Replay welcome tour** to try setup or change your choices.
+
 To update Machy, use **About Machy → Latest release**. Quit the old app completely and extract the new version into a fresh folder. Machy uses the existing `%LOCALAPPDATA%\Lumio` directory. If only the older Astral folder exists, Machy moves it to that location or uses it in place if locked. Profiles, widget layouts, playtime, backups and recovery files carry over. The default Astral and Lumio window titles become Machy. Other custom titles stay as saved. Update any pinned shortcuts to point to **Machy.exe**. The update check in Settings is for Roblox Player.
 
 1. If Player is missing, choose **Install Roblox**. Machy downloads the official installer over HTTPS, checks its Windows signature and Roblox Corporation publisher, then starts setup. If setup fails, **Settings → Get Roblox** opens Roblox’s download page.

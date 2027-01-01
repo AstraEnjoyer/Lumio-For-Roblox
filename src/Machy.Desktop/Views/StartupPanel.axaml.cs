@@ -155,6 +155,8 @@ public partial class StartupPanel : UserControl
 
     private void Reveal(MainWindow main, MainViewModel model)
     {
+        // Prepare the welcome scene underneath the fading cover, without flashing Home.
+        if (model.NeedsWelcome) main.ShowWelcome(this);
         long start = Stopwatch.GetTimestamp();
         main.RequestAnimationFrame(Frame);
         void Frame(TimeSpan _)
@@ -182,6 +184,7 @@ public partial class StartupPanel : UserControl
         if (main.Lifetime.IsCancellationRequested) return;
         if (_reason == null)
         {
+            if (main.DataContext is MainViewModel { NeedsWelcome: true }) main.ShowWelcome(this);
             (Parent as Panel)?.Children.Remove(this);
             return;
         }
@@ -195,7 +198,11 @@ public partial class StartupPanel : UserControl
     private void Decline(object? sender, RoutedEventArgs e) => Finish(false);
     private void Finish(bool enabled)
     {
-        if (DataContext is MainViewModel model) model.PerformanceMode = enabled;
+        if (DataContext is MainViewModel model)
+        {
+            model.PerformanceMode = enabled;
+            if (model.NeedsWelcome) Host?.ShowWelcome(this);
+        }
         (Parent as Panel)?.Children.Remove(this);
     }
 }

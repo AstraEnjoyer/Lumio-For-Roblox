@@ -397,6 +397,102 @@ public class WindowTests : Fixture
             Assert.Null(panel.Parent);
             Assert.Equal(accept, Store.Load().PerformanceMode);
             Assert.True(Store.Load().PerformancePromptAnswered);
+            Assert.Single(window.GetVisualDescendants().OfType<WelcomePanel>());
+        }
+        finally { window.Close(); }
+    }
+
+    [Fact]
+    public void WelcomePreservesExistingUsersAndKeepsProfileOutOfBackups()
+    {
+        Assert.False(Store.Load().WelcomeComplete);
+        File.WriteAllText(Path.Combine(Root, "preferences.json"), "{}");
+        var existing = Store.Load();
+        Assert.True(existing.WelcomeComplete);
+        var local = existing with { DisplayName = "Milo", FavouritePlaces = [1, 2, 3] };
+        Assert.False((local with { FavouritePlaces = [1, 1, 2] }).IsValid());
+        Assert.False((local with { FavouritePlaces = [0, 1, 2] }).IsValid());
+        Assert.False((local with { DisplayName = new string('a', 33) }).IsValid());
+        var path = Path.Combine(Root, "backup.json");
+        PreferenceStore.Export(path, local);
+        var exported = File.ReadAllText(path);
+        Assert.DoesNotContain("Milo", exported);
+        using var document = System.Text.Json.JsonDocument.Parse(exported);
+        Assert.Empty(document.RootElement.GetProperty("FavouritePlaces").EnumerateArray());
+        var restored = PreferenceStore.Import(path, local);
+        Assert.Equal(local.DisplayName, restored.DisplayName);
+        Assert.Equal(local.FavouritePlaces, restored.FavouritePlaces);
+        Assert.False(PreferenceStore.Import(path, existing with { WelcomeComplete = false }).WelcomeComplete);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ColourScheme.Classic, 0, 1180, 820)]
+    [InlineData(ColourScheme.Snow, 1, 1180, 820)]
+    [InlineData(ColourScheme.Mono, 1, 720, 590)]
+    public void WelcomeGuidesThroughRealPagesAndReplaysWithoutLosingPicks(ColourScheme scheme, int theme, int width, int height)
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = true, ThemeIndex = theme };
+        model.Themes.Single(t => t.Family.Name == scheme).Choose.Execute(null);
+        var window = new MainWindow(model) { Width = width, Height = height };
+        window.Show();
+        try
+        {
+            window.ShowWelcome();
+            Capture(window, "welcome-" + scheme);
+            var panel = Assert.Single(window.GetVisualDescendants().OfType<WelcomePanel>());
+            Press(window, PhysicalKey.K, RawInputModifiers.Control);
+            Assert.False(model.Search.IsOpen);
+            ClickAt(window, panel.Continue);
+            Assert.False(panel.Continue.IsEnabled);
+            panel.Nickname.Text = "  Milo  ";
+            Capture(window, "identity-" + scheme);
+            Assert.True(panel.Continue.IsEnabled);
+            Press(window, PhysicalKey.Enter);
+            var games = panel.Choices.Children.Cast<CheckBox>().ToArray();
+            Assert.Equal(Game.Catalog.Length, games.Length);
+            foreach (var game in games.Take(2)) ClickAt(window, game);
+            Assert.False(panel.Continue.IsEnabled);
+            foreach (var game in games.Skip(2).Take(3)) ClickAt(window, game);
+            Assert.False(games[5].IsEnabled);
+            ClickAt(window, games[4]);
+            Assert.True(games[5].IsEnabled);
+            Capture(window, "picks-" + scheme);
+            Assert.False(Store.Load().WelcomeComplete);
+            ClickAt(window, panel.Continue);
+            Assert.False(window.SidebarCollapsed);
+            Assert.True(model.Home);
+            Capture(window, "sidebar-" + scheme);
+            ClickAt(window, panel.Advance);
+            Assert.True(model.IsAdvanced);
+            Capture(window, "advanced-" + scheme);
+            ClickAt(window, panel.Advance);
+            Assert.True(model.Settings);
+            Capture(window, "settings-" + scheme);
+            ClickAt(window, panel.Advance);
+            Assert.True(model.Home);
+            Assert.True(window.SidebarCollapsed);
+            Assert.Null(panel.Parent);
+            var saved = Store.Load();
+            Assert.True(saved.WelcomeComplete);
+            Assert.Equal("Milo", saved.DisplayName);
+            Assert.Equal(Game.Catalog.Take(4).Select(g => g.PlaceId), saved.FavouritePlaces);
+            Assert.False(new MainViewModel(Store, PlayerService).NeedsWelcome);
+
+            model.Page = Section.About;
+            Capture(window, "about-" + scheme);
+            Click(window, "Replay welcome tour");
+            var replay = Assert.Single(window.GetVisualDescendants().OfType<WelcomePanel>());
+            ClickAt(window, replay.Continue);
+            Assert.Equal("Milo", replay.Nickname.Text);
+            replay.Nickname.Text = "Other";
+            ClickAt(window, replay.Continue);
+            Assert.Equal(4, replay.Choices.Children.Cast<CheckBox>().Count(c => c.IsChecked == true));
+            ClickAt(window, replay.Previous);
+            Assert.Equal("Other", replay.Nickname.Text);
+            Press(window, PhysicalKey.Escape);
+            Assert.Null(replay.Parent);
+            Assert.True(model.Home);
+            Assert.Equal("Milo", Store.Load().DisplayName);
         }
         finally { window.Close(); }
     }
@@ -418,6 +514,19 @@ public class WindowTests : Fixture
                 Dispatcher.UIThread.RunJobs();
             }
             Assert.Null(panel.Parent);
+            var welcome = Assert.Single(main.GetVisualDescendants().OfType<WelcomePanel>());
+            Capture(main, "welcome-startup");
+            var paw = welcome.Machi.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single(p => p.Name == "WavePaw");
+            Assert.IsType<RotateTransform>(paw.RenderTransform);
+            ClickAt(main, welcome.SkipButton);
+            for (int i = 0; i < 40 && welcome.Parent != null; i++)
+            {
+                await Task.Delay(20);
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                Dispatcher.UIThread.RunJobs();
+            }
+            Assert.True(Store.Load().WelcomeComplete);
+            Assert.Null(welcome.Parent);
             Assert.True(main.IsVisible);
             Assert.False(model.PerformanceMode);
         }
