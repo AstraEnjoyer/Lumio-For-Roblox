@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 
 namespace Machy.Desktop.Views;
 
@@ -91,6 +92,7 @@ public class Glyph : Control
         Effect = null;
         _lift = 0;
         if (!Filled || TopLevel.GetTopLevel(this) is not Window window || !window.Classes.Contains("motion")) return;
+        if (window.Classes.Contains("expressive") && this.FindAncestorOfType<Button>()?.Classes.Contains("nav") == true) return;
         long start = 0;
         window.RequestAnimationFrame(Frame);
 

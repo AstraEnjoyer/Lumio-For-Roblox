@@ -1,0 +1,97 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Machy.Core" xmlns:vm="using:Machy.Desktop.ViewModels" xmlns:v="using:Machy.Desktop.Views"
+             xmlns:e="using:Machy.Desktop.Expressive" x:Class="Machy.Desktop.Expressive.AboutPage"
+             x:DataType="vm:MainViewModel" IsVisible="{Binding About}">
+  <UserControl.Styles>
+    <Style Selector="Button.action">
+      <Setter Property="Height" Value="52"/><Setter Property="CornerRadius" Value="{DynamicResource ActionRadius}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Padding" Value="17,0"/>
+      <Setter Property="BorderThickness" Value="3"/><Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+    </Style>
+    <Style Selector="Button.action, Button.action:pointerover">
+      <Setter Property="Background" Value="{DynamicResource ExpressiveSecondaryContainer}"/>
+    </Style>
+    <Style Selector="Button.release, Button.release:pointerover">
+      <Setter Property="Background" Value="{DynamicResource ExpressivePrimary}"/>
+      <Setter Property="Foreground" Value="{DynamicResource ExpressiveOnPrimary}"/>
+    </Style>
+    <Style Selector="Window.motion Button.action">
+      <Setter Property="Transitions">
+        <Transitions>
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.13" Easing="CubicEaseOut"/>
+          <BrushTransition Property="BorderBrush" Duration="0:0:0.1"/>
+          <CornerRadiusTransition Property="CornerRadius" Duration="0:0:0.19" Easing="CubicEaseOut"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Window.motion Button.action:pointerover"><Setter Property="RenderTransform" Value="scale(1.025)"/></Style>
+    <Style Selector="Button.action:pointerover"><Setter Property="CornerRadius" Value="13"/></Style>
+    <Style Selector="Button.action:pressed">
+      <Setter Property="CornerRadius" Value="9"/>
+    </Style>
+    <Style Selector="Window.motion Button.action:pressed"><Setter Property="RenderTransform" Value="scale(0.96)"/></Style>
+    <Style Selector="Button.action:focus-visible">
+      <Setter Property="BorderBrush" Value="{DynamicResource Ink}"/>
+    </Style>
+    <Style Selector="e|AboutPage.compactAbout Button.action">
+      <Setter Property="Height" Value="46"/><Setter Property="Padding" Value="11,0"/>
+      <Setter Property="FontSize" Value="13"/>
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="*,Auto" RowSpacing="20">
+    <Border Name="Stage" Background="{DynamicResource ExpressiveSurface}">
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Name="Composition">
+        <StackPanel VerticalAlignment="Center" Spacing="14">
+          <Border Background="{DynamicResource ExpressiveSecondaryContainer}" HorizontalAlignment="Left"
+                  CornerRadius="17" Padding="14,7">
+            <StackPanel Spacing="7" Orientation="Horizontal">
+              <v:Glyph Kind="Star" Width="16" Height="16"/>
+              <TextBlock FontWeight="SemiBold" FontSize="13" Text="{Binding MachyVersion}"/>
+            </StackPanel>
+          </Border>
+          <TextBlock Name="Wordmark" FontWeight="Bold" Text="Machy" Margin="-3,0,0,0"/>
+          <TextBlock Name="Intro" LetterSpacing="-0.55" Text="An independent launcher for Roblox" TextWrapping="Wrap" FontWeight="SemiBold"/>
+          <TextBlock Foreground="{DynamicResource Secondary}" FontSize="15" LineHeight="23"
+                     Text="Machy manages local graphics profiles for the Windows desktop Player. Roblox handles installation, updates and sign-in."
+                     MaxWidth="388" HorizontalAlignment="Left" TextWrapping="Wrap"/>
+          <WrapPanel Margin="0,14,0,0" Orientation="Horizontal">
+            <Button Classes="action release" Command="{Binding OpenCommand}" CommandParameter="{x:Static c:Destination.Releases}"
+                    AutomationProperties.Name="Latest Machy release" ToolTip.Tip="View downloads on GitHub" Margin="0,0,8,8">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="Latest release"/><v:Glyph Kind="External" Width="18" Height="18"/>
+              </StackPanel>
+            </Button>
+            <Button Name="Replay" Classes="action" Content="Replay welcome tour" Margin="0,0,0,8"/>
+          </WrapPanel>
+        </StackPanel>
+
+        <!-- A fixed illustration plane keeps the scarf, whisker lines and face
+             independent of the backdrop's rotation, even on compact windows. -->
+        <Viewbox Grid.Column="1" Stretch="Uniform" IsHitTestVisible="False" MaxHeight="510">
+          <Canvas Width="480" Height="480">
+            <e:ContourView Name="Halo" Width="436" Height="436" Canvas.Left="22" Canvas.Top="22"
+                           Fill="{DynamicResource ExpressivePrimaryContainer}"/>
+            <Path Data="M12 151 C74 28 163 21 210 28 M391 400 Q437 374 460 316"
+                  Stroke="{DynamicResource Accent}" StrokeThickness="2.5" StrokeLineCap="Round"
+                  StrokeDashArray="2.4,4.8" Opacity=".46"/>
+            <Path Data="M22 0 Q24 19 44 22 Q24 25 22 44 Q19 25 0 22 Q19 19 22 0Z"
+                  Canvas.Left="383" Canvas.Top="49" Fill="{DynamicResource SolidAccent}"/>
+            <Path Data="M14 0 Q15 12 28 14 Q15 16 14 28 Q13 16 0 14 Q13 12 14 0Z"
+                  Canvas.Left="64" Canvas.Top="363" Fill="{DynamicResource Accent}"/>
+            <Ellipse Width="10" Height="10" Canvas.Top="96" Canvas.Left="444" Fill="{DynamicResource Accent}"/>
+            <Ellipse Width="12" Height="12" Canvas.Top="401" Canvas.Left="104" StrokeThickness="3" Stroke="{DynamicResource Accent}"/>
+            <ContentControl Classes="machi wave" Width="272" Height="314" Canvas.Left="104" Canvas.Top="84"
+                            AutomationProperties.Name="Machi waving"/>
+          </Canvas>
+        </Viewbox>
+      </Grid>
+    </Border>
+    <WrapPanel Grid.Row="1" Margin="13,0" HorizontalAlignment="Center">
+      <TextBlock Text="Built with .NET and Avalonia   ·   Apache 2.0" FontSize="13"
+                 Foreground="{DynamicResource Secondary}" Margin="0,0,18,6"/>
+      <TextBlock Text="Machy is not affiliated with Roblox Corporation." FontSize="13"
+                 Foreground="{DynamicResource Secondary}" TextWrapping="Wrap"/>
+    </WrapPanel>
+  </Grid>
+</UserControl>

@@ -47,6 +47,7 @@ internal sealed class NavigationMotion(MainWindow window, MainViewModel model)
             AnimateRail(model.InSubmenu);
             window.Navigation.UpdateLayout();
         }
+        window.ExpressivePreview?.Select();
         PositionPage(animate: true);
     }
 
@@ -79,6 +80,12 @@ internal sealed class NavigationMotion(MainWindow window, MainViewModel model)
             return;
         }
 
+        if (window.ExpressivePreview is { } preview)
+        {
+            var icon = row.GetVisualDescendants().OfType<Glyph>().FirstOrDefault();
+            var center = icon?.TranslatePoint(new Rect(icon.Bounds.Size).Center, window.Navigation);
+            preview.Align(center ?? new Point(centre.X + 20, centre.Y), row.Bounds.Height);
+        }
         double start = _markerOffset.Y;
         double end = centre.Y - window.PageMarker.Height / 2;
         bool move = animate && !model.ReducedMotion && distance != 0 && window.PageMarker.Opacity > 0;
@@ -116,7 +123,7 @@ internal sealed class NavigationMotion(MainWindow window, MainViewModel model)
             double rest = (1 - t) * (1 - t);
             _pageOffset.Y = travel * rest;
             window.Edges.PageBlur = window.Motion.BlurScale * rest * 6;
-            window.Motion.Soften(window.PageMarker, 12 * t * (1 - t));
+            if (window.ExpressivePreview == null) window.Motion.Soften(window.PageMarker, 12 * t * (1 - t));
             window.Pages.Opacity = 1 - .67 * rest;
             _markerOffset.Y = start + (end - start) * (t * t * (3 - 2 * t));
         }
@@ -126,6 +133,7 @@ internal sealed class NavigationMotion(MainWindow window, MainViewModel model)
     private void AnimateRail(bool submenu)
     {
         var version = ++_railVersion;
+        var from = window.SubRail.IsVisible ? window.SubRail.Opacity : 0;
         window.MainRail.IsVisible = window.SubRail.IsVisible = true;
         var offset = new TranslateTransform();
         window.SubRail.RenderTransform = offset;
@@ -139,9 +147,13 @@ internal sealed class NavigationMotion(MainWindow window, MainViewModel model)
             var t = model.ReducedMotion ? 1 : Math.Min(1, Stopwatch.GetElapsedTime(start).TotalMilliseconds / 220);
             var progress = 1 - Math.Pow(1 - t, 3);
             var slide = submenu ? 1 - progress : progress;
-            offset.X = window.Navigation.Bounds.Width * slide;
-            window.Motion.Soften(window.SubRail, 22 * t * (1 - t));
-            window.Motion.Soften(window.MainRail, 9 * t * (1 - t));
+            if (window.ExpressivePreview == null)
+            {
+                offset.X = window.Navigation.Bounds.Width * slide;
+                window.Motion.Soften(window.SubRail, 22 * t * (1 - t));
+                window.Motion.Soften(window.MainRail, 9 * t * (1 - t));
+            }
+            else slide = 1 - (from + ((submenu ? 1 : 0) - from) * progress);
             window.SubRail.Opacity = 1 - slide;
             window.MainRail.Opacity = slide;
             if (t < 1) window.RequestAnimationFrame(Tick);
