@@ -102,7 +102,8 @@ public class WindowTests : Fixture
             await Until(() => !commands.IsVisible);
             Assert.True(editor.FindControl<Button>("Fold")!.IsVisible);
             ClickControl(editor, "Toggle toolbar");
-            await Until(() => commands.IsVisible && commands.Bounds.Width == wide);
+            // Layout rounds to full width before the final animation frame releases the clip.
+            await Until(() => commands.IsVisible && commands.Bounds.Width == wide && !commands.ClipToBounds);
             Assert.True(commands.IsHitTestVisible);
             Assert.Equal(1, commands.Opacity);
             Assert.Null(commands.Effect);
