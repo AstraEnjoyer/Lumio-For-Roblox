@@ -12,6 +12,18 @@ public sealed partial class ProfileGame(GameCard card) : ObservableObject
 public sealed partial class MainViewModel
 {
     internal string ProfileFolder => _store.Folder;
+    internal bool NeedsWelcome => !_preferences.WelcomeComplete;
+    internal IReadOnlyList<long> FavouritePlaces => _preferences.FavouritePlaces;
+    public string DisplayName => _preferences.DisplayName;
+
+    internal bool CompleteWelcome(string name, long[] places)
+    {
+        var next = _preferences with { DisplayName = name.Trim(), FavouritePlaces = places, WelcomeComplete = true };
+        if (!next.IsValid() || !Commit(next)) return false;
+        OnPropertyChanged(nameof(DisplayName));
+        return true;
+    }
+
     public string Bio => _preferences.Bio;
     internal void SaveBio(string text)
     {

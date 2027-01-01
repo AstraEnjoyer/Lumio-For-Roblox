@@ -185,7 +185,7 @@
                       Data="M12 0C5.37 0 0 5.37 0 12C0 17.3 3.44 21.8 8.21 23.39C8.81 23.5 9.03 23.13 9.03 22.81L9.01 20.58C5.67 21.31 4.97 19.16 4.97 19.16C4.42 17.77 3.64 17.4 3.64 17.4C2.55 16.66 3.72 16.67 3.72 16.67C4.93 16.75 5.56 17.91 5.56 17.91C6.63 19.75 8.37 19.22 9.05 18.91C9.16 18.13 9.47 17.6 9.81 17.3C7.14 17 4.34 15.97 4.34 11.37C4.34 10.06 4.81 8.99 5.58 8.15C5.45 7.85 5.04 6.63 5.69 4.98C5.69 4.98 6.7 4.66 8.99 6.21C10.96 5.67 13.04 5.67 15.01 6.21C17.3 4.66 18.31 4.98 18.31 4.98C18.96 6.63 18.55 7.85 18.42 8.15C19.19 8.99 19.66 10.06 19.66 11.37C19.66 15.98 16.85 17 14.18 17.3C14.61 17.67 14.99 18.4 14.99 19.52L14.97 22.81C14.97 23.13 15.19 23.51 15.79 23.39C20.56 21.8 24 17.3 24 12C24 5.37 18.63 0 12 0Z"/>
           </Button>
           <Border Grid.Column="4" Width="1" Height="20" Margin="14,0" Background="{DynamicResource Line}"/>
-          <StackPanel Grid.Column="5" Margin="0,0,-9,0" Orientation="Horizontal" Spacing="3">
+          <StackPanel Name="WindowButtons" Grid.Column="5" Margin="0,0,-9,0" Orientation="Horizontal" Spacing="3">
             <Button Classes="icon caption" Click="MinimizeWindow" ToolTip.Tip="Minimize" AutomationProperties.Name="Minimize"><v:Glyph Kind="Dash"/></Button>
             <Button Classes="icon caption" Click="MaximizeWindow" ToolTip.Tip="Maximize or restore" AutomationProperties.Name="Maximize or restore"><v:Glyph Name="SizeIcon" Kind="Square"/></Button>
             <Button Classes="icon caption exit" Click="CloseWindow" ToolTip.Tip="Close" AutomationProperties.Name="Close"><v:Glyph Kind="Close"/></Button>
@@ -217,6 +217,7 @@
                   <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                     <TextBlock FontSize="26" FontWeight="Bold" Text="Machy"/>
                     <TextBlock Classes="sub" Text="{Binding MachyVersion}"/>
+                    <Button Content="Replay welcome tour" Click="ReplayWelcome" Margin="0,6,0,0"/>
                   </StackPanel>
                   <ContentControl Grid.Column="2" Classes="machi wave" Width="124" Height="144" AutomationProperties.Name="Machi waving"/>
                 </Grid>
@@ -250,6 +251,10 @@
                   AutomationProperties.Name="Dismiss" Command="{Binding DismissCommand}"><v:Glyph Kind="Close" Classes="small"/></Button>
         </Grid>
       </Border>
+    </Grid>
+    <Grid Name="TourShade" Grid.ColumnSpan="2" IsVisible="False" IsHitTestVisible="False">
+      <Border Background="{DynamicResource Surface}" Opacity=".76"/>
+      <Border Background="{DynamicResource Scrim}" Opacity=".55"/>
     </Grid>
     <Border Name="Sidebar" Grid.ColumnSpan="2" HorizontalAlignment="Left" Margin="12,0,0,0">
       <Grid RowDefinitions="78,*,Auto" Name="Navigation" ClipToBounds="True">
@@ -381,7 +386,7 @@
       </Border>
     </Grid>
     <v:SearchPanel Grid.ColumnSpan="2" Name="Spotlight" DataContext="{Binding Search}" IsVisible="False" IsHitTestVisible="{Binding IsOpen}"/>
-    <Border Name="TypingCaret" Grid.ColumnSpan="2" IsVisible="False" Width="1" VerticalAlignment="Top"
+    <Border Name="TypingCaret" ZIndex="1" Grid.ColumnSpan="2" IsVisible="False" Width="1" VerticalAlignment="Top"
             HorizontalAlignment="Left" IsHitTestVisible="False"/>
   </Grid>
   </Border>

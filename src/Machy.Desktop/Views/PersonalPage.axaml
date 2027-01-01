@@ -90,6 +90,8 @@
         </Button>
       </Border>
     </Grid>
+    <TextBlock Text="{Binding DisplayName}" FontSize="23" FontWeight="SemiBold" HorizontalAlignment="Center"
+               TextTrimming="CharacterEllipsis" IsVisible="{Binding DisplayName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
     <StackPanel Spacing="9">
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Text="Bio" FontSize="18" FontWeight="SemiBold"/>

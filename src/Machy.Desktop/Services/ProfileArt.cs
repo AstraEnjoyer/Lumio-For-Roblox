@@ -1,3 +1,5 @@
+using Avalonia.Controls;
+using Avalonia.Platform.Storage;
 using SkiaSharp;
 
 namespace Machy.Desktop.Services;
@@ -10,8 +12,23 @@ internal static class ProfileArt
     internal static string FileName(string folder, bool wide) =>
         Path.Combine(folder, wide ? "profile-cover.png" : "profile-picture.png");
 
+    internal static async Task<byte[]?> ChooseAsync(TopLevel window, bool wide)
+    {
+        var files = await window.StorageProvider.OpenFilePickerAsync(new()
+        {
+            Title = "Choose a picture · up to 8 MB",
+            FileTypeFilter = [new("Images") { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.webp"] }]
+        });
+        using var file = files.FirstOrDefault();
+        if (file == null) return null;
+        await using var input = await file.OpenReadAsync();
+        return await Task.Run(() => Crop(input, wide));
+    }
+
     // Store only a bounded crop. Neither the source path nor photo metadata is retained.
-    internal static void Import(string folder, Stream input, bool wide)
+    internal static void Import(string folder, Stream input, bool wide) => Save(folder, Crop(input, wide), wide);
+
+    private static byte[] Crop(Stream input, bool wide)
     {
         if (input.CanSeek && input.Length > Limit) throw new InvalidDataException(Invalid);
         using var buffer = new MemoryStream();
@@ -53,12 +70,17 @@ internal static class ProfileArt
         canvas.DrawBitmap(source, -info.Width / 2f, -info.Height / 2f, paint);
         using var image = output.Snapshot();
         using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
+    internal static void Save(string folder, byte[] crop, bool wide)
+    {
         Directory.CreateDirectory(folder);
         var path = FileName(folder, wide);
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            using (var file = File.Create(temp)) data.SaveTo(file);
+            File.WriteAllBytes(temp, crop);
             File.Move(temp, path, overwrite: true);
         }
         finally { File.Delete(temp); }

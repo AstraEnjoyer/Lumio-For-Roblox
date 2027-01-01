@@ -75,7 +75,7 @@
               <ContentControl Classes="beanie" Canvas.Left="192" Canvas.Top="4" Width="137" Height="109" RenderTransform="rotate(10deg)"/>
               <Path Classes="eyes"
                     Data="M143 164C155 128 216 134 222 172Q223 185 212 177C199 158 170 154 152 171Q140 176 143 164Z M256 184C270 149 330 162 335 197Q336 210 324 202C309 181 285 176 265 191Q252 196 256 184Z"/>
-              <Path Classes="fur" StrokeThickness="10"
+              <Path Name="WavePaw" Classes="fur" StrokeThickness="10" RenderTransformOrigin="111,318"
                     Data="M111 318C35 282 52 217 95 215C118 214 138 233 138 265"/>
               <Path Classes="fur" StrokeThickness="9"
                     Data="M81 392C40 409 73 502 132 482C168 470 138 372 81 392Z M266 402C216 382 166 478 214 491C272 508 305 419 266 402Z"/>
