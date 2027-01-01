@@ -37,6 +37,7 @@ public interface IBootstrapper
     Player? Detect();
     bool IsRunning();
     long[] RecentPlaces();
+    long ActivePlace();
     void OpenGame(long placeId);
     void Configure(Player player, Graphics graphics, Toolkit tools, string directory);
     void Join(Player player, long placeId, Guid? server);
@@ -81,6 +82,23 @@ public sealed class Bootstrapper(ClientSettings settings) : IBootstrapper
         var running = Process.GetProcessesByName(name);
         foreach (var process in running) process.Dispose();
         return running.Length > 0;
+    }
+
+    private readonly PlayHistory.ActiveReader _active = new();
+    public long ActivePlace()
+    {
+        if (!SupportsPlayer) return 0;
+        var players = Process.GetProcessesByName("RobloxPlayerBeta");
+        try
+        {
+            if (players.Length != 1) return 0;
+            return _active.Read(Path.Combine(Root, "logs"), players[0].StartTime.ToUniversalTime());
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
+        finally { foreach (var player in players) player.Dispose(); }
     }
 
     private readonly PlayHistory.RecentReader _history = new();

@@ -26,6 +26,9 @@
     <Style Selector="Button.primary"><Setter Property="MinHeight" Value="36"/></Style>
   </UserControl.Styles>
   <UserControl.Resources>
+    <DataTemplate x:Key="Profile" x:DataType="vm:MainViewModel">
+      <v:PersonalPage/>
+    </DataTemplate>
     <DataTemplate x:Key="Widgets" x:DataType="vm:MainViewModel">
       <v:WidgetCatalog/>
     </DataTemplate>
@@ -109,7 +112,7 @@
               <Button.Flyout>
                 <Flyout Placement="Top">
                   <StackPanel Spacing="12">
-                    <TextBlock Text="Clear the total and all recorded days?"/>
+                    <TextBlock Text="Clear total, daily and per-game playtime?"/>
                     <Button Content="Clear playtime" Click="ConfirmReset"/>
                   </StackPanel>
                 </Flyout>

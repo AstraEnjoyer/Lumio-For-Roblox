@@ -45,8 +45,10 @@ public sealed partial class MainViewModel : ObservableObject
             ChooseScheme(families[(current + 1) % families.Count].Name);
         }
         Search = new SearchViewModel(this);
+        Browse.ArtworkChanged += RefreshProfile;
         Browse.PropertyChanged += (_, args) =>
         {
+            if (args.PropertyName == nameof(DiscoveryViewModel.Recent)) RefreshProfile();
             if (args.PropertyName != nameof(DiscoveryViewModel.SlopMode)) return;
             if (Browse.SlopMode != _preferences.SlopMode && !Commit(_preferences with { SlopMode = Browse.SlopMode }))
             {
@@ -111,6 +113,7 @@ public sealed partial class MainViewModel : ObservableObject
             SettingsCategory = "Appearance";
         }
         PrepareTools(value);
+        if (value == Section.Profile) RefreshProfile();
     }
 
     public bool Home => Page == Section.Home;

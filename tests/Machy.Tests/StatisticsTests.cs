@@ -90,6 +90,50 @@ public class StatisticsTests : Fixture
     }
 
     [Fact]
+    public async Task PersonalProfileTracksOnlyConfirmedGamesAndKeepsActivityLocal()
+    {
+        var clock = new Clock();
+        PlayerService.SupportsPlayer = true;
+        PlayerService.Recents = [101, 102];
+        PlayerService.Running = true;
+        var model = new MainViewModel(Store, PlayerService, clock: clock)
+            { Page = Section.Profile, TrackTime = true };
+        model.SaveBio("Private text");
+        await model.PollAsync(true, default);
+        Assert.Empty(model.MostPlayed);
+        model.Browse.Recent[0].Apply(new GameDetails(101, "Private game", 1, null) { RootPlaceId = 100 });
+        clock.Seconds = 15;
+        PlayerService.ActiveId = 101;
+        await model.PollAsync(false, default);
+        clock.Seconds = 80;
+        await model.PollAsync(false, default);
+        Assert.Equal(65, Store.Load().Tools.GameTimes[100].Seconds);
+        clock.Seconds = 83;
+        PlayerService.ActiveId = 102;
+        await model.PollAsync(false, default);
+        clock.Seconds = 115;
+        await model.PollAsync(false, default);
+        Assert.Equal("0h 01m 08s", model.MostPlayed[0].Time);
+        Assert.Equal("0h 00m 32s", model.ProfileRecent[1].Time);
+        model.ShowRecent = false;
+        Assert.Empty(model.MostPlayed);
+        clock.Seconds = 135;
+        PlayerService.Running = false;
+        await model.PollAsync(true, default);
+        var saved = Store.Load();
+        Assert.Equal(135, saved.Tools.Seconds);
+        Assert.Equal(100, saved.Tools.GameTimes.Values.Sum(g => g.Seconds));
+        var path = Path.Combine(Root, "profile-backup.json");
+        PreferenceStore.Export(path, saved);
+        Assert.DoesNotContain("Private", File.ReadAllText(path));
+        var restored = PreferenceStore.Import(path, saved);
+        Assert.Equal(saved.Bio, restored.Bio);
+        Assert.Equal(saved.Tools.GameTimes, restored.Tools.GameTimes);
+        model.ResetTimeCommand.Execute(null);
+        Assert.Empty(Store.Load().Tools.GameTimes);
+    }
+
+    [Fact]
     public void OldTotalsStayUndatedAndDailyHistoryStaysLocal()
     {
         var settings = Store.Load();

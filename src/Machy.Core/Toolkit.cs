@@ -6,6 +6,7 @@ public sealed record AssetPack(Guid Id, string Name, ModTarget Target = ModTarge
 {
     public ThemedCursor? Cursor { get; init; }
 }
+public sealed record GameTime(string Name, long Seconds);
 public sealed record Shortcut(long Place, string Name);
 public sealed record DesktopPosition(int X, int Y, bool Pinned = true);
 public sealed record MusicOptions(bool Enabled = true, bool HidePaused = false,
@@ -49,6 +50,7 @@ public sealed record Toolkit
     public bool DirectPlay { get; init; }
     public Dictionary<DateOnly, long> DailySeconds { get; init; } = [];
     public long Seconds { get; init; }
+    public Dictionary<long, GameTime> GameTimes { get; init; } = [];
     public string Font { get; init; } = "";
     public string WindowTitle { get; init; } = "Machy";
 
@@ -58,7 +60,9 @@ public sealed record Toolkit
     public static bool IsColour(string? value) =>
         value is { Length: 7 } && value[0] == '#' && value.AsSpan(1).IndexOfAnyExcept("0123456789abcdefABCDEF") < 0;
 
-    public bool Valid() => IsColour(CursorStart) && IsColour(CursorEnd) && DailySeconds != null && DailySeconds.Values.All(seconds => seconds >= 0 && seconds <= Seconds)
+    public bool Valid() => IsColour(CursorStart) && IsColour(CursorEnd) && GameTimes != null
+        && GameTimes.All(pair => pair.Key > 0 && pair.Value is { Name.Length: > 0, Seconds: > 0 } && pair.Value.Seconds <= Seconds)
+        && DailySeconds != null && DailySeconds.Values.All(seconds => seconds >= 0 && seconds <= Seconds)
         && Hud != null && Meters != null && Meters.All(pair => Enum.IsDefined(pair.Key)
             && pair.Value is { Scale: >= 75 and <= 150, City.Length: <= 80, X: >= 0 and <= 1, Y: >= 0 and <= 1 })
         && Music is { Size: >= 80 and <= 120, Tint: >= 0 and <= 100, X: >= 0 and <= 1, Y: >= 0 and <= 1 }

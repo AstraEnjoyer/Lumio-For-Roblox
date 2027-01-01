@@ -27,6 +27,11 @@ internal sealed class NavigationMotion(MainWindow window, MainViewModel model)
             sizeHero();
             if (e.NewSize.Height != e.PreviousSize.Height && _previousPage == model.Page) PositionPage();
         };
+        window.FooterRail.SizeChanged += (_, e) =>
+        {
+            if (e.HeightChanged && !model.InSubmenu && model.Page == _previousPage)
+                PositionPage();
+        };
         window.MainRail.SizeChanged += RealignMarker;
         window.SubRail.SizeChanged += RealignMarker;
     }

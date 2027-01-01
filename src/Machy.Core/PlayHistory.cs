@@ -40,6 +40,59 @@ public static partial class PlayHistory
         }
     }
 
+    // Follow a single live Player log. Retain the place across long sessions
+    // even when the join marker scrolls out of the bounded tail.
+    public sealed class ActiveReader
+    {
+        private DateTime _started;
+        private UInt128 _tailFingerprint;
+        private long _length, _place;
+
+        public long Read(string directory, DateTime startedUtc)
+        {
+            if (!Directory.Exists(directory)) return 0;
+            var file = new DirectoryInfo(directory).EnumerateFiles("*Player*.log")
+                .Where(f => !f.Attributes.HasFlag(FileAttributes.ReparsePoint) && f.CreationTimeUtc >= startedUtc)
+                .MaxBy(f => f.LastWriteTimeUtc);
+            if (file == null) return 0;
+            using var stream = file.Open(FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            long length = stream.Length;
+            bool same = _started == startedUtc && length >= _length;
+            // Include a short overlap for markers split across writes. Never infer
+            // continuity over an unread gap or reuse a previous process's place.
+            long offset = Math.Max(0, length - TailSize);
+            long overlap = Math.Min(256, _length);
+            same &= _length - overlap >= offset;
+            if (same) offset = _length - overlap;
+            stream.Position = offset;
+            var buffer = ArrayPool<byte>.Shared.Rent((int)(length - offset));
+            try
+            {
+                var bytes = buffer.AsSpan(0, (int)(length - offset));
+                stream.ReadExactly(bytes);
+                // Compare bytes instead of creation timestamps, which can change on append.
+                if (!same || XxHash128.HashToUInt128(bytes[..(int)overlap]) != _tailFingerprint)
+                    _place = 0;
+                else if (_length == length) return _place;
+                _tailFingerprint = XxHash128.HashToUInt128(bytes[Math.Max(0, bytes.Length - 256)..]);
+                string text = Encoding.UTF8.GetString(bytes);
+                int join = text.LastIndexOf("Joining game '", StringComparison.Ordinal);
+                if (join >= 0)
+                {
+                    var match = JoinMarker().Match(text, join);
+                    _place = match.Success ? long.Parse(match.Groups["place"].Value) : 0;
+                }
+                var latest = text.AsSpan(Math.Max(0, join));
+                if (latest.Contains("Disconnect reason received", StringComparison.OrdinalIgnoreCase) ||
+                    latest.Contains("Disconnecting from", StringComparison.OrdinalIgnoreCase) ||
+                    latest.Contains("leaveUGCGame", StringComparison.OrdinalIgnoreCase)) _place = 0;
+                (_started, _length) = (startedUtc, length);
+                return _place;
+            }
+            finally { ArrayPool<byte>.Shared.Return(buffer, clearArray: true); }
+        }
+    }
+
     public static (long Place, Guid Server) LastServer(string directory) =>
         ReadTails(directory, tail => Joins(tail).FirstOrDefault()).FirstOrDefault(join => join.Place > 0);
 

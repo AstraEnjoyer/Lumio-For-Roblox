@@ -25,10 +25,10 @@ public sealed partial class MainViewModel
         }
     }
 
-    private void ApplyDetection((Player? Player, bool Running, bool Failed) state)
+    private void ApplyDetection((Player? Player, bool Running, bool Failed) state, long? place = null)
     {
         Running = state.Running;
-        if (!state.Failed) UpdateClock(Running);
+        if (!state.Failed) UpdateClock(Running, place);
         if (_player == state.Player && DetectionFailed == state.Failed) return;
         DetectionFailed = state.Failed;
         _player = state.Player;
@@ -50,7 +50,9 @@ public sealed partial class MainViewModel
             var state = await Task.Run(ReadPlayer);
             if (token.IsCancellationRequested || version != _detectionVersion) return;
             var changed = Running != state.Running;
-            ApplyDetection(state);
+            long? place = state.Running && TrackTime && ShowRecent ? await Task.Run(_bootstrapper.ActivePlace) : null;
+            if (token.IsCancellationRequested || version != _detectionVersion) return;
+            ApplyDetection(state, place);
             if (ShowRecent && (includeHistory || changed))
             {
                 var recent = await Task.Run(_bootstrapper.RecentPlaces);

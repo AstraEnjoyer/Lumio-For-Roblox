@@ -38,6 +38,15 @@
     <Style Selector="Window:not(.compact) v|RailGlass">
       <Setter Property="BlurContent" Value="True"/>
     </Style>
+    <Style Selector="Window.short Button.nav">
+      <Setter Property="Height" Value="36"/>
+    </Style>
+    <Style Selector="Border#PageMarker">
+      <Setter Property="Height" Value="40"/>
+    </Style>
+    <Style Selector="Window.short Border#PageMarker">
+      <Setter Property="Height" Value="36"/>
+    </Style>
     <Style Selector="Button.nav">
       <Setter Property="ClipToBounds" Value="True"/>
     </Style>
@@ -248,7 +257,7 @@
         <v:RailGlass Grid.Row="1" Margin="7,0" VerticalAlignment="Center" Height="{Binding #SubRail.Bounds.Height}" IsVisible="{Binding InSubmenu}"/>
         <v:RailGlass Grid.Row="2" Margin="7,0,7,20" IsVisible="{Binding !InSubmenu}"/>
         <Canvas Grid.RowSpan="3" IsHitTestVisible="False">
-          <Border Name="PageMarker" Height="40" CornerRadius="20" Opacity="0" Background="{DynamicResource SolidAccent}" Canvas.Left="13"/>
+          <Border Name="PageMarker" CornerRadius="20" Opacity="0" Background="{DynamicResource SolidAccent}" Canvas.Left="13"/>
         </Canvas>
         <Grid Name="Brand" ClipToBounds="True" Background="Transparent" PointerPressed="DragWindow">
           <v:RailGlass Height="50" IsVisible="{Binding #Signature.IsVisible}"/>
@@ -283,7 +292,7 @@
           </Button>
           <Border Height="2"/>
         </StackPanel>
-        <ItemsControl IsVisible="{Binding !InSubmenu}" Grid.Row="2" Margin="13,6,13,26" ItemsSource="{Binding FooterPages}"
+        <ItemsControl Name="FooterRail" IsVisible="{Binding !InSubmenu}" Grid.Row="2" Margin="13,6,13,26" ItemsSource="{Binding FooterPages}"
                       ItemTemplate="{StaticResource SidebarItem}" ItemsPanel="{StaticResource SidebarStack}"/>
         <Grid Grid.Row="1" VerticalAlignment="Center" Margin="13,0" Name="SubRail" IsVisible="False" IsEnabled="{Binding InSubmenu}" RowDefinitions="Auto,*,Auto">
           <StackPanel Spacing="4" Margin="0,6">

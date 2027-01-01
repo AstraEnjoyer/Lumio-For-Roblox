@@ -229,6 +229,8 @@ public partial class MainWindow : Window
             if (!IsVisible || WindowState == WindowState.Minimized) return;
             if (model.Experience is { } game)
                 _ = model.Browse.SetThumbnailWindow(_homeViewport.Append(game.SourceCard));
+            else if (model.Page == Section.Profile)
+                _ = model.Browse.SetThumbnailWindow(_homeViewport.Concat(model.Browse.Recent.Take(5)));
             else if (!model.Home)
                 _ = model.Browse.SetThumbnailWindow(_homeViewport);
             else

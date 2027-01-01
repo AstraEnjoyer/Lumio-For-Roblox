@@ -2962,6 +2962,79 @@ public class WindowTests : Fixture
     }
 
     [AvaloniaFact]
+    public void PersonalProfilePersistsAndOpensRecentGames()
+    {
+        var prefs = Store.Load();
+        Store.Save(prefs with { Tools = prefs.Tools with { TrackTime = true, Seconds = 7752,
+            GameTimes = new() { [101] = new("Summit", 2040), [102] = new("Sunset Valley", 5712) } } });
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = true, ThemeIndex = (int)Appearance.Dark };
+        model.Browse.SetRecent([101, 102, 103]);
+        var window = new MainWindow(model);
+        window.Show();
+        try
+        {
+            Assert.Equal([Section.Profile, Section.Settings, Section.About], model.FooterPages.Select(p => p.Page));
+            ClickControl(window, "Profile");
+            Capture(window, "profile-default");
+            Assert.Equal(Section.Profile, model.Page);
+            var profile = window.GetVisualDescendants().OfType<PersonalPage>().Single();
+            var bio = profile.FindControl<TextBox>("BioInput")!;
+            ClickAt(window, bio);
+            window.KeyTextInput("Building worlds and chasing sunsets.");
+            var avatar = profile.FindControl<Button>("Portrait")!;
+            window.MouseMove(avatar.TranslatePoint(new Point(60, 60), window)!.Value);
+            Capture(window, "profile-edit");
+            Assert.Equal(1, profile.FindControl<Border>("Crayon")!.Opacity);
+            Assert.Equal(avatar.Bounds.Width, avatar.Bounds.Height);
+            Assert.Equal(profile.Bounds.Width / 2, avatar.TranslatePoint(new Rect(avatar.Bounds.Size).Center, profile)!.Value.X, 0);
+            ClickControl(window, "Settings");
+            Assert.Equal("Building worlds and chasing sunsets.", Store.Load().Bio);
+            ClickControl(window, "Back to main menu");
+            Assert.Equal(Section.Profile, model.Page);
+            foreach (var (i, title) in new[] { "Summit", "Sunset Valley", "Daybreak" }.Index())
+            {
+                var card = model.Browse.Recent[i];
+                card.Apply(new GameDetails(card.Game.PlaceId, title, 1, null));
+                var image = new RenderTargetBitmap(new PixelSize(128, 80));
+                using (var dc = image.CreateDrawingContext())
+                {
+                    dc.FillRectangle(new SolidColorBrush(new[] { Colors.SlateBlue, Colors.Coral, Colors.Teal }[i]), new Rect(0, 0, 128, 80));
+                    dc.DrawEllipse(Brushes.LemonChiffon, null, new Point(92, 27), 14, 14);
+                    dc.DrawGeometry(Brushes.MidnightBlue, null, Geometry.Parse("M0 67L50 22L104 72L128 55V80H0Z"));
+                }
+                card.ReplaceThumbnail(image, null);
+            }
+            window.MouseMove(new Point(2, 3));
+            window.UpdateLayout();
+            Capture(window, "profile");
+            Assert.Equal("0h 34m 00s", model.ProfileRecent[0].Time);
+            Assert.Equal("Sunset Valley", model.MostPlayed[0].Card.Name);
+            Assert.Equal("No time recorded", model.ProfileRecent[2].Time);
+            window.Width = 720;
+            window.Height = 590;
+            model.ThemeIndex = (int)Appearance.Light;
+            Capture(window, "profile-small");
+            var link = window.FooterRail.GetVisualDescendants().OfType<Button>().First();
+            var marker = window.PageMarker;
+            Assert.InRange(Math.Abs(link.TranslatePoint(new Rect(link.Bounds.Size).Center, marker)!.Value.Y
+                - marker.Bounds.Height / 2), 0, 1);
+            ClickControl(window, "Summit");
+            Assert.Equal(101, model.Experience?.Place);
+            Press(window, PhysicalKey.Escape);
+            Assert.Equal(Section.Profile, model.Page);
+            model.ShowRecent = false;
+            model.Themes.Single(t => t.Family.Name == ColourScheme.Mono).Choose.Execute(null);
+            Capture(window, "profile-private");
+            Assert.Empty(model.ProfileRecent);
+            Assert.Empty(model.MostPlayed);
+            model.Search.ShowCommand.Execute(null);
+            model.Search.Query = "Profile";
+            Assert.Equal("Profile", model.Search.Results[0].Label);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public async Task SnowmenTradeSnowballsWithoutBlockingHome()
     {
         var model = new MainViewModel(Store, PlayerService, new FeatureService())
