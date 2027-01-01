@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="google-site-verification" content="PFb8ceMXLj1QzNDiWDGvHHFaqV6-ehRuRF2Chb6ZEeA" />
+  <title>Machy — Modern Material 3 Roblox Launcher for Windows</title>
+  <meta name="description" content="An independent Material 3 Expressive Roblox launcher for Windows to manage FastFlags (FFlags), graphics profiles, custom cursors, and reversible client mods." />
+  <link rel="canonical" href="https://github.io" />
+  <style>
+    :root {
+      --bg: #121212;
+      --surface: #1e1e1e;
+      --surface-variant: #2a2a2a;
+      --text: #f3f3f3;
+      --muted: #b0b0b0;
+      --accent: #ffffff;
+      --accent-text: #121212;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 2rem 1.25rem;
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    .hero {
+      background: var(--surface);
+      border-radius: 28px;
+      padding: 2.5rem;
+      margin-bottom: 2rem;
+    }
+    .badge {
+      display: inline-block;
+      background: var(--surface-variant);
+      color: var(--muted);
+      font-size: 0.85rem;
+      padding: 0.35rem 0.85rem;
+      border-radius: 999px;
+      margin-bottom: 1rem;
+    }
+    h1 {
+      font-size: clamp(2.25rem, 5vw, 3.5rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin-bottom: 0.5rem;
+    }
+    .subtitle {
+      font-size: 1.2rem;
+      color: var(--muted);
+      max-width: 620px;
+      margin-bottom: 1.75rem;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 2rem;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.75rem 1.5rem;
+      border-radius: 999px;
+      font-weight: 600;
+      text-decoration: none;
+      font-size: 0.95rem;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-text);
+    }
+    .btn-secondary {
+      background: var(--surface-variant);
+      color: var(--text);
+    }
+    .preview {
+      width: 100%;
+      border-radius: 18px;
+      border: 1px solid #303030;
+      display: block;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .card {
+      background: var(--surface);
+      border-radius: 22px;
+      padding: 1.5rem;
+    }
+    .card h2 {
+      font-size: 1.1rem;
+      margin-bottom: 0.4rem;
+    }
+    .card p {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      padding-top: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <section class="hero">
+      <span class="badge">Built with .NET 10 &amp; Avalonia • Material 3 Expressive</span>
+      <h1>Machy</h1>
+      <p class="subtitle">
+        An independent Roblox launcher for Windows to manage FastFlags (FFlags), named graphics profiles, custom cursors, and reversible client mods.
+      </p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com">Download Latest Release</a>
+        <a class="btn btn-secondary" href="https://github.com">View on GitHub</a>
+      </div>
+      <img class="preview" src="home.png" alt="Machy Roblox Launcher interface" />
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <h2>FastFlags &amp; Graphics Profiles</h2>
+        <p>Switch between saved graphics and FFlag presets cleanly without manually editing client JSON files.</p>
+      </div>
+      <div class="card">
+        <h2>Custom Cursors &amp; Mods</h2>
+        <p>Apply custom cursors, fonts, and reversible visual tweaks while keeping your Roblox installation safe.</p>
+      </div>
+      <div class="card">
+        <h2>Quick Play &amp; Playtime Stats</h2>
+        <p>Pin favorite experiences, browse recent games, and track daily playtime with built-in activity charts.</p>
+      </div>
+    </section>
+
+    <footer>
+      Apache-2.0 License • Machy is an independent project and is not affiliated with Roblox Corporation.
+    </footer>
+  </div>
+</body>
+</html>
