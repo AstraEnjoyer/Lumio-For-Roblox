@@ -32,11 +32,17 @@ dotnet publish src/Machy.Desktop -c Release -r win-x64 --self-contained true -p:
 artifacts/expressive/Machy.exe --expressive-preview
 ```
 
-Launching without the argument opens Machy UI. Normal Release builds ignore the argument. The preview is per process and uses the same settings, profiles, launch services and navigation history. Changes to settings in the preview are real. Only the rail and About have new presentations.
+Launching without the argument opens Machy UI. Normal Release builds ignore the argument. The preview is per process and uses the same settings, profiles, launch services and navigation history. Changes to settings in the preview are real. The preview covers the rail, About and Home. Game details still use the shared view.
 
 The preview uses Avalonia's Skia renderer. The 35 Material outlines come from [AndroidX MaterialShapes](https://developer.android.com/reference/kotlin/androidx/compose/material3/MaterialShapes) via Compose Multiplatform Desktop. The Apache 2.0 attribution and source version are in `Expressive/MaterialContours.cs`. To regenerate the data on Linux with JDK 21, run `scripts/export-material-contours.sh`. Building and running the app require no JVM.
 
-The rail samples all outlines with enough space for the upright icon in any orientation. Each committed page change excludes the previous target, even in flight. In-page Settings anchors, theme changes and layout updates keep the selected shape. Try a rapid reversal between Home, Graphics and About, then use Tab, Space, Ctrl+K and Escape. Check the expanded rail at minimum size and 100%, 125% and 150% scaling. On About, try Snow, Mono, Reduce motion, Performance mode and minimizing to the tray.
+The rail samples all outlines with enough space for the upright icon in any orientation. Each page or Settings section change excludes the previous target, even in flight. Moving down turns clockwise and moving up turns counterclockwise. Repeated selections, theme changes and layout updates keep the selected shape. Try jumping between Appearance and Roblox Player, then reverse halfway, scroll through Settings, and use Tab, Space, Ctrl+K and Escape. Check the expanded rail at minimum size and 100%, 125% and 150% scaling.
+
+Home uses the same featured games, thumbnail cache, launch commands and library as Machy UI. The Expressive stage samples each decoded cover at 16 × 9 for the gradient and Play colour. Mono keeps these neutral. Check the following in the preview.
+
+- Start with a cold cache or offline. Check that sleeping Machi, launch, profile selection and Browse games are accessible, then reconnect and retry. The library should stay in place as covers arrive.
+- Switch covers quickly with the thumbnails or a horizontal swipe. Check the game title, profile, Play target and details, then pause and resume. Try a long profile list with the wheel and keyboard.
+- Browse games, hover a tile, open details and go back. Check search, recent games, refresh and Back to top. Try Snow, Mono, Reduce motion, Performance mode and minimizing to the tray on Home and About.
 
 Headless tests check the trajectories and rendered controls. Collect cold and warm frame times on a high-refresh Windows display before choosing a renderer for later screens. At 240 Hz each frame has about 4.17 ms.
 

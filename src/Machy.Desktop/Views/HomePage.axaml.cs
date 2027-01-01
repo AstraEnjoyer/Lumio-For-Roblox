@@ -1,4 +1,5 @@
 using Machy.Desktop.ViewModels;
+using Machy.Desktop.Expressive;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Automation;
@@ -146,9 +147,28 @@ public partial class HomePage : UserControl
         }
     }
 
+    internal HomeStage? Stage { get; private set; }
+
+    internal void UseExpressiveStage()
+    {
+        Front.Children.Clear();
+        Stage = new HomeStage();
+        Front.Children.Add(Stage);
+        Stage.Winter.Child = SnowScene;
+        SnowScene.Width = double.NaN;
+        SnowScene.ClearValue(OpacityProperty);
+        SnowScene.ClearValue(IsEnabledProperty);
+        Stage.Next.Click += (_, _) => StepRequested?.Invoke(1);
+        Stage.Previous.Click += (_, _) => StepRequested?.Invoke(-1);
+        Stage.Browse.Click += BrowseBelow;
+        Stage.Pause.Click += TogglePause;
+    }
+
     internal FeaturedGames Rotation { get; } = new();
-    internal bool HasFeature => Caption.IsVisible;
-    internal bool HasStage => HasFeature || Waiting.IsVisible;
+    internal bool HasFeature => Stage?.HasFeature ?? Caption.IsVisible;
+    internal bool HasStage => Stage != null || HasFeature || Waiting.IsVisible;
+    internal bool Interacting => Stage?.Interacting ?? (Previous.IsPressed || Next.IsPressed ||
+        Actions.IsPointerOver || Actions.IsKeyboardFocusWithin || Selector.Picker.Flyout?.IsOpen == true);
     internal bool Paused { get; private set; }
     internal event Action<int>? StepRequested;
     internal event Action? BrowseRequested;
@@ -167,14 +187,22 @@ public partial class HomePage : UserControl
     private bool NearFeature(ScrollViewer viewport) =>
         !InHistory && viewport.Offset.Y < viewport.Bounds.Height;
 
-    internal void Present(GameCard? card, double height, bool reduced)
+    internal void Present(GameCard? card, double height, bool reduced, int direction = 0)
     {
         var visible = card != null;
         var feed = ((MainViewModel)DataContext!).Browse;
         var waiting = !visible && (feed.SupportsCharts || feed.AwaitingFirstPage || Rotation.Current != null || feed.Loading);
-        WaitingArt.IsVisible = Waiting.IsVisible = waiting;
-        LoadingSlide.IsVisible = waiting && !feed.Offline && (feed.AwaitingFirstPage || feed.Loading ||
+        bool loading = waiting && !feed.Offline && (feed.AwaitingFirstPage || feed.Loading ||
             Rotation.Window(true).Any(c => !c.ThumbnailUnavailable));
+        if (Stage != null)
+        {
+            Front.Height = Library.MinHeight = height;
+            Stage.Present(card, Rotation, loading, reduced, direction);
+            UpdateMeter(reduced);
+            return;
+        }
+        WaitingArt.IsVisible = Waiting.IsVisible = waiting;
+        LoadingSlide.IsVisible = loading;
         NoSlide.IsVisible = waiting && !LoadingSlide.IsVisible;
         Unavailable.Text = feed.Offline ? "You’re offline" : "No featured artwork available";
         bool stage = visible || waiting;
@@ -218,8 +246,10 @@ public partial class HomePage : UserControl
     {
         Paused = !Paused;
         var label = Paused ? "Resume slideshow" : "Pause slideshow";
-        AutomationProperties.SetName(Pause, label);
-        ToolTip.SetTip(Pause, label);
+        var button = Stage?.Pause ?? Pause;
+        AutomationProperties.SetName(button, label);
+        ToolTip.SetTip(button, label);
+        Stage?.SetPaused(Paused);
     }
 
     private GameCard? _timedCard;
@@ -230,7 +260,7 @@ public partial class HomePage : UserControl
         if (_timedCard != Rotation.Current || reduced) Progress = 0;
         _timedCard = Rotation.Current;
         Progress = Math.Min(1, Progress + elapsed / 8);
-        Meter.Show(Rotation.Count, Rotation.Index, reduced ? 1 : Progress);
+        (Stage?.Meter ?? Meter).Show(Rotation.Count, Rotation.Index, reduced ? 1 : Progress);
     }
 
     internal void TrackArrows(Point? pointer)

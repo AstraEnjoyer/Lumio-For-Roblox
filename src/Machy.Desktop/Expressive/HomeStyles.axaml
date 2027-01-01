@@ -1,0 +1,101 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:e="using:Machy.Desktop.Expressive">
+  <Style Selector="Button.tonal, Button.preview, Button.join, Button.glass, Button.profilePicker">
+    <Setter Property="Height" Value="52"/>
+    <Setter Property="FontSize" Value="15"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Padding" Value="18,0"/>
+    <Setter Property="BorderThickness" Value="2"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="CornerRadius" Value="26"/>
+    <Setter Property="Background" Value="{DynamicResource ExpressiveSecondaryContainer}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Window.motion Button.tonal, Window.motion Button.preview, Window.motion Button.join, Window.motion Button.glass, Window.motion Button.profilePicker">
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" Easing="CubicEaseOut"/>
+        <CornerRadiusTransition Property="CornerRadius" Duration="0:0:0.22" Easing="CubicEaseOut"/>
+        <BrushTransition Property="Background" Duration="0:0:0.18"/>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.13"/>
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.tonal:pointerover, Button.preview:pointerover">
+    <Setter Property="Background" Value="{DynamicResource ExpressivePrimaryContainer}"/>
+  </Style>
+  <Style Selector="Button.join, Button.join:pointerover">
+    <Setter Property="Height" Value="64"/>
+    <Setter Property="MinWidth" Value="162"/>
+    <Setter Property="FontSize" Value="21"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+    <Setter Property="CornerRadius" Value="32,10,10,32"/>
+    <Setter Property="Padding" Value="28,0"/>
+    <Setter Property="Background" Value="{DynamicResource CoverAction}"/>
+    <Setter Property="Foreground" Value="{DynamicResource CoverInk}"/>
+  </Style>
+  <Style Selector="Path.playIcon">
+    <Setter Property="Width" Value="18"/><Setter Property="Height" Value="20"/>
+    <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Stretch" Value="Uniform"/>
+    <Setter Property="Fill" Value="{DynamicResource CoverInk}"/>
+  </Style>
+  <Style Selector="Button.profilePicker, Button.profilePicker:pointerover">
+    <Setter Property="Height" Value="64"/>
+    <Setter Property="CornerRadius" Value="10,32,32,10"/>
+    <Setter Property="Padding" Value="20,0,24,0"/>
+    <Setter Property="Background" Value="{DynamicResource ExpressiveSecondaryContainer}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+    <Setter Property="FontSize" Value="16"/>
+  </Style>
+  <Style Selector="TextBlock#PickerLabel"><Setter Property="MaxWidth" Value="158"/></Style>
+  <Style Selector="Button.glass">
+    <Setter Property="Height" Value="44"/>
+    <Setter Property="CornerRadius" Value="22"/>
+    <Setter Property="Background" Value="#CC101118"/>
+    <Setter Property="Foreground" Value="White"/>
+    <Setter Property="Padding" Value="14,0"/>
+  </Style>
+  <Style Selector="Button.glass#Details">
+    <Setter Property="Width" Value="64"/><Setter Property="Height" Value="64"/>
+    <Setter Property="CornerRadius" Value="32"/><Setter Property="Padding" Value="0"/>
+    <Setter Property="BorderBrush" Value="#75FFFFFF"/>
+  </Style>
+  <Style Selector="Button.glass:pointerover"><Setter Property="Background" Value="#EF101118"/></Style>
+  <Style Selector="Button.preview">
+    <Setter Property="Height" Value="60"/>
+    <Setter Property="Padding" Value="12,0,4,0"/>
+    <Setter Property="CornerRadius" Value="26"/>
+  </Style>
+  <Style Selector="Button.preview#Next"><Setter Property="Padding" Value="4,0,12,0"/></Style>
+  <Style Selector="Border.neighbor">
+    <Setter Property="Height" Value="48"/><Setter Property="Width" Value="64"/>
+    <Setter Property="CornerRadius" Value="20"/>
+  </Style>
+  <Style Selector="e|HomeStage.compact Button.join, e|HomeStage.compact Button.profilePicker">
+    <Setter Property="Height" Value="52"/><Setter Property="Padding" Value="15,0"/>
+    <Setter Property="MinWidth" Value="114"/><Setter Property="FontSize" Value="15"/>
+  </Style>
+  <Style Selector="e|HomeStage.compact Button#Details">
+    <Setter Property="Width" Value="52"/><Setter Property="Height" Value="52"/>
+  </Style>
+  <Style Selector="e|HomeStage.compact TextBlock#PickerLabel"><Setter Property="MaxWidth" Value="106"/></Style>
+  <Style Selector="e|HomeStage.narrow Border.neighbor"><Setter Property="IsVisible" Value="False"/></Style>
+  <Style Selector="e|HomeStage.narrow Button.preview">
+    <Setter Property="Width" Value="44"/><Setter Property="Height" Value="44"/><Setter Property="Padding" Value="0"/>
+  </Style>
+  <Style Selector="e|HomeStage.narrow Button.tonal">
+    <Setter Property="Padding" Value="12,0"/><Setter Property="FontSize" Value="13"/>
+  </Style>
+  <Style Selector="Button.tonal:pointerover, Button.join:pointerover, Button.glass:pointerover, Button.profilePicker:pointerover">
+    <Setter Property="CornerRadius" Value="16"/>
+  </Style>
+  <Style Selector="Button.join:pressed, Button.tonal:pressed, Button.glass:pressed, Button.profilePicker:pressed">
+    <Setter Property="CornerRadius" Value="12"/>
+  </Style>
+  <Style Selector="Button.tonal:focus-visible, Button.preview:focus-visible, Button.profilePicker:focus-visible">
+    <Setter Property="BorderBrush" Value="{DynamicResource Ink}"/>
+  </Style>
+  <Style Selector="Button.join:focus-visible"><Setter Property="BorderBrush" Value="{DynamicResource CoverInk}"/></Style>
+  <Style Selector="Button.glass:focus-visible"><Setter Property="BorderBrush" Value="White"/></Style>
+</Styles>

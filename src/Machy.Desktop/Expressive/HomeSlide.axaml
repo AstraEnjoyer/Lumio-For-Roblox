@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Machy.Desktop.ViewModels" x:Class="Machy.Desktop.Expressive.HomeSlide"
+             x:DataType="vm:GameCard" Foreground="White"
+             RenderOptions.RequiresFullOpacityHandling="True">
+  <Grid>
+    <Grid Name="Parallax">
+      <Image Name="Artwork" Source="{Binding Cover}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="MediumQuality"/>
+    </Grid>
+    <Border Name="Shade"/>
+    <StackPanel Name="Copy" VerticalAlignment="Bottom" Spacing="12">
+      <TextBlock Name="Title" Text="{Binding Name}" TextWrapping="Wrap" MaxLines="2"
+                 TextTrimming="CharacterEllipsis" FontWeight="Bold" LineHeight="72" FontSize="68"/>
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="18">
+        <ContentControl Content="{Binding}" ContentTemplate="{DynamicResource GameStats}"
+                        FontSize="16" FontWeight="Medium" Foreground="White"/>
+        <TextBlock Grid.Column="1" Text="{Binding Genre}" FontSize="16"
+                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+      </Grid>
+    </StackPanel>
+  </Grid>
+</UserControl>

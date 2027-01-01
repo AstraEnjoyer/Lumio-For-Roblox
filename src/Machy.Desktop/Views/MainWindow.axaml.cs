@@ -106,7 +106,8 @@ public partial class MainWindow : Window
         AddHandler(PointerPressedEvent, (_, e) =>
         {
             if (_welcome == null && !_collapsed && !(ExpressivePreview != null && model.About)
-                && e.Source is Visual target && !Sidebar.IsVisualAncestorOf(target))
+                && e.Source is Visual target && !Sidebar.IsVisualAncestorOf(target)
+                && HomeView.Stage?.IsVisualAncestorOf(target) != true)
                 SetCollapsed(true);
         }, RoutingStrategies.Tunnel);
         Sidebar.AddHandler(Button.ClickEvent, (_, e) =>
@@ -266,10 +267,11 @@ public partial class MainWindow : Window
             _scrollPosition = Math.Max(0, _scrollPosition - shift);
             Scroll.Offset = new Vector(0, Math.Max(0, Scroll.Offset.Y - shift));
         };
-        Scroll.ScrollChanged += (_, _) =>
+        Scroll.ScrollChanged += (_, change) =>
         {
             ScheduleThumbnails();
-            if (model.Settings && !model.ViewingGame && _returnStart == 0) TrackSection();
+            if (model.Settings && !model.ViewingGame && _returnStart == 0)
+                TrackSection(change.OffsetDelta.Y != 0 && change.ViewportDelta.Y == 0 && change.ExtentDelta.Y == 0);
             Motion.ShowTop(model.Home && !model.ViewingGame && Scroll.Offset.Y > Math.Min(420, Scroll.Viewport.Height * .65));
             LoadNearEnd();
         };
@@ -644,7 +646,10 @@ public partial class MainWindow : Window
         targets["CheckBoxCheckBackgroundStrokeUncheckedPointerOver"] = new SolidColorBrush(ink);
         targets["AccentButtonBackground"] = new SolidColorBrush(solid);
         if (ExpressivePreview != null)
+        {
             ExpressivePreview.AddRoles(targets, ((ISolidColorBrush)palette.Surface).Color, solid, ink);
+            HomeView.Stage?.ApplyTheme(ink, _model.Mono);
+        }
         FadePalette(targets);
         Desktops.SyncTheme();
     }
@@ -658,18 +663,19 @@ public partial class MainWindow : Window
     private double MusicAnchor => Math.Clamp((PreferencesView.MusicHeading.TranslatePoint(default, Pages)?.Y ?? 0) - 30,
         0, Math.Max(0, MaxScroll - 100));
 
-    private void TrackSection()
+    private void TrackSection(bool scrolled)
     {
         if (MaxScroll <= 0) return;
         SelectSection(Scroll.Offset.Y >= MaxScroll - 2 ? "Roblox Player" :
             Scroll.Offset.Y >= MusicAnchor - 2 && Scroll.Offset.Y > 0 ? "Music Player" :
-            Scroll.Offset.Y >= PerformanceAnchor - 2 && Scroll.Offset.Y > 0 ? "Performance" : "Appearance");
+            Scroll.Offset.Y >= PerformanceAnchor - 2 && Scroll.Offset.Y > 0 ? "Performance" : "Appearance", scrolled);
     }
 
-    private void SelectSection(string category)
+    private void SelectSection(string category, bool selection = true)
     {
         if (_model.SettingsCategory == category) return;
         _model.SettingsCategory = category;
+        if (selection) ExpressivePreview?.Select();
         _navigation.PositionPage();
     }
 
@@ -714,6 +720,14 @@ public partial class MainWindow : Window
         _returnStart = 0;
         var offset = Scroll.Offset.Y;
         var delta = -e.Delta.Y * 96;
+        if (ExpressivePreview != null && Math.Abs(e.Delta.Y) < 1)
+        {
+            // High-resolution input already carries the trackpad's momentum.
+            StopScrolling();
+            Scroll.Offset = new Vector(0, Math.Clamp(offset + delta, 0, MaxScroll));
+            e.Handled = true;
+            return;
+        }
         var continuing = _lastScrollTick != 0 && (_destination - offset) * delta > 0;
         _destination = Math.Clamp((continuing ? _destination : offset) + delta, 0, MaxScroll);
         e.Handled = true;

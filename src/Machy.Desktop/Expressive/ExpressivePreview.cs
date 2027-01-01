@@ -47,6 +47,8 @@ internal sealed class ExpressivePreview
         });
         window.Pages.Children.Remove(window.AboutContent);
         window.Pages.Children.Add(_about);
+        window.HomeView.UseExpressiveStage();
+        window.HomeView.Styles.Add((Styles)AvaloniaXamlLoader.Load(new Uri("avares://Machy/Expressive/LibraryStyles.axaml")));
         window.Scroll.SizeChanged += FitAbout;
         window.Navigation.SizeChanged += FitAbout;
         window.PropertyChanged += (_, e) =>
@@ -77,7 +79,7 @@ internal sealed class ExpressivePreview
         }
     }
 
-    // Called once for Page, never for a size change or a Settings scroll spy.
+    // Committed pages and Settings sections share the same draw and spring.
     internal void Select()
     {
         if (_rail.Moving) Advance();

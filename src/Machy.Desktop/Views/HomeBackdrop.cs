@@ -62,12 +62,12 @@ internal sealed class HomeBackdrop(MainWindow window, MainViewModel model)
             !model.Browse.Search.Active || (!model.Browse.BlurSlop && !model.Browse.FilterSlop));
         // An unloaded preview or a gap between tiles should only expose the theme.
         // Re-enable the hero when the user scrolls back toward it.
-        bool hero = !_previewingGrid && window.HomeView.HasFeature && _reveal < 1;
+        bool hero = window.HomeView.Stage == null && !_previewingGrid && window.HomeView.HasFeature && _reveal < 1;
         var card = hovered ? _hover : hero ? window.HomeView.Rotation.Current : null;
         bool resume = _artTarget == 0;
         // The parent opacity also contributes to the vignette. Only hover previews
         // need a timed fade, otherwise the gradients trail a scroll reversal.
-        bool scrollingHero = !hovered && !_previewingGrid && window.HomeView.HasFeature && !window.HomeView.InHistory;
+        bool scrollingHero = window.HomeView.Stage == null && !hovered && !_previewingGrid && window.HomeView.HasFeature && !window.HomeView.InHistory;
         if (scrollingHero)
         {
             _fadeVersion++;

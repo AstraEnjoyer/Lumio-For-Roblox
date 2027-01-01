@@ -1,0 +1,118 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Machy.Desktop.Views" xmlns:e="using:Machy.Desktop.Expressive"
+             xmlns:vm="using:Machy.Desktop.ViewModels" x:Class="Machy.Desktop.Expressive.HomeStage"
+             x:DataType="vm:MainViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="/Expressive/HomeStyles.axaml"/>
+  </UserControl.Styles>
+  <Grid RowDefinitions="*,64" RowSpacing="18" Margin="0,0,0,24">
+    <Border Name="Panel" ClipToBounds="True" Background="{DynamicResource ExpressiveSurface}">
+      <Grid Name="Scene">
+        <Grid Name="Waiting">
+          <Viewbox Name="Sleep" Grid.Column="0" Stretch="Uniform" IsHitTestVisible="False"
+                   MaxHeight="400" MaxWidth="460" Margin="0,0,0,60">
+            <Canvas Width="430" Height="380">
+              <e:ContourView Name="Moon" Width="374" Height="374" Canvas.Left="28" Canvas.Top="3"
+                             Fill="{DynamicResource ExpressivePrimaryContainer}"/>
+              <ContentControl Classes="machi sleep" Width="330" Height="242" Canvas.Left="50" Canvas.Top="69"
+                              AutomationProperties.Name="Machi sleeping"/>
+              <v:Glyph Kind="Star" Width="48" Height="48" Canvas.Left="24" Canvas.Top="66" Foreground="{DynamicResource SolidAccent}"/>
+              <v:Glyph Kind="Star" Width="33" Height="33" Canvas.Left="358" Canvas.Top="250" Foreground="{DynamicResource Accent}"/>
+              <Ellipse Width="9" Height="9" Canvas.Left="73" Canvas.Top="60" Fill="{DynamicResource Accent}"/>
+            </Canvas>
+          </Viewbox>
+          <StackPanel Name="Message" Spacing="18" VerticalAlignment="Center" HorizontalAlignment="Left">
+            <StackPanel Name="Loading" Spacing="18">
+              <TextBlock Text="Finding games" FontSize="18" FontWeight="SemiBold"/>
+              <Border Name="Placeholder" Height="46" CornerRadius="18" ClipToBounds="True">
+                <v:Skeleton/>
+              </Border>
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Border Width="68" Height="18" CornerRadius="9" ClipToBounds="True"><v:Skeleton/></Border>
+                <Border Width="82" Height="18" CornerRadius="9" ClipToBounds="True"><v:Skeleton/></Border>
+                <Border Width="56" Height="18" CornerRadius="9" ClipToBounds="True"><v:Skeleton/></Border>
+              </StackPanel>
+            </StackPanel>
+            <StackPanel Name="Unavailable" Spacing="14" IsVisible="False">
+              <TextBlock Name="Status" FontSize="30" FontWeight="Bold" TextWrapping="Wrap" LetterSpacing="-.7"/>
+              <Button Classes="tonal" Content="Try again" Command="{Binding Browse.RefreshCommand}"
+                      AutomationProperties.Name="Try again" HorizontalAlignment="Left"/>
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+        <Grid Name="Covers"/>
+        <Decorator Name="Winter" HorizontalAlignment="Right"/>
+        <Grid Name="Header" VerticalAlignment="Top" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <Border Name="SourcePill" Background="#CC101118" CornerRadius="22" Height="44"
+                  Padding="14,0,16,0" HorizontalAlignment="Left" IsVisible="False">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
+              <e:ContourView Name="Badge" Width="22" Height="22" Fill="{DynamicResource CoverAction}"/>
+              <TextBlock Name="Source" Grid.Column="1" FontSize="14" FontWeight="SemiBold" Foreground="White"
+                         TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+            </Grid>
+          </Border>
+          <Button Name="Pause" Grid.Column="1" Classes="glass" HorizontalAlignment="Right"
+                  AutomationProperties.Name="Pause slideshow" ToolTip.Tip="Pause slideshow" IsVisible="False">
+            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+              <v:SlideMeter Name="Meter" Height="7" Foreground="White"/>
+              <Path Name="PauseMark" Data="M1 0H5V14H1Z M9 0H13V14H9Z" Fill="White" Width="14" Height="14"/>
+            </StackPanel>
+          </Button>
+        </Grid>
+        <StackPanel Name="Actions" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Left" VerticalAlignment="Bottom">
+          <Button Name="Launch" Classes="join" Command="{Binding LaunchCommand}" IsEnabled="{Binding CanLaunch}"
+                  AutomationProperties.Name="{Binding LaunchLabel}">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Path Classes="playIcon" Data="M1 2Q1 -1 4 1L15 7Q17 8 15 9L4 15Q1 17 1 14Z"/>
+              <TextBlock Text="{Binding LaunchLabel}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button Name="Play" Classes="join" IsVisible="False" Command="{Binding PlayFeaturedCommand}"
+                  IsEnabled="{Binding !Busy}" AutomationProperties.Name="Play featured game">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Path Classes="playIcon" Data="M1 2Q1 -1 4 1L15 7Q17 8 15 9L4 15Q1 17 1 14Z"/>
+              <TextBlock Text="Play" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <v:LaunchPicker Name="Selector"/>
+          <Button Name="Details" Classes="glass" IsVisible="False" Margin="8,0,0,0"
+                  ToolTip.Tip="Game details and servers" AutomationProperties.Name="View featured game">
+            <v:Glyph Kind="Info" Width="24" Height="24"/>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+      <StackPanel Name="Carousel" Orientation="Horizontal" Spacing="8" IsVisible="False">
+        <Button Name="Previous" Classes="preview" AutomationProperties.Name="Previous featured game">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <v:Glyph Kind="Chevron" RenderTransform="rotate(180deg)" Width="18" Height="18"/>
+            <Border Classes="neighbor" ClipToBounds="True">
+              <Grid Name="BackImages"/>
+            </Border>
+          </StackPanel>
+        </Button>
+        <Border Name="Selected" Padding="3" BorderBrush="{DynamicResource Accent}" BorderThickness="3"
+                CornerRadius="26" Width="114" Height="64" IsHitTestVisible="False">
+          <Border CornerRadius="20" ClipToBounds="True">
+            <Grid Name="CurrentImages"/>
+          </Border>
+        </Border>
+        <Button Name="Next" Classes="preview" AutomationProperties.Name="Next featured game">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Border Classes="neighbor" ClipToBounds="True">
+              <Grid Name="NextImages"/>
+            </Border>
+            <v:Glyph Kind="Chevron" Width="18" Height="18"/>
+          </StackPanel>
+        </Button>
+      </StackPanel>
+      <Button Name="Browse" Grid.Column="1" Classes="tonal" AutomationProperties.Name="Browse games">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <TextBlock Text="Browse games" VerticalAlignment="Center"/>
+          <v:Glyph Kind="Down" Width="18" Height="18"/>
+        </StackPanel>
+      </Button>
+    </Grid>
+  </Grid>
+</UserControl>
