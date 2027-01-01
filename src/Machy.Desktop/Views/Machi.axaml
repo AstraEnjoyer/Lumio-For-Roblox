@@ -1,4 +1,26 @@
 <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style Selector="ContentControl.beanie">
+    <Setter Property="IsVisible" Value="False"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Viewbox>
+          <Canvas Width="136" Height="108">
+            <Path Fill="{DynamicResource SolidAccent}" Stroke="#101938" StrokeThickness="6"
+                  Data="M12 77 C13 43 29 28 60 22 Q76 18 94 21 Q119 44 121 76Z"/>
+            <Path Fill="White" Stroke="#101938" StrokeThickness="6"
+                  Data="M80 15 C81 0 105 0 110 11 C122 17 112 36 98 35 C84 36 73 27 80 15Z"/>
+            <Path Fill="White" Stroke="#101938" StrokeThickness="6"
+                  Data="M10 70 Q63 55 124 69 C136 72 135 102 121 101 Q65 89 13 103 C2 106 0 74 10 70Z"/>
+            <Path Stroke="{DynamicResource SolidAccent}" StrokeThickness="5" StrokeLineCap="Round"
+                  Data="M24 79L25 89 M45 75L46 85 M67 74V84 M89 75L88 85 M111 78L110 88"/>
+          </Canvas>
+        </Viewbox>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Window.snow ContentControl.beanie">
+    <Setter Property="IsVisible" Value="True"/>
+  </Style>
   <!-- Keep each pose replaceable independently. The scarf and small details follow the window theme. -->
   <Style Selector="ContentControl.machi">
     <Setter Property="IsHitTestVisible" Value="False"/>
@@ -50,6 +72,7 @@
                     Data="M135 238Q147 299 197 346L273 307L278 277Z"/>
               <Path Classes="fur" StrokeThickness="11"
                     Data="M254 85C279 66 323 16 352 26C387 35 396 145 386 195C374 260 324 300 236 292C143 284 88 240 99 158C106 109 145 31 177 17C206 5 230 58 254 85Z"/>
+              <ContentControl Classes="beanie" Canvas.Left="192" Canvas.Top="4" Width="137" Height="109" RenderTransform="rotate(10deg)"/>
               <Path Classes="eyes"
                     Data="M143 164C155 128 216 134 222 172Q223 185 212 177C199 158 170 154 152 171Q140 176 143 164Z M256 184C270 149 330 162 335 197Q336 210 324 202C309 181 285 176 265 191Q252 196 256 184Z"/>
               <Path Classes="fur" StrokeThickness="10"
@@ -85,6 +108,7 @@
                     Data="M185 151Q213 114 244 119Q233 149 185 151Z"/>
               <Path Classes="fur" StrokeThickness="8"
                     Data="M102 84C114 67 133 31 151 35C173 39 197 107 194 140C191 183 140 204 79 203C29 202 11 171 17 124C21 95 34 52 53 52C67 52 87 71 102 84Z"/>
+              <ContentControl Classes="beanie" Canvas.Left="57" Canvas.Top="19" Width="79" Height="63" RenderTransform="rotate(-10deg)"/>
               <Path Classes="eyes"
                     Data="M55 163C51 157 57 153 62 157Q81 169 93 154C98 149 102 154 98 160C91 175 64 176 55 163Z M124 154C122 148 127 146 132 149Q150 159 160 142C164 137 169 142 166 148C159 165 133 166 124 154Z"/>
               <Path Classes="fur" StrokeThickness="6"
@@ -106,6 +130,7 @@
                     Data="M233 191Q246 138 289 136Q283 170 233 191Z M235 191Q266 155 301 176Q272 207 235 191Z"/>
               <Path Classes="fur" StrokeThickness="9"
                     Data="M67 208C26 185 43 86 77 57C94 42 107 61 143 86C155 73 180 33 197 38C233 47 273 177 230 208Z"/>
+              <ContentControl Classes="beanie" Canvas.Left="103" Canvas.Top="20" Width="82" Height="65" RenderTransform="rotate(8deg)"/>
               <Path Classes="eyes"
                     Data="M83 161C91 131 129 131 142 151Q145 161 136 158Q109 141 92 165Q83 171 83 161Z"/>
               <Path Classes="line" StrokeThickness="10"
