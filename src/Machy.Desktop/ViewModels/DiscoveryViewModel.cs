@@ -31,8 +31,13 @@ public sealed partial class GameCard : ObservableObject
     internal GameDetails? FreshDetails => Details is { Thumbnail: not null } &&
         Environment.TickCount64 - _updated < 30_000 ? Details : null;
     internal Uri? LoadedThumbnail { get; private set; }
+    internal bool ThumbnailUnavailable { get; set; }
     public bool HasThumbnail => _thumbnail != null;
     public IRelayCommand Open { get; }
+    public IRelayCommand? Dismiss { get; init; }
+    public bool CanDismiss => Dismiss != null;
+    internal Game Identity => new(Details?.RootPlaceId is > 0 ? Details.RootPlaceId : Game.PlaceId,
+        Details?.UniverseId is > 0 ? Details.UniverseId : Game.UniverseId, Name, Genre);
     [ObservableProperty] private string _name;
     [ObservableProperty] private string _detail;
     private Bitmap? _thumbnail;
@@ -51,6 +56,7 @@ public sealed partial class GameCard : ObservableObject
     public void Apply(GameDetails details)
     {
         var previous = Details;
+        if (previous?.Thumbnail != details.Thumbnail) ThumbnailUnavailable = false;
         Details = details;
         if (previous?.Genre != details.Genre) OnPropertyChanged(nameof(Genre));
         if (previous?.Playing != details.Playing) OnPropertyChanged(nameof(Playing));
@@ -69,6 +75,7 @@ public sealed partial class GameCard : ObservableObject
         var previous = _thumbnail;
         LoadedThumbnail = image == null ? null : url;
         _thumbnail = image;
+        ThumbnailUnavailable = false;
         OnPropertyChanged(nameof(Cover));
         if (previous == null || image == null) OnPropertyChanged(nameof(ShowPlaceholder));
         previous?.Dispose();
@@ -100,16 +107,65 @@ public sealed partial class DiscoveryViewModel : ObservableObject, IDisposable
     private readonly Dictionary<GameCard, CancellationTokenSource> _requests = [];
 
     private readonly GameFeed? _feed;
+    private readonly RecommendationPool? _pool;
+    private readonly FeedHistory? _historyLog;
+    private readonly TimeProvider _clock;
+    private readonly Func<Preferences>? _preferences;
+    private readonly HashSet<long> _impressed = [];
+    internal bool SupportsCharts => _pool != null;
+    internal bool AwaitingFirstPage { get; private set; }
+    [ObservableProperty] private bool _cached;
+    private bool _rebuild;
+    internal event Action? SignalsChanged;
+
+    private IEnumerable<Game> Favourites => Game.Catalog.Where(g => _preferences?.Invoke().FavouritePlaces.Contains(g.PlaceId) == true);
+
+    internal void Impressions(IEnumerable<GameCard> cards)
+    {
+        if (_historyLog == null || !Personalize || Search.Active) return;
+        var events = cards.Where(c => VisibleGames.Contains(c) && _impressed.Add(c.Game.PlaceId))
+            .Select(c => new FeedEvent(c.Identity, FeedAction.Impression, _clock.GetLocalNow())).ToArray();
+        if (events.Length == 0) return;
+        _historyLog.Record(events);
+        SignalsChanged?.Invoke();
+    }
+
+    private void DismissCard(GameCard card)
+    {
+        if (_historyLog == null || !VisibleGames.Remove(card)) return;
+        _historyLog.Record([new(card.Identity, FeedAction.Dismiss, _clock.GetLocalNow())]);
+        SignalsChanged?.Invoke();
+        Release(card);
+        if (VisibleGames.Count < BatchSize && HasMore && !Loading) MoreCommand.Execute(null);
+    }
+
+    internal void RebuildFeed()
+    {
+        Rank();
+        if (_pool == null || _lifetime.IsCancellationRequested) return;
+        if (Loading) { _rebuild = true; return; }
+        _pool.Reset();
+        _impressed.Clear();
+        HasMore = true;
+        foreach (var c in VisibleGames) Release(c);
+        VisibleGames.Clear();
+        _ = More();
+    }
     private readonly Func<string[]> _interests;
     [ObservableProperty] private bool _personalize = true;
-    partial void OnPersonalizeChanged(bool value) => Rank();
-    private Recommendations Profile() => new(Personalize ? Recent : [], Personalize ? _interests() : []);
+    partial void OnPersonalizeChanged(bool value)
+    {
+        if (Loading || VisibleGames.Count > 0) RebuildFeed();
+        else Rank();
+    }
+    private Recommendations Profile() => new(Personalize ? Recent : [],
+        Personalize ? _interests() : [], Personalize ? Favourites : []);
 
     private void Rank(GameCard[]? batch = null)
     {
         var profile = Profile();
-        Heading = profile.Active ? "For you" : "Discover";
-        if (!profile.Active) return;
+        Heading = profile.Active || Personalize && _pool != null ? "For you" : "Discover";
+        if (!profile.Active || _pool != null) return;
         var cards = batch ?? VisibleGames.ToArray();
         if (cards.Length == 0) return;
         var start = VisibleGames.IndexOf(cards[0]);
@@ -157,17 +213,32 @@ public sealed partial class DiscoveryViewModel : ObservableObject, IDisposable
     public GameSearch Search { get; }
     public IEnumerable<GameCard> Displayed => Search.Active ? Search.Cards : VisibleGames;
     public Action<GameCard>? Inspect { get; init; }
-    internal GameCard Card(Game game) => new(game, _open, card =>
+    private void InspectCard(GameCard card)
     {
         if (Inspect != null) Inspect(card);
         else _open(card.Game.PlaceId);
-    });
+    }
+    internal GameCard Card(Game game) => new(game, _open, InspectCard);
+    private GameCard FeedCard(Game game) => new(game, _open, InspectCard)
+    {
+        Dismiss = _historyLog == null ? null : new RelayCommand<GameCard>(card =>
+        {
+            if (card != null) DismissCard(card);
+        })
+    };
     public GameSearch CreateSearch(bool thumbnails = false) => new(this, _service, _shortcuts, thumbnails);
 
     public DiscoveryViewModel(IDiscovery? service, Action<long> open, Func<string[]>? interests = null,
-        Func<Shortcut[]>? shortcuts = null)
+        Func<Shortcut[]>? shortcuts = null, FeedHistory? history = null,
+        Func<Preferences>? preferences = null, TimeProvider? clock = null)
     {
         _service = service;
+        _clock = clock ?? TimeProvider.System;
+        _historyLog = history;
+        _preferences = preferences;
+        AwaitingFirstPage = service != null;
+        if (service is IChartDiscovery source && history != null)
+            _pool = new RecommendationPool(source, history, _clock);
         _open = open;
         _shortcuts = shortcuts ?? (() => []);
         Search = CreateSearch(true);
@@ -177,10 +248,10 @@ public sealed partial class DiscoveryViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(Displayed));
         };
         _interests = interests ?? (() => []);
-        _feed = service == null ? null : new GameFeed(service);
+        _feed = service == null || _pool != null ? null : new GameFeed(service);
         _localIndex = Game.Catalog.Select(Card).ToArray();
-        HasMore = _feed != null;
-        Offline = _feed == null;
+        HasMore = service != null;
+        Offline = service == null;
         Rank();
     }
 
@@ -250,7 +321,7 @@ public sealed partial class DiscoveryViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task More()
     {
-        if (Loading || !HasMore || _feed == null || _lifetime.IsCancellationRequested) return;
+        if (Loading || !HasMore || _service == null || _lifetime.IsCancellationRequested) return;
         StopLiveRefresh();
         Paused = false;
         Loading = true;
@@ -262,18 +333,45 @@ public sealed partial class DiscoveryViewModel : ObservableObject, IDisposable
                 await Task.WhenAny(RecentLoad, Task.Delay(1000, token));
             token.ThrowIfCancellationRequested();
             var interests = Profile().Topics;
-            var games = await _feed.NextAsync(BatchSize, interests, token);
+            Game[] games;
+            Candidate[] page = [];
+            if (_pool != null)
+            {
+                FeedRanking Ranking()
+                {
+                    var tools = _preferences?.Invoke().Tools;
+                    return new(_historyLog!, Profile(), Favourites, tools is { ShowRecent: true, TrackTime: true }
+                        ? tools.GameTimes : new Dictionary<long, GameTime>(), Personalize, _clock.GetUtcNow(),
+                        useSessions: tools is { ShowRecent: true, TrackTime: true });
+                }
+                page = await _pool.Next(BatchSize, interests, Personalize, Ranking, token);
+                token.ThrowIfCancellationRequested();
+                if (_rebuild) return;
+                Cached = _pool.Cached;
+                games = page.Select(c => c.Game).ToArray();
+            }
+            else games = await _feed!.NextAsync(BatchSize, interests, token);
             token.ThrowIfCancellationRequested();
+            games = games.Where(g => _historyLog?.Hidden(g) != true).ToArray();
             Offline = false;
-            HasMore = _feed.HasMore;
+            HasMore = _pool?.HasMore ?? _feed!.HasMore;
             if (games.Length == 0)
             {
                 Paused = HasMore;
                 return;
             }
-            Heading = Profile().Active ? "For you" : "Discover";
-            var cards = games.Select(Card).ToArray();
-            foreach (var card in cards) VisibleGames.Add(card);
+            Rank();
+            var cards = games.Select(FeedCard).ToArray();
+            foreach (var card in cards)
+            {
+                if (page.FirstOrDefault(c => c.Game == card.Game) is { } c)
+                    card.Apply(new(card.Game.PlaceId, card.Name, c.Playing, null)
+                    {
+                        UniverseId = card.Game.UniverseId, Genre = card.Game.Genre, Creator = c.Creator,
+                        Subgenre = c.Subgenre, Updated = c.Updated
+                    });
+                VisibleGames.Add(card);
+            }
             if (VisibleGames.Count > MaxCards)
             {
                 // Twelve is a whole number of rows at both supported column counts.
@@ -284,7 +382,7 @@ public sealed partial class DiscoveryViewModel : ObservableObject, IDisposable
                     VisibleGames.RemoveAt(0);
                 }
             }
-            await UpdateDetails(cards, token);
+            if (!await UpdateDetails(cards, token) && _pool != null) Cached = true;
         }
         catch (Exception e) when (e is HttpRequestException or JsonException or OperationCanceledException
                                   or IOException or InvalidDataException)
@@ -293,7 +391,16 @@ public sealed partial class DiscoveryViewModel : ObservableObject, IDisposable
             Offline = VisibleGames.Count == 0;
             Paused = !Offline;
         }
-        finally { Loading = false; }
+        finally
+        {
+            AwaitingFirstPage = false;
+            Loading = false;
+            if (_rebuild)
+            {
+                _rebuild = false;
+                RebuildFeed();
+            }
+        }
     }
 
     [RelayCommand]
@@ -301,6 +408,13 @@ public sealed partial class DiscoveryViewModel : ObservableObject, IDisposable
     {
         if (Loading || _service == null || _lifetime.IsCancellationRequested) return;
         if (RecentLoad.IsCompleted) RefreshRecent();
+        if (_pool != null)
+        {
+            _pool.Reset(retry: true);
+            HasMore = true;
+            foreach (var c in VisibleGames) Release(c);
+            VisibleGames.Clear();
+        }
         if (VisibleGames.Count == 0) { await More(); return; }
         Loading = true;
         try
@@ -451,7 +565,11 @@ public sealed partial class DiscoveryViewModel : ObservableObject, IDisposable
         catch (Exception e) when (e is IOException or HttpRequestException or OperationCanceledException
             or InvalidDataException or ArgumentException or InvalidOperationException)
         {
-            // Keep the existing thumbnail or placeholder until a later refresh.
+            if (!token.IsCancellationRequested && card.Details?.Thumbnail == url && !card.HasThumbnail)
+            {
+                card.ThumbnailUnavailable = true;
+                ArtworkChanged?.Invoke();
+            }
         }
         finally
         {
@@ -470,5 +588,6 @@ public sealed partial class DiscoveryViewModel : ObservableObject, IDisposable
         _recentRequest?.Dispose();
         foreach (var card in VisibleGames.Concat(Recent)) card.ReplaceThumbnail(null);
         _lifetime.Dispose();
+        _historyLog?.Pending.GetAwaiter().GetResult();
     }
 }

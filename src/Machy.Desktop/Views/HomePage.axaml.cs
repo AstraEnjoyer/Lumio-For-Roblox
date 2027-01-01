@@ -22,7 +22,6 @@ public partial class HomePage : UserControl
             _pendingCard = null;
         };
         Unloaded += (_, _) => CancelPreview();
-        FeatureCopy.Margin = new Thickness(0, 10, 0, 4);
     }
 
     internal bool InHistory => History.IsVisible;
@@ -83,7 +82,8 @@ public partial class HomePage : UserControl
     internal IEnumerable<GameCard> InView(ScrollViewer viewport)
     {
         var bounds = new Rect(viewport.Bounds.Size);
-        if (NearFeature(viewport) && Rotation.Current is { } current) yield return current;
+        if (InHistory) yield break;
+        if (HasFeature && NearFeature(viewport) && Rotation.Current is { } current) yield return current;
         for (int i = 0; i < DiscoverCards.ItemCount; i++)
         {
             if (DiscoverCards.ContainerFromIndex(i) is { DataContext: GameCard card } tile &&
@@ -148,6 +148,7 @@ public partial class HomePage : UserControl
 
     internal FeaturedGames Rotation { get; } = new();
     internal bool HasFeature => Caption.IsVisible;
+    internal bool HasStage => HasFeature || Waiting.IsVisible;
     internal bool Paused { get; private set; }
     internal event Action<int>? StepRequested;
     internal event Action? BrowseRequested;
@@ -169,13 +170,22 @@ public partial class HomePage : UserControl
     internal void Present(GameCard? card, double height, bool reduced)
     {
         var visible = card != null;
-        Front.Height = visible ? height : double.NaN;
-        SnowScene.Classes.Set("featured", visible);
-        Library.MinHeight = visible ? height : 0;
+        var feed = ((MainViewModel)DataContext!).Browse;
+        var waiting = !visible && (feed.SupportsCharts || feed.AwaitingFirstPage || Rotation.Current != null || feed.Loading);
+        WaitingArt.IsVisible = Waiting.IsVisible = waiting;
+        LoadingSlide.IsVisible = waiting && !feed.Offline && (feed.AwaitingFirstPage || feed.Loading ||
+            Rotation.Window(true).Any(c => !c.ThumbnailUnavailable));
+        NoSlide.IsVisible = waiting && !LoadingSlide.IsVisible;
+        Unavailable.Text = feed.Offline ? "You’re offline" : "No featured artwork available";
+        bool stage = visible || waiting;
+        Front.Height = stage ? height : double.NaN;
+        SnowScene.Classes.Set("featured", stage);
+        Library.MinHeight = stage ? height : 0;
         Caption.DataContext = card;
         Launch.IsVisible = !visible;
-        FeatureCopy.Margin = visible ? new Thickness(Rotation.Multiple ? 64 : 6, 0, 60, 54) : new Thickness(0, 10, 0, 4);
-        BrowseGames.IsVisible = Caption.IsVisible = PlayFeatured.IsVisible = ViewGame.IsVisible = visible;
+        FeatureCopy.Margin = stage ? new Thickness(Rotation.Multiple || waiting ? 64 : 6, 0, 60, 54) : new Thickness(0, 10, 0, 4);
+        BrowseGames.IsVisible = stage;
+        Caption.IsVisible = PlayFeatured.IsVisible = ViewGame.IsVisible = visible;
         ViewGame.Command = card?.Open;
         PlayFeatured.CommandParameter = card;
         SlideControls.IsVisible = visible && Rotation.Multiple;

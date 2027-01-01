@@ -13,22 +13,30 @@
           </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="GameTile" DataType="{x:Type vm:GameCard}" x:DataType="vm:GameCard">
-          <Button Classes="game" PointerEntered="PreviewCard" PointerExited="LeaveCard" Classes.flagged="{Binding Flagged}" Command="{Binding Open}" ToolTip.Tip="{Binding Name, StringFormat='View {0}'}">
-            <StackPanel>
-              <Border Classes="cover" CornerRadius="14" ClipToBounds="True" Background="{DynamicResource Sidebar}">
-                <Grid>
-                  <v:Skeleton IsVisible="{Binding ShowPlaceholder}"/>
-                  <Image Source="{Binding Cover}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="MediumQuality"/>
-                  <Border Classes="peekShade" Background="Black" IsHitTestVisible="False"/>
-                </Grid>
-              </Border>
-              <TextBlock Classes="gameTitle" Margin="2,10,2,4" FontSize="15" FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-              <TextBlock Margin="2,0,2,6" FontSize="12" Foreground="{DynamicResource Secondary}" Text="{Binding Genre}" TextTrimming="CharacterEllipsis"/>
-              <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="2,0">
-                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource GameStats}" FontSize="13" FontWeight="Normal" Foreground="{DynamicResource Secondary}"/>
-              </Viewbox>
-            </StackPanel>
-          </Button>
+          <Grid>
+            <Button Classes="game" PointerEntered="PreviewCard" PointerExited="LeaveCard" Classes.flagged="{Binding Flagged}" Command="{Binding Open}" ToolTip.Tip="{Binding Name, StringFormat='View {0}'}">
+              <StackPanel>
+                <Border Classes="cover" CornerRadius="14" ClipToBounds="True" Background="{DynamicResource Sidebar}">
+                  <Grid>
+                    <v:Skeleton IsVisible="{Binding ShowPlaceholder}"/>
+                    <Image Source="{Binding Cover}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="MediumQuality"/>
+                    <Border Classes="peekShade" Background="Black" IsHitTestVisible="False"/>
+                  </Grid>
+                </Border>
+                <TextBlock Classes="gameTitle" Margin="2,10,2,4" FontSize="15" FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Margin="2,0,2,6" FontSize="12" Foreground="{DynamicResource Secondary}" Text="{Binding Genre}" TextTrimming="CharacterEllipsis"/>
+                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="2,0">
+                  <ContentControl Content="{Binding}" ContentTemplate="{StaticResource GameStats}" FontSize="13" FontWeight="Normal" Foreground="{DynamicResource Secondary}"/>
+                </Viewbox>
+              </StackPanel>
+            </Button>
+            <Button Classes="dismissGame" HorizontalAlignment="Right" VerticalAlignment="Top"
+                    Margin="0,14,17,0" Width="30" Height="30" CornerRadius="15" Padding="0"
+                    ToolTip.Tip="Not interested" AutomationProperties.Name="{Binding Name, StringFormat='Not interested in {0}'}"
+                    IsVisible="{Binding CanDismiss}" Command="{Binding Dismiss}" CommandParameter="{Binding}">
+              <v:Glyph Kind="Dash" Width="17" Height="17"/>
+            </Button>
+          </Grid>
         </DataTemplate>
   </UserControl.Resources>
   <UserControl.Styles>
@@ -56,6 +64,22 @@
     <Style Selector="TextBlock#GameTitle"><Setter Property="FontSize" Value="56"/></Style>
     <Style Selector="Window.small TextBlock#GameTitle"><Setter Property="FontSize" Value="40"/></Style>
     <Style Selector="Window.short TextBlock#GameTitle"><Setter Property="FontSize" Value="38"/></Style>
+    <Style Selector="Button.dismissGame">
+      <Setter Property="Background" Value="{DynamicResource Surface}"/>
+      <Setter Property="Opacity" Value=".76"/>
+    </Style>
+    <Style Selector="Window.motion Button.dismissGame">
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.16"/>
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.dismissGame:pointerover, Button.dismissGame:focus-visible">
+      <Setter Property="Opacity" Value="1"/>
+      <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+    </Style>
     <Style Selector="Button.game">
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -117,11 +141,42 @@
   <Grid>
   <StackPanel Name="Landing">
     <Grid Name="Front">
+      <Grid Name="WaitingArt" IsVisible="False" Margin="410,0,48,60" MaxWidth="360" MaxHeight="320"
+            IsHitTestVisible="False" Opacity="{Binding #FeatureCopy.Opacity}">
+        <Viewbox StretchDirection="DownOnly">
+          <Grid Width="360" Height="300">
+            <Ellipse Width="276" Height="276" Opacity=".08" Fill="{DynamicResource SolidAccent}"/>
+            <Ellipse Width="298" Height="298" Opacity=".18" Stroke="{DynamicResource SolidAccent}" StrokeThickness="1.5"/>
+            <ContentControl Classes="machi sleep" Width="268" Height="196"/>
+            <Path Fill="{DynamicResource Accent}" Data="M45 38Q48 59 65 61Q48 63 45 84Q42 63 25 61Q42 59 45 38Z M317 164Q319 179 333 181Q319 183 317 198Q315 183 301 181Q315 179 317 164Z"/>
+          </Grid>
+        </Viewbox>
+      </Grid>
       <Viewbox Name="SnowScene" IsVisible="False" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                Opacity="{Binding #FeatureCopy.Opacity}" IsEnabled="{Binding #FeatureCopy.IsHitTestVisible}">
         <v:Snowmen Name="Snowmen" Width="200" Height="116" Accent="{DynamicResource SolidAccent}"/>
       </Viewbox>
-      <StackPanel Name="FeatureCopy" VerticalAlignment="Center" Margin="0,0,60,44" Spacing="24">
+      <StackPanel Name="FeatureCopy" VerticalAlignment="Center" Margin="0,10,0,4" Spacing="24">
+        <Grid Name="Waiting" IsVisible="False" HorizontalAlignment="Left">
+          <StackPanel Name="LoadingSlide" Spacing="18" AutomationProperties.Name="Loading featured games">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Ellipse Width="7" Height="7" Fill="{DynamicResource SolidAccent}"/>
+              <TextBlock Text="FINDING GAMES" LetterSpacing="1.6" FontSize="12" FontWeight="SemiBold"/>
+            </StackPanel>
+            <Border Width="340" Height="42" HorizontalAlignment="Left" CornerRadius="14" ClipToBounds="True">
+              <v:Skeleton/>
+            </Border>
+            <StackPanel Orientation="Horizontal" Spacing="14">
+              <Border Width="86" Height="16" CornerRadius="8" ClipToBounds="True"><v:Skeleton/></Border>
+              <Border Width="72" Height="16" CornerRadius="8" ClipToBounds="True"><v:Skeleton/></Border>
+              <Border Width="94" Height="16" CornerRadius="8" ClipToBounds="True"><v:Skeleton/></Border>
+            </StackPanel>
+          </StackPanel>
+          <StackPanel Name="NoSlide" IsVisible="False" Spacing="10">
+            <TextBlock Name="Unavailable" FontWeight="Bold" FontSize="30" TextWrapping="Wrap"/>
+            <Button Content="Try again" AutomationProperties.Name="Try again" Command="{Binding Browse.RefreshCommand}" HorizontalAlignment="Left"/>
+          </StackPanel>
+        </Grid>
         <StackPanel Name="Caption" IsVisible="False" Spacing="14" MaxWidth="680" HorizontalAlignment="Left">
           <StackPanel Orientation="Horizontal" Spacing="9">
             <Ellipse Width="7" Height="7" Fill="{DynamicResource SolidAccent}"/>
@@ -220,7 +275,7 @@
       </StackPanel>
 
       <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="0,18,0,13">
-        <TextBlock Classes="title" Text="{Binding Browse.Heading}" IsVisible="{Binding !Browse.Search.Active}" ToolTip.Tip="Ranked locally using games you open and recent play. Clear activity to reset saved interests." FontSize="21" LetterSpacing="-0.4"/>
+        <TextBlock Classes="title" Text="{Binding Browse.Heading}" IsVisible="{Binding !Browse.Search.Active}" ToolTip.Tip="Ranked on this device. Use the minus button to hide a suggestion." FontSize="21" LetterSpacing="-0.4"/>
         <TextBlock Classes="title" IsVisible="{Binding Browse.Search.Active}" FontSize="21" Text="Results"/>
         <Border Grid.Column="1" Classes="lookup">
           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
@@ -236,6 +291,7 @@
           </Grid>
         </Border>
         <StackPanel Orientation="Horizontal" Spacing="7" Grid.Column="2" IsVisible="{Binding !Browse.Search.Active}" VerticalAlignment="Center">
+          <TextBlock Classes="sub" VerticalAlignment="Center" FontSize="12" IsVisible="{Binding Browse.Cached}" Text="Saved games" ToolTip.Tip="Showing the last available recommendations"/>
           <TextBlock Classes="sub" VerticalAlignment="Center" FontSize="12" IsVisible="{Binding Browse.Loading}" Text="Updating…"/>
           <Button Classes="icon" Command="{Binding Browse.RefreshCommand}" IsEnabled="{Binding !Browse.Loading}"
                   ToolTip.Tip="Refresh recently played and recommendations" AutomationProperties.Name="Refresh games">

@@ -3476,6 +3476,78 @@ public class WindowTests : Fixture
         Assert.True(remote.ShowPlaceholder);
     }
 
+    [AvaloniaTheory]
+    [InlineData(ColourScheme.Classic, 0, 1180)]
+    [InlineData(ColourScheme.Mono, 1, 720)]
+    [InlineData(ColourScheme.Snow, 1, 1180)]
+    public async Task LoadingSlideReservesTheViewportUntilTheFirstCover(ColourScheme scheme, int theme, int width)
+    {
+        var service = new RecommendationTests.RankedGames
+        {
+            Delay = new(TaskCreationOptions.RunContinuationsAsynchronously),
+            Picture = new(TaskCreationOptions.RunContinuationsAsynchronously)
+        };
+        var model = new MainViewModel(Store, PlayerService, service) { ReducedMotion = true, ThemeIndex = theme };
+        model.Themes.Single(t => t.Family.Name == scheme).Choose.Execute(null);
+        var window = new MainWindow(model) { Width = width, Height = width == 720 ? 590 : 820 };
+        window.Show();
+        try
+        {
+            var home = window.HomeView;
+            Capture(window, "loading-" + scheme);
+            Assert.True(home.LoadingSlide.IsEffectivelyVisible);
+            Assert.True(home.BrowseGames.IsEffectivelyVisible);
+            Assert.Equal(window.Scroll.Bounds.Height, home.Front.Bounds.Height);
+            var before = home.Library.Bounds.Y;
+            service.Delay.SetResult(Enumerable.Range(1, 60).Select(i => new Game(i, 1000 + i, $"Galaxy {i}", "Action")).ToArray());
+            for (var i = 0; i < 100 && model.Browse.VisibleGames.Count == 0; i++) await Task.Delay(10);
+            var card = model.Browse.VisibleGames.First();
+            Assert.NotNull(card.Details?.Thumbnail);
+            Assert.True(home.LoadingSlide.IsEffectivelyVisible);
+            using var asset = Avalonia.Platform.AssetLoader.Open(new Uri("avares://Machy/Assets/Machy.png"));
+            using var buffer = new MemoryStream();
+            asset.CopyTo(buffer);
+            service.Picture.SetResult(buffer.ToArray());
+            for (var i = 0; i < 100 && !home.Caption.IsEffectivelyVisible; i++) await Task.Delay(10);
+            Capture(window, "loaded-" + scheme);
+            Assert.False(home.Waiting.IsVisible);
+            Assert.True(home.Caption.IsEffectivelyVisible);
+            Assert.Equal(before, home.Library.Bounds.Y);
+            ClickControl(window, "Browse games");
+            Capture(window, "for-you-" + scheme);
+            ClickControl(window, "Not interested in " + card.Name);
+            Assert.DoesNotContain(card, model.Browse.VisibleGames);
+            Assert.True(model.FeedHistory.Hidden(card.Game));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task LoadingSlideOffersRetryAfterCoverFailureWithoutMovingTheLibrary()
+    {
+        var service = new RecommendationTests.RankedGames { Picture = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+        var model = new MainViewModel(Store, PlayerService, service) { ReducedMotion = true };
+        var window = new MainWindow(model);
+        window.Show();
+        try
+        {
+            var home = window.HomeView;
+            var before = home.Library.Bounds.Y;
+            service.Picture.SetException(new HttpRequestException());
+            for (var i = 0; i < 150 && !home.NoSlide.IsEffectivelyVisible; i++) await Task.Delay(10);
+            Assert.True(home.NoSlide.IsEffectivelyVisible);
+            Assert.False(home.LoadingSlide.IsVisible);
+            Assert.True(home.BrowseGames.IsEffectivelyVisible);
+            Assert.Equal(before, home.Library.Bounds.Y);
+            service.Picture = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            ClickControl(window, "Try again");
+            for (var i = 0; i < 100 && !home.LoadingSlide.IsEffectivelyVisible; i++) await Task.Delay(10);
+            Assert.True(home.LoadingSlide.IsEffectivelyVisible);
+            Assert.Equal(before, home.Library.Bounds.Y);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public async Task HomePickerSelectsSavesAndLaunchesTheChosenProfile()
     {

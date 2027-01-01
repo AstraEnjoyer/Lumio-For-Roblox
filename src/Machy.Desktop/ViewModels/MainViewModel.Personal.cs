@@ -21,6 +21,7 @@ public sealed partial class MainViewModel
         var next = _preferences with { DisplayName = name.Trim(), FavouritePlaces = places, WelcomeComplete = true };
         if (!next.IsValid() || !Commit(next)) return false;
         OnPropertyChanged(nameof(DisplayName));
+        Browse.RebuildFeed();
         return true;
     }
 

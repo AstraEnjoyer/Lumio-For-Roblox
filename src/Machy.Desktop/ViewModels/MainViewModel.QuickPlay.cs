@@ -122,5 +122,6 @@ public sealed partial class MainViewModel
     {
         if (_player == null) throw new InvalidOperationException("Install Roblox Player to join a server.");
         _bootstrapper.Join(_player, id, server);
+        RecordPlay(id, FeedAction.Launch);
     }
 }

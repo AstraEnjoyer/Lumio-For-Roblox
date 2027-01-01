@@ -100,6 +100,11 @@
     <TextBlock Classes="title" Text="About" IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
     <SelectableTextBlock Text="{Binding Description}" TextWrapping="Wrap" LineHeight="22" Foreground="{DynamicResource Ink}"/>
     </StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="12">
+      <TextBlock Classes="sub" Text="Your rating" VerticalAlignment="Center"/>
+      <ComboBox ItemsSource="{Binding RatingOptions}" SelectedIndex="{Binding Rating, Mode=TwoWay}"
+                Width="146" AutomationProperties.Name="Your rating" ToolTip.Tip="Saved on this device to personalize recommendations"/>
+    </StackPanel>
     <TextBlock Name="Dates" Classes="sub" Text="{Binding Dates}"/>
   </StackPanel>
 </UserControl>

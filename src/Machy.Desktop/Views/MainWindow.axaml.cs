@@ -237,6 +237,8 @@ public partial class MainWindow : Window
             {
                 _homeViewport = [];
                 _ = model.Browse.SetThumbnailWindow(HomeView.ThumbnailWindow(Scroll));
+                if (LiveHome && _welcome == null && !model.AwaitingLaunch && !((Grid)Shell.Child!).Children.OfType<StartupPanel>().Any())
+                    model.Browse.Impressions(HomeView.InView(Scroll));
             }
         };
         model.Browse.VisibleGames.CollectionChanged += (_, _) => ScheduleThumbnails();
@@ -352,6 +354,7 @@ public partial class MainWindow : Window
             {
                 await Task.Delay(TimeSpan.FromSeconds(seconds), token);
                 if (!LiveHome) continue;
+                if (_welcome == null && !_model.AwaitingLaunch) _model.Browse.Impressions(HomeView.InView(Scroll));
                 var ok = await _model.Browse.RefreshVisibleAsync(HomeView.InView(Scroll));
                 seconds = ok ? 6 : Math.Min(60, seconds * 2);
             }
@@ -424,6 +427,7 @@ public partial class MainWindow : Window
         ((Grid)Shell.Child!).Children.Remove(_welcome);
         _welcome = null;
         WindowButtons.Opacity = 1;
+        ScheduleThumbnails();
         FindCompact.Focus();
     }
 

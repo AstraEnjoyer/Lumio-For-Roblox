@@ -7,6 +7,7 @@ namespace Machy.Desktop.ViewModels;
 public sealed partial class MainViewModel : ObservableObject
 {
     private readonly PreferenceStore _store;
+    internal FeedHistory FeedHistory { get; }
     private readonly IBootstrapper _bootstrapper;
     private Preferences _preferences = new();
     private Player? _player;
@@ -26,7 +27,11 @@ public sealed partial class MainViewModel : ObservableObject
         _colourB = Tools.CursorEnd;
         _library = new(store.Folder);
         _discovery = discovery;
-        Browse = new DiscoveryViewModel(discovery, OpenGame, () => Tools.Personalize ? _preferences.Interests ?? [] : [], () => Tools.Shortcuts) { Personalize = Tools.Personalize, Inspect = ShowExperience, SlopMode = _preferences.SlopMode };
+        FeedHistory = FeedHistory.Open(store.Folder);
+        Browse = new DiscoveryViewModel(discovery, OpenGame, () => _preferences.Interests ?? [], () => Tools.Shortcuts,
+            FeedHistory, () => _preferences, _clock)
+            { Personalize = Tools.Personalize, Inspect = ShowExperience, SlopMode = _preferences.SlopMode };
+        Browse.SignalsChanged += () => OnPropertyChanged(nameof(CanClearHistory));
         if (_bootstrapper is Bootstrapper client)
         {
             client.PreferredBuild = Tools.PlayerBuild;
@@ -182,7 +187,7 @@ public sealed partial class MainViewModel : ObservableObject
     public bool CanDelete => _preferences.Current.Preset == Preset.Custom;
     public ActivityEntry[] History => _preferences.History;
     public bool HasHistory => History.Length > 0;
-    public bool CanClearHistory => HasHistory || _preferences.Interests is { Length: > 0 };
+    public bool CanClearHistory => FeedHistory.HasHistory || HasHistory || _preferences.Interests is { Length: > 0 };
     public bool Installed => _player != null;
     public bool Supported => _bootstrapper.SupportsPlayer;
     public string PlayerStatus => Running ? "Roblox running" : _updateStatus ?? (_player != null ? "Ready to launch" :
@@ -399,5 +404,12 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand] private void ToggleTheme() => ThemeIndex = Dark ? 0 : 1;
-    [RelayCommand] private void ClearHistory() => Commit(_preferences with { History = [], Interests = [] });
+    [RelayCommand]
+    private void ClearHistory()
+    {
+        if (!Commit(_preferences with { History = [], Interests = [] })) return;
+        FeedHistory.Clear();
+        OnPropertyChanged(nameof(CanClearHistory));
+        Browse.RebuildFeed();
+    }
 }

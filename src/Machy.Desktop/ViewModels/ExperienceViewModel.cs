@@ -21,9 +21,12 @@ public sealed partial class MainViewModel
             name => MakeRow(new Shortcut(card.Game.PlaceId, name)).Pin.Execute(null))
         {
             Artwork = Browse.Artwork,
+            Rating = FeedHistory.Ratings.GetValueOrDefault(card.Identity.PlaceId)?.Stars ?? 0,
+            SaveRating = stars => FeedHistory.Rate(card.Identity, stars),
             Website = Supported ? null : new AsyncRelayCommand(() => ToolAction(() =>
             {
                 _bootstrapper.OpenGame(card.Game.PlaceId);
+                RecordPlay(card.Game.PlaceId, FeedAction.Launch);
                 return Task.CompletedTask;
             }))
         };
@@ -53,12 +56,17 @@ public sealed partial class MainViewModel
             await Task.Run(() => _bootstrapper.Configure(player, snapshot.Current.Graphics, snapshot.Tools, _store.Folder));
         }
         _bootstrapper.Join(player, place, instance);
+        RecordPlay(place, FeedAction.Launch);
         if (Minimize) MinimizeRequested?.Invoke();
     });
 }
 
 public sealed partial class ExperienceViewModel : ObservableObject, IDisposable
 {
+    public string[] RatingOptions { get; } = ["No rating", "1 / 5", "2 / 5", "3 / 5", "4 / 5", "5 / 5"];
+    [ObservableProperty] private int _rating;
+    internal Action<int>? SaveRating { get; init; }
+    partial void OnRatingChanged(int value) => SaveRating?.Invoke(value);
     private readonly GameCard _source;
     private readonly IDiscovery? _service;
     private readonly Func<long, Guid?, Task> _join;

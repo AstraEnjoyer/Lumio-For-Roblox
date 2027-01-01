@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Machy.Core;
 
 namespace Machy.Desktop.ViewModels;
 
@@ -81,6 +82,7 @@ public sealed partial class MainViewModel
     }
 
     private long _timedPlace;
+    private long _placeStarted;
 
     public void UpdateClock(bool running, long? place = null)
     {
@@ -94,6 +96,12 @@ public sealed partial class MainViewModel
             if (SaveTools(Tools with { Seconds = Tools.Seconds + delta, DailySeconds = WithElapsed(delta), GameTimes = WithGameTime(delta) }))
                 _credited = seconds;
             else next = 0; // Don't charge an unsaved interval to a different game.
+        }
+        if (next != _timedPlace)
+        {
+            if (TrackTime && ShowRecent && _timedPlace > 0 && seconds > _placeStarted)
+                RecordPlay(_timedPlace, FeedAction.Session, seconds - _placeStarted);
+            _placeStarted = seconds;
         }
         _timedPlace = next;
         if (Page == Section.Profile) RefreshProfile();
@@ -152,6 +160,9 @@ public sealed partial class MainViewModel
     [RelayCommand] private void ResetTime()
     {
         if (!SaveTools(Tools with { Seconds = 0, DailySeconds = [], GameTimes = [] })) return;
+        FeedHistory.Clear(sessionsOnly: true);
+        _placeStarted = 0;
+        OnPropertyChanged(nameof(CanClearHistory));
         _sessionStart = null;
         _credited = 0;
         UpdateClock(Running);
