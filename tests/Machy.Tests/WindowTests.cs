@@ -2961,6 +2961,61 @@ public class WindowTests : Fixture
     }
 
     [AvaloniaFact]
+    public async Task SnowFollowsVisibilityAndMotionPreferences()
+    {
+        var model = new MainViewModel(Store, PlayerService) { ReducedMotion = true, ThemeIndex = (int)Appearance.Dark };
+        var window = new MainWindow(model);
+        window.Show();
+        try
+        {
+            var snow = window.FindControl<Snowfall>("Flakes")!;
+            Assert.False(snow.IsEffectivelyVisible);
+            window.Width = 720;
+            Click(window, "Settings");
+            ClickControl(window, "Snow colour theme");
+            Assert.True(snow.IsEffectivelyVisible);
+            Assert.False(snow.IsHitTestVisible);
+            Assert.False(snow.Moving);
+            Assert.Equal(ColourScheme.Snow, new MainViewModel(Store, PlayerService).CurrentTheme.Name);
+            Capture(window, "snow-small");
+            model.Page = Section.About;
+            Capture(window, "snow-machi");
+            Assert.Contains(window.GetVisualDescendants().OfType<ContentControl>(),
+                c => c.Classes.Contains("beanie") && c.IsEffectivelyVisible);
+            model.Page = Section.Activity;
+            Capture(window, "snow-activity");
+            model.ReducedMotion = false;
+            Assert.True(snow.Moving);
+            for (int i = 0; i < 20 && snow.Seconds == 0; i++)
+            {
+                await Task.Delay(16);
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                Dispatcher.UIThread.RunJobs();
+            }
+            Assert.True(snow.Seconds > 0);
+            model.PerformanceMode = true;
+            Assert.False(snow.Moving);
+            Assert.True(snow.IsEffectivelyVisible);
+            model.PerformanceMode = false;
+            Assert.True(snow.Moving);
+            window.WindowState = WindowState.Minimized;
+            Assert.False(snow.Moving);
+            window.WindowState = WindowState.Normal;
+            Assert.True(snow.Moving);
+            window.Hide();
+            Assert.False(snow.Moving);
+            window.Show();
+            Assert.True(snow.Moving);
+            model.Themes.Single(t => t.Family.Name == ColourScheme.Mono).Choose.Execute(null);
+            Assert.False(snow.Moving);
+            Assert.False(snow.IsEffectivelyVisible);
+            Assert.DoesNotContain(window.GetVisualDescendants().OfType<ContentControl>(),
+                c => c.Classes.Contains("beanie") && c.IsEffectivelyVisible);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void ColourThemesApplyToBothModesPreviewsAndSearch()
     {
         var model = new MainViewModel(Store, PlayerService) { ReducedMotion = true };

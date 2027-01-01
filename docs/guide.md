@@ -135,7 +135,9 @@ The navigation icons float in frosted groups. Select the Machy logo in the top l
 
 ![Expanded floating navigation with a sample game](navigation.png)
 
-In **Settings → Appearance**, choose **Classic**, **Ocean**, **Forest**, **Dune**, **Iris**, **Bloom** or **Mono**. Mono automatically uses dark highlights on light backgrounds and light highlights on dark backgrounds. Other themes remember your highlight colour. The Play button adapts to both preferences. Each colour theme has Light and Dark variants. Choose **System** to follow your operating system. You can also press **Ctrl+K** and enter a theme name to apply it.
+In **Settings → Appearance**, choose **Classic**, **Ocean**, **Forest**, **Dune**, **Iris**, **Bloom**, **Snow** or **Mono**. Mono automatically uses dark highlights on light backgrounds and light highlights on dark backgrounds. Other themes remember your highlight colour. The Play button adapts to both preferences. Each colour theme has Light and Dark variants. Choose **System** to follow your operating system. You can also press **Ctrl+K** and enter a theme name to apply it.
+
+**Snow** adds a frosted sky, snowy pines and a knit hat for Machi. Flakes drift behind the controls and pause when you hide or minimize the launcher. **Reduce motion** and **Performance mode** keep the scene still. Choose another colour theme to remove the winter decorations.
 
 The three previews use your chosen colours and cycle through the sidebar pages together. Use the arrows to step through them manually. Machy saves changes immediately. New preferences use Blue. Existing installations keep their saved mode and highlight.
 

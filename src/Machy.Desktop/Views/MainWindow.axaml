@@ -19,6 +19,9 @@
     <ItemsPanelTemplate x:Key="SidebarStack"><StackPanel Spacing="4"/></ItemsPanelTemplate>
   </Window.Resources>
   <Window.Styles>
+    <Style Selector="Window.snow Border.group.form">
+      <Setter Property="Background" Value="{DynamicResource SnowGlass}"/>
+    </Style>
     <Style Selector="Border#Sidebar">
       <Setter Property="Width" Value="231"/>
     </Style>
@@ -123,6 +126,30 @@
       </Image>
       <Border Background="{DynamicResource SceneShade}"/>
       <Border Background="{DynamicResource Surface}" Name="SceneTint"/>
+    </Grid>
+    <!-- Keep the winter scene behind all controls, independent of page scrolling. -->
+    <Grid Name="Winter" Grid.ColumnSpan="2" IsVisible="False" IsHitTestVisible="False" ClipToBounds="True">
+      <Border Height="280" VerticalAlignment="Top" Background="{DynamicResource Ring}" Opacity="0.18">
+        <Border.OpacityMask>
+          <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Color="White" Offset="0"/><GradientStop Color="Transparent" Offset="1"/>
+          </LinearGradientBrush>
+        </Border.OpacityMask>
+      </Border>
+      <Viewbox Width="420" Height="148" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+        <Canvas Width="420" Height="148">
+          <Path Fill="{DynamicResource Ring}" Opacity="0.23"
+                Data="M0 148 Q64 113 141 120 C245 132 287 71 420 82 L420 148Z"/>
+          <Path Fill="{DynamicResource Secondary}" Opacity="0.14"
+                Data="M314 106L330 78H321L337 54H329L345 24L361 54H353L369 78H360L376 106Z
+                      M230 124L242 103H236L247 85H242L255 63L268 85H263L274 103H268L280 124Z"/>
+          <Path Fill="{DynamicResource Ring}" Opacity="0.46"
+                Data="M362 104L378 76H369L385 52H377L395 12L413 52H405L421 76H412L428 104Z"/>
+          <Path Fill="{DynamicResource Surface}" Data="M84 148 C219 130 283 76 420 102 L420 148Z"/>
+          <Path Fill="{DynamicResource Ring}" Opacity="0.32" Data="M203 148 Q316 137 420 97 L420 148Z"/>
+        </Canvas>
+      </Viewbox>
+      <v:Snowfall Name="Flakes" IsHitTestVisible="False"/>
     </Grid>
     <Grid Grid.Column="1" RowDefinitions="78,*">
       <Border Background="Transparent" PointerPressed="DragWindow">

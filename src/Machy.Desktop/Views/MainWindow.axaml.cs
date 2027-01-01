@@ -183,11 +183,15 @@ public partial class MainWindow : Window
                     }, DispatcherPriority.Loaded);
                 _navigation.ChangePage();
             }
-            if (args.PropertyName == nameof(model.ReducedMotion) && model.ReducedMotion)
+            if (args.PropertyName == nameof(model.ReducedMotion))
             {
-                StopScrolling();
-                Motion.AnimateSearch(model.Search.IsOpen);
-                _navigation.PositionPage();
+                UpdateSnowfall();
+                if (model.ReducedMotion)
+                {
+                    StopScrolling();
+                    Motion.AnimateSearch(model.Search.IsOpen);
+                    _navigation.PositionPage();
+                }
             }
             if (args.PropertyName == nameof(model.Tray)) UpdateTray();
             if (args.PropertyName == nameof(model.AwaitingLaunch) && model.AwaitingLaunch)
@@ -267,7 +271,10 @@ public partial class MainWindow : Window
         PropertyChanged += (_, args) =>
         {
             if (args.Property == WindowStateProperty || args.Property == IsVisibleProperty)
+            {
+                UpdateSnowfall();
                 ScheduleSessionTick();
+            }
             if (args.Property == WindowStateProperty)
             {
                 ScheduleThumbnails();
@@ -475,6 +482,9 @@ public partial class MainWindow : Window
         return .2126 * Linear(fill.R) + .7152 * Linear(fill.G) + .0722 * Linear(fill.B) > .179 ? Brushes.Black : Brushes.White;
     }
 
+    private void UpdateSnowfall() =>
+        Flakes.SetMotion(Winter.IsVisible && IsVisible && WindowState != WindowState.Minimized && !_model.ReducedMotion);
+
     private void ApplyPalette()
     {
         var dark = _model.Dark = ActualThemeVariant == ThemeVariant.Dark;
@@ -483,6 +493,14 @@ public partial class MainWindow : Window
         var ink = Color.Parse(dark ? colour.Dark : colour.Light);
         var family = _model.CurrentTheme;
         var palette = dark ? family.Dark : family.Light;
+        Winter.IsVisible = family.Name == ColourScheme.Snow;
+        Classes.Set("snow", Winter.IsVisible);
+        if (Winter.IsVisible)
+        {
+            Flakes.SetTint(((ISolidColorBrush)(dark ? palette.Ink : palette.Secondary)).Color);
+            Resources["SnowGlass"] = new SolidColorBrush(((ISolidColorBrush)palette.Sidebar).Color, .58);
+        }
+        UpdateSnowfall();
         if (_model.Mono) ink = solid = ((ISolidColorBrush)palette.Ink).Color;
         _model.CursorAccent = $"#{solid.R:X2}{solid.G:X2}{solid.B:X2}";
         Dictionary<string, IBrush> targets = new();
