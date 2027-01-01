@@ -27,13 +27,21 @@ Click **Save cursor set** to enable the new set. Sets saved with theme matching 
 
 **Advanced** slides a second menu over the main sidebar. The Roblox website and Server status links sit below Activity. Open Bootstrapper, Deployment, Mods, FastFlags, Global settings, Integrations or Activity. Use the back arrow or Esc to return. To change the FPS limit, open **Advanced → Global settings**, check **FPS limit**, drag the slider or use the arrow keys to set a value, then choose **Apply now** with Roblox closed.
 
-**Statistics** is on the main sidebar. Turn on **Track playtime** to count time while Roblox Player and Machy are both open. Current session updates every second while Statistics is visible. Hover a calendar square or bar for exact times. Click a day or use the arrows to review earlier weeks. Daily totals use local dates and remain on this device. Earlier versions recorded only a lifetime total, so those hours stay in Total recorded. Reset playtime clears both the total and daily records after confirmation.
+**Statistics** is on the main sidebar. Turn on **Track playtime** to count time while Roblox Player and Machy are both open. Current session updates every second while Statistics is visible. Hover a calendar square or bar for exact times. Click a day or use the arrows to review earlier weeks. Daily totals use local dates and remain on this device. Earlier versions recorded only a lifetime total, so those hours stay in Total recorded. Reset playtime clears the total, daily records and per-game times after confirmation.
 
 **Advanced → Mods** loads community previews from the Froststrap CDN as they come into view. You can still browse and download packs when previews are unavailable.
 
 See the [feature guide and Froststrap comparison](froststrap-coverage.md) for supported formats, recovery, privacy, and which features require Windows or unavailable APIs.
 
 ![Machy’s Quick Play page](quick-play.png)
+
+## Profile
+
+Select **Profile** just above Settings. The separate **Profiles** page manages launch settings. Click Machi to choose a PNG, JPEG or WebP picture up to 8 MB and 16 megapixels, with a maximum of 8,192 pixels per side. Machy saves a square crop locally. Right-click it to remove it. Your bio can be up to 240 characters and saves when you leave the field. Pictures, bio and playtime stay on the device and are excluded from settings exports.
+
+Select a game to view its details. **Recent games** shows the five newest games from your local history. **Most played** ranks up to five games by recorded time. To start recording, turn on **Statistics → Track playtime** and **Advanced → Integrations → Read recent places from local Roblox logs**. Disabling recent games hides both lists and stops recording per-game time.
+
+Per-game times are estimates. Machy checks the current Player log for joins and disconnects while both apps are open. When it can identify a game, it saves the game ID, name and time. Menus, missed log markers and multiple running Players can affect the estimate. Earlier total hours stay in Statistics.
 
 ## Home and search
 

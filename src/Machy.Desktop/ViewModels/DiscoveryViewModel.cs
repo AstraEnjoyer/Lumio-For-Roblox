@@ -95,6 +95,7 @@ public sealed partial class DiscoveryViewModel : ObservableObject, IDisposable
     private readonly SemaphoreSlim _downloads = new(3);
     private long[] _placeIds = [];
     private GameCard[] _history = [];
+    internal GameCard? PlaceCard(long place) => _history.FirstOrDefault(c => c.Game.PlaceId == place);
     private HashSet<GameCard>? _wanted;
     private readonly Dictionary<GameCard, CancellationTokenSource> _requests = [];
 

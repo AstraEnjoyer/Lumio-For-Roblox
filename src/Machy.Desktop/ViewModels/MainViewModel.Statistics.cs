@@ -80,15 +80,23 @@ public sealed partial class MainViewModel
         return days;
     }
 
-    public void UpdateClock(bool running)
+    private long _timedPlace;
+
+    public void UpdateClock(bool running, long? place = null)
     {
         var previousStart = _sessionStart;
         if (TrackTime && running) _sessionStart ??= _clock.GetTimestamp();
         var seconds = SessionSeconds;
         var delta = seconds - _credited;
-        if (delta > 0 && (!running || delta >= 60) &&
-            SaveTools(Tools with { Seconds = Tools.Seconds + delta, DailySeconds = WithElapsed(delta) }))
-            _credited = seconds;
+        long next = running && TrackTime && ShowRecent ? place ?? _timedPlace : 0;
+        if (delta > 0 && (!running || delta >= 60 || next != _timedPlace))
+        {
+            if (SaveTools(Tools with { Seconds = Tools.Seconds + delta, DailySeconds = WithElapsed(delta), GameTimes = WithGameTime(delta) }))
+                _credited = seconds;
+            else next = 0; // Don't charge an unsaved interval to a different game.
+        }
+        _timedPlace = next;
+        if (Page == Section.Profile) RefreshProfile();
         if (!running || !TrackTime)
         {
             _sessionStart = null;
@@ -143,7 +151,7 @@ public sealed partial class MainViewModel
 
     [RelayCommand] private void ResetTime()
     {
-        if (!SaveTools(Tools with { Seconds = 0, DailySeconds = [] })) return;
+        if (!SaveTools(Tools with { Seconds = 0, DailySeconds = [], GameTimes = [] })) return;
         _sessionStart = null;
         _credited = 0;
         UpdateClock(Running);

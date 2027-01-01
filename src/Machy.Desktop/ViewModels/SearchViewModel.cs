@@ -114,7 +114,8 @@ public sealed partial class SearchViewModel : ObservableObject
         foreach (var entry in AllEntries())
         {
             if (!Matches(entry, terms)) continue;
-            (entry.Label.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? preferred : other).Add(entry);
+            if (entry.Label.Equals(prefix, StringComparison.OrdinalIgnoreCase)) preferred.Insert(0, entry);
+            else (entry.Label.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? preferred : other).Add(entry);
         }
         Results = [..preferred, ..other];
         Index = Empty ? -1 : 0;
@@ -133,7 +134,8 @@ public sealed partial class SearchViewModel : ObservableObject
     {
         foreach (var item in main.PrimaryPages.Concat(main.AdvancedPages).Concat(main.FooterPages))
             yield return new(item.Title, "Page", item.Icon, () => item.Select.Execute(null),
-                item.Page == Section.Statistics ? "playtime hours calendar daily session" : "");
+                item.Page == Section.Statistics ? "playtime hours calendar daily session" :
+                item.Page == Section.Profile ? "bio avatar profile picture most played" : "");
 
         yield return new("Advanced", "Page", "Sliders", () => main.NavigateCommand.Execute(Section.Bootstrapper));
         yield return new("Profile FFlags", "Settings", "Sliders", () =>

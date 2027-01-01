@@ -1,0 +1,132 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:v="using:Machy.Desktop.Views" xmlns:vm="using:Machy.Desktop.ViewModels"
+    x:Class="Machy.Desktop.Views.PersonalPage" x:DataType="vm:MainViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.picture, Button.picture:pointerover">
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Border#Crayon"><Setter Property="Opacity" Value="0"/></Style>
+    <Style Selector="Window.motion Border#Crayon">
+      <Setter Property="Transitions">
+        <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.16" Easing="CubicEaseOut"/></Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button#Portrait:pointerover Border#Crayon, Button#Portrait:focus-visible Border#Crayon">
+      <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="Button.entry">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="CornerRadius" Value="{x:Static v:SurfaceGeometry.CardRadius}"/>
+      <Setter Property="Padding" Value="8"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.entry:pointerover"><Setter Property="Background" Value="{DynamicResource Hover}"/></Style>
+  </UserControl.Styles>
+  <UserControl.Resources>
+    <DataTemplate x:Key="ProfileGameRow" x:DataType="vm:ProfileGame">
+      <Button Classes="entry" Command="{Binding Card.Open}" AutomationProperties.Name="{Binding Card.Name}">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+          <Border Width="68" Height="48" CornerRadius="10" ClipToBounds="True" Background="{DynamicResource Selected}">
+            <Grid>
+              <v:Glyph Kind="Gamepad" Width="22" Height="22" Foreground="{DynamicResource Accent}" IsVisible="{Binding Card.ShowPlaceholder}"/>
+              <Image Source="{Binding Card.Cover}" Stretch="UniformToFill"/>
+            </Grid>
+          </Border>
+          <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+            <TextBlock Text="{Binding Card.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Card.Name}"/>
+            <TextBlock Classes="sub" Text="{Binding Time}"/>
+          </StackPanel>
+          <v:Glyph Grid.Column="2" Kind="Chevron" Width="15" Height="15" Foreground="{DynamicResource Muted}" Margin="0,0,6,0"/>
+        </Grid>
+      </Button>
+    </DataTemplate>
+  </UserControl.Resources>
+  <StackPanel Spacing="20">
+    <Grid Height="204">
+      <Button Classes="picture" Name="Landscape" VerticalAlignment="Top" HorizontalAlignment="Stretch" Height="146"
+              CornerRadius="26" Click="ChooseImage" AutomationProperties.Name="Customize profile background">
+        <Border CornerRadius="26" ClipToBounds="True" Background="{DynamicResource Sidebar}">
+          <Grid>
+            <Border Background="{DynamicResource SolidAccent}" Opacity="0.17"/>
+            <Viewbox Stretch="Fill">
+              <Canvas Width="1000" Height="146">
+                <Path Fill="{DynamicResource SolidAccent}" Opacity=".25"
+                      Data="M0 55 Q130 5 320 76 T660 81 T1000 31 V146 H0Z"/>
+                <Path Fill="{DynamicResource SolidAccent}" Opacity=".45"
+                      Data="M0 117 C188 101 211 41 372 87 S656 141 782 81 Q926 26 1000 65 V146 H0Z"/>
+                <Path Fill="{DynamicResource SolidAccent}" Opacity=".65"
+                      Data="M0 62 C139 57 230 141 396 126 S622 60 766 106 Q882 145 1000 83 V146 H0Z"/>
+              </Canvas>
+            </Viewbox>
+            <Path HorizontalAlignment="Left" VerticalAlignment="Top" Margin="64,23" Fill="{DynamicResource Ink}" Opacity=".55"
+                  Data="M12 0 Q13 11 24 12 Q13 13 12 24 Q11 13 0 12 Q11 11 12 0 M40 23 L43 29 L40 35 L37 29Z"/>
+            <Path HorizontalAlignment="Right" VerticalAlignment="Top" Margin="80,25" Fill="{DynamicResource Ink}" Opacity=".65"
+                  Data="M13 0 A16 16 0 1 0 32 18 A17 17 0 0 1 13 0 M-15 8 L-12 14 L-15 20 L-18 14Z"/>
+            <Image Name="Cover" Stretch="UniformToFill"/>
+          </Grid>
+        </Border>
+      </Button>
+      <Border Background="{DynamicResource Surface}" Width="132" Height="132" CornerRadius="66" Padding="5"
+              HorizontalAlignment="Center" VerticalAlignment="Bottom">
+        <Button Classes="picture" Name="Portrait" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" CornerRadius="61" Click="ChooseImage"
+                ToolTip.Tip="Change profile picture" AutomationProperties.Name="Change profile picture">
+          <Border Background="{DynamicResource Hover}" CornerRadius="61" ClipToBounds="True">
+            <Grid>
+              <ContentControl Name="Mascot" Classes="machi wave" Height="108" Width="94" VerticalAlignment="Bottom" HorizontalAlignment="Center"/>
+              <Image Name="Avatar" Stretch="UniformToFill"/>
+              <Border Name="Crayon" CornerRadius="61" Background="#63000000" IsHitTestVisible="False">
+                <Path Stroke="White" StrokeThickness="2.2" StrokeJoin="Round" StrokeLineCap="Round"
+                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                      Data="M2 28 L4 19 L21 2 Q23 0 25 2 L28 5 Q30 7 28 9 L11 26Z M4 19 L11 26 M18 5 L25 12 M14 28 H29"/>
+              </Border>
+            </Grid>
+          </Border>
+        </Button>
+      </Border>
+    </Grid>
+    <StackPanel Spacing="9">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="Bio" FontSize="18" FontWeight="SemiBold"/>
+        <TextBlock Grid.Column="1" Classes="sub" Text="Only on this device" VerticalAlignment="Center"/>
+      </Grid>
+      <TextBox Name="BioInput" AutomationProperties.Name="Bio" MaxLength="240" Watermark="A little about you…"
+               TextWrapping="Wrap" AcceptsReturn="True" MinHeight="74" MaxHeight="126" CornerRadius="18"
+               Padding="15,12" VerticalContentAlignment="Top" LostFocus="SaveBio"/>
+    </StackPanel>
+    <Grid ColumnDefinitions="*,*" ColumnSpacing="18">
+      <StackPanel Spacing="10">
+        <TextBlock Text="Recent games" FontSize="18" FontWeight="SemiBold"/>
+        <Border Classes="group roomy">
+          <Grid>
+            <ItemsControl ItemsSource="{Binding ProfileRecent}" ItemTemplate="{StaticResource ProfileGameRow}"/>
+            <StackPanel IsVisible="{Binding !ProfileRecent.Length}" Margin="10,18" Spacing="12">
+              <TextBlock Classes="sub" IsVisible="{Binding ShowRecent}" Text="Games you join will appear here."/>
+              <TextBlock Classes="sub" IsVisible="{Binding !ShowRecent}" Text="Reading recent games is off."/>
+              <Button IsVisible="{Binding !ShowRecent}" Content="Open Integrations" Command="{Binding NavigateCommand}"
+                      CommandParameter="{x:Static vm:Section.Integrations}"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+      </StackPanel>
+      <StackPanel Grid.Column="1" Spacing="10">
+        <TextBlock Text="Most played" FontSize="18" FontWeight="SemiBold"/>
+        <Border Classes="group roomy">
+          <Grid>
+            <ItemsControl ItemsSource="{Binding MostPlayed}" ItemTemplate="{StaticResource ProfileGameRow}"/>
+            <StackPanel IsVisible="{Binding !MostPlayed.Length}" Margin="10,18" Spacing="12">
+              <TextBlock Classes="sub" IsVisible="{Binding TrackTime}" Text="Games with recorded playtime appear here when recent games are enabled."/>
+              <TextBlock Classes="sub" IsVisible="{Binding !TrackTime}" Text="Turn on playtime tracking in Statistics to see your favourites."/>
+              <Button Content="Open Statistics" Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:Section.Statistics}"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+      </StackPanel>
+    </Grid>
+  </StackPanel>
+</UserControl>

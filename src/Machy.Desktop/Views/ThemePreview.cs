@@ -79,10 +79,14 @@ public sealed class ThemePreview : Control
         var pages = NavigationItem.Pages;
         var current = pages[Math.Abs(_offset) < .5 ? _from : _to];
         var rail = NavigationItem.Advanced(current) ? AdvancedPages : MainPages;
-        double step = Math.Min(12, 88d / rail.Length);
+        double step = Math.Min(12, 86d / rail.Length);
         var count = rail.Count(s => !NavigationItem.IsFooter(s));
         Box(c, p.Sidebar, 2, 19, 49, (count - 1) * step + 16, 8);
-        if (count < rail.Length) Box(c, p.Sidebar, 2, 110 - step, 49, 16 + step, 8);
+        if (count < rail.Length)
+        {
+            double footer = (rail.Length - count - 1) * step;
+            Box(c, p.Sidebar, 2, 110 - footer, 49, 16 + footer, 8);
+        }
         for (int i = 0; i < rail.Length; i++)
         {
             double y = NavigationItem.IsFooter(rail[i]) ? 118 - (rail.Length - 1 - i) * step : 27 + i * step;
@@ -198,6 +202,22 @@ public sealed class ThemePreview : Control
                     Box(c, p.Secondary, 26, y - 5, 36 + i * 6, 4);
                     Box(c, p.Ring, 26, y + 3, 76 - i * 7, 3);
                     Box(c, p.Ring, 150, y - 2, 24, 3);
+                }
+                break;
+
+            case Section.Profile:
+                Box(c, p.Hover, 0, 22, 183, 33, 6);
+                Dot(c, p.Surface, 91, 48, 14);
+                Dot(c, accent, 91, 48, 12);
+                Box(c, p.Secondary, 58, 66, 66, 3);
+                for (int i = 0; i < 2; i++)
+                {
+                    Box(c, p.Line, i * 94, 78, 89, 42, 6);
+                    for (int j = 0; j < 3; j++)
+                    {
+                        Box(c, Tiles[j], 5 + i * 94, 82 + j * 12, 10, 9, 3);
+                        Box(c, p.Secondary, 19 + i * 94, 85 + j * 12, 30 + j * 5, 3);
+                    }
                 }
                 break;
 

@@ -8,6 +8,29 @@ public sealed class PlayHistoryTests : Fixture
     private readonly PlayHistory.RecentReader _reader = new();
 
     [Fact]
+    public void PersonalProfileIgnoresOldSessionsAndDisconnects()
+    {
+        var file = Path.Combine(Root, "Player.log");
+        File.WriteAllText(file, "Joining game 's' place 123");
+        var active = new PlayHistory.ActiveReader();
+        var start = File.GetCreationTimeUtc(file);
+        Assert.Equal(0, active.Read(Root, start.AddSeconds(2)));
+        Assert.Equal(123, active.Read(Root, start));
+        File.AppendAllText(file, "\nDisconnect reason received: 0");
+        Assert.Equal(0, active.Read(Root, start));
+        File.AppendAllText(file, "\nJoining game 't' place 456");
+        Assert.Equal(456, active.Read(Root, start));
+        Assert.Equal([456L, 123L], _reader.Read(Root));
+        for (int i = 0; i < 3; i++)
+        {
+            File.AppendAllText(file, "\n" + new string('x', 200_000));
+            Assert.Equal(456, active.Read(Root, start));
+        }
+        File.AppendAllText(file, "leaveUGCGame");
+        Assert.Equal(0, active.Read(Root, start));
+    }
+
+    [Fact]
     public void PollSeesCompletedWritesTruncationAndSameSizeReplacement()
     {
         var file = Path.Combine(Root, "Player.log");

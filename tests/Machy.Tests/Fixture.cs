@@ -20,6 +20,8 @@ public class FakeBootstrapper : IBootstrapper
     public bool IsRunning() => Running;
     public long[] Recents { get; set; } = [];
     public long[] RecentPlaces() => Recents;
+    public long ActiveId { get; set; }
+    public long ActivePlace() => ActiveId;
     public (long Place, Guid? Server)? Joined { get; private set; }
     public Graphics? Configured { get; private set; }
     public void Configure(Player player, Graphics graphics, Toolkit tools, string directory) => Configured = graphics;

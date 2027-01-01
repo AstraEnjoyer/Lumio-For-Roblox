@@ -292,7 +292,11 @@ public sealed partial class MainViewModel
         {
             if (value == ShowRecent || !SaveTools(Tools with { ShowRecent = value })) return;
             OnPropertyChanged();
-            if (!value) Browse.SetRecent([]);
+            if (!value)
+            {
+                UpdateClock(Running, 0);
+                Browse.SetRecent([]);
+            }
             else _ = PollAsync(true, CancellationToken.None);
         }
     }
@@ -409,6 +413,7 @@ public sealed partial class MainViewModel
             RefreshMusic();
             if (!ShowRecent) Browse.SetRecent([]);
             Browse.Personalize = Personalize;
+            _timedPlace = 0;
             _sessionStart = null;
             _credited = 0;
             UpdateClock(Running);
