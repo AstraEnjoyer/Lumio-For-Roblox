@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -21,7 +20,7 @@ public sealed partial class Discovery
     {
         var url = $"https://apis.roblox.com/search-api/omni-search?sessionId={_session}&searchQuery={Uri.EscapeDataString(topic)}";
         if (cursor != null) url += "&pageToken=" + Uri.EscapeDataString(cursor);
-        var page = await client.GetFromJsonAsync<SearchPage>(url, Web, token).ConfigureAwait(false);
+        var page = await GetFeedData<SearchPage>(url, token).ConfigureAwait(false);
         if (page?.SearchResults == null) throw new InvalidDataException("Missing game results.");
         var games = page.SearchResults
             .Where(group => group?.ContentGroupType is "Game" or "Games")

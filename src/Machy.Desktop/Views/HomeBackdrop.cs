@@ -135,9 +135,12 @@ internal sealed class HomeBackdrop(MainWindow window, MainViewModel model)
         else cover.Effect = new BlurEffect { Radius = radius };
     }
 
-    internal void ChangeArt(GameCard next, int direction, bool immediate = false)
+    internal void ChangeArt(GameCard next, int direction, bool immediate = false, bool reveal = false)
     {
         int version = ++_slideVersion;
+        // The first cover starts from a hidden backdrop. Don't let UpdateArt replace
+        // the entrance animation with an immediate scroll restoration.
+        if (reveal) _artTarget = 1;
         // Never promote a partially faded slide to a fully opaque hover backdrop.
         var previous = _previewingGrid && _art == window.HomeView.Rotation.Current && _hover != null ? null : _art;
         bool same = _art == next;
@@ -164,9 +167,9 @@ internal sealed class HomeBackdrop(MainWindow window, MainViewModel model)
             window.LeavingArt.Effect = window.StageArt.Effect;
             window.LeavingArt.Opacity = slide ? 1 : outgoing;
             window.StageArt.Opacity = slide ? 1 : same ? outgoing + (1 - outgoing) * p : p;
-            _captionShift.X = direction * 56 * (1 - p);
-            window.HomeView.Caption.Opacity = slide ? Math.Min(1, p * 2) : 1;
-            window.Motion.Soften(window.HomeView.Caption, slide ? 8 * (1 - p) : 0);
+            _captionShift.X = (reveal ? 14 : direction * 56) * (1 - p);
+            window.HomeView.Caption.Opacity = slide || reveal ? Math.Min(1, p * 2) : 1;
+            window.Motion.Soften(window.HomeView.Caption, slide || reveal ? 8 * (1 - p) : 0);
             if (t < 1) window.RequestAnimationFrame(Frame);
             else
             {

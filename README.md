@@ -14,7 +14,7 @@ Upgrading from Lumio? Exit the tray app first. Machy keeps your existing setting
 
 ## Main features
 
-- Browse recent games and personalized recommendations, search with **Ctrl+G** and join public servers.
+- Browse recent games, personalize **For you** with private ratings and **Not interested**, search with **Ctrl+G** and join public servers.
 - Save graphics profiles, customize the Player and restore previous settings.
 - Pin games in Quick Play and track playtime with daily charts and an activity calendar.
 - Meet Machi and set up your local profile on first launch. Replay the tour from **About Machy**.

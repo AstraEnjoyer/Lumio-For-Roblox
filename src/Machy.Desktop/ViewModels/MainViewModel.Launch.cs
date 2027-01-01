@@ -73,12 +73,27 @@ public sealed partial class MainViewModel
             Commit(_preferences with { Interests = new[] { genre }.Concat(_preferences.Interests ?? []).Take(16).ToArray() });
     }
 
+    private void RecordPlay(long place, FeedAction action, long seconds = 0)
+    {
+        if (!Personalize || place <= 0) return;
+        var card = Browse.PlaceCard(place) ?? Browse.Catalog.Concat(Browse.Search.Cards)
+            .FirstOrDefault(c => c.Game.PlaceId == place);
+        if (Experience?.Place == place) card = Experience.SourceCard;
+        var game = card?.Identity ?? new Game(place, 0, $"Place {place}", "Roblox");
+        FeedHistory.Record([new(game, action, _clock.GetLocalNow(), seconds)]);
+        OnPropertyChanged(nameof(CanClearHistory));
+    }
+
     private void OpenGame(long id)
     {
         try
         {
             if (DirectPlay && Installed) JoinGame(id);
-            else _bootstrapper.OpenGame(id);
+            else
+            {
+                _bootstrapper.OpenGame(id);
+                RecordPlay(id, FeedAction.Launch);
+            }
             RecordInterest(id);
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException or IOException)

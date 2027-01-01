@@ -80,7 +80,12 @@ internal sealed class HomeController(MainWindow window, MainViewModel model)
             window.HomeView.UpdateMeter(false, Math.Min(seconds, .25));
             if (window.HomeView.Progress >= 1) Advance(1);
         };
-        window.Scroll.SizeChanged += (_, _) => QueueFeatureUpdate();
+        window.Scroll.SizeChanged += (_, _) =>
+        {
+            if (model.Browse.SupportsCharts && !window.HomeView.HasFeature && window.Scroll.Bounds.Height > 0)
+                window.HomeView.Present(null, window.Scroll.Bounds.Height, model.ReducedMotion);
+            QueueFeatureUpdate();
+        };
         window.Scroll.ScrollChanged += (_, e) =>
         {
             if (e.OffsetDelta.Y < 0) _backdrop.ScrollingUp();
@@ -88,8 +93,6 @@ internal sealed class HomeController(MainWindow window, MainViewModel model)
             RevealLibrary();
             if (e.OffsetDelta.Y > 0 && window.LiveHome && window.HomeView.HasFeature && !model.ReducedMotion && !window.RestoringHome)
                 window.HomeView.RevealRows(window, window.Scroll, e.OffsetDelta.Y + previousShift - _gridShift.Y);
-            if (window.LiveHome && window.Scroll.Offset.Y == 0 && !window.HomeView.HasFeature && window.HomeView.Rotation.Current?.HasThumbnail == true)
-                QueueFeatureUpdate();
         };
         window.Loaded += (_, _) => RefreshFeature();
         model.Browse.ArtworkChanged += QueueFeatureUpdate;
@@ -155,10 +158,12 @@ internal sealed class HomeController(MainWindow window, MainViewModel model)
         }
         var deck = window.HomeView.Rotation;
         deck.Update(model.Browse, chooseLoaded: !window.HomeView.HasFeature);
-        // Don't move the search box or displace a grid that the user has already started browsing.
-        var show = window.HomeView.HasFeature || (deck.Current?.HasThumbnail == true && window.Scroll.Offset.Y < 1 &&
-            !model.Browse.Search.Active && !window.HomeView.GameInput.IsFocused);
-        window.HomeView.Present(show ? deck.Current : null, window.Scroll.Bounds.Height, model.ReducedMotion);
+        // Reserve the viewport before artwork arrives, even if the user has already scrolled.
+        var current = deck.Current is { HasThumbnail: true } ready ? ready : null;
+        var reveal = current != null && !window.HomeView.HasFeature && window.HomeView.Waiting.IsVisible;
+        window.HomeView.Present(current, window.Scroll.Bounds.Height, model.ReducedMotion);
+        if (reveal && !model.ReducedMotion && window.Scroll.Offset.Y < 1)
+            _backdrop.ChangeArt(current!, 0, reveal: true);
         RevealLibrary();
         window.ScheduleThumbnails();
     }
@@ -185,7 +190,7 @@ internal sealed class HomeController(MainWindow window, MainViewModel model)
     private void RevealLibrary()
     {
         if (!model.Home || model.ViewingGame) return;
-        var hero = window.HomeView.HasFeature && !window.HomeView.InHistory;
+        var hero = window.HomeView.HasStage && !window.HomeView.InHistory;
         double position = hero ? Math.Clamp(window.Scroll.Offset.Y / Math.Max(1, window.Scroll.Bounds.Height), 0, 1) : 1;
         if (position >= .55) window.HomeView.TrackArrows(null);
         var reveal = ScrollReveal(position);
@@ -196,7 +201,7 @@ internal sealed class HomeController(MainWindow window, MainViewModel model)
         window.HomeView.BrowseGames.Opacity = animate ? 1 - Math.Min(1, position * 1.5) : 1;
         MoveLayers(_featureShift, _gridShift, position * window.Scroll.Bounds.Height, reveal, animate);
         window.HomeView.Library.Opacity = animate ? .44 + .56 * Math.Min(1, reveal * 1.5) : 1;
-        _slideshowEligible = animate && position < .01 && window.HomeView.Rotation.Multiple;
+        _slideshowEligible = animate && window.HomeView.HasFeature && position < .01 && window.HomeView.Rotation.Multiple;
         UpdateSlideshow();
         _backdrop.Reveal(position, reveal);
     }

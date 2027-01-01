@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Machy.Core;
 
 namespace Machy.Desktop.ViewModels;
 
@@ -23,7 +24,7 @@ internal sealed class Recommendations
         return genre is "Roblox" or "All" or "All Genres" ? "" : genre;
     }
 
-    public Recommendations(IEnumerable<GameCard> recent, IEnumerable<string> history)
+    public Recommendations(IEnumerable<GameCard> recent, IEnumerable<string> history, IEnumerable<Game>? favourites = null)
     {
         void Add(Dictionary<string, double> map, string key, double weight)
         {
@@ -32,6 +33,11 @@ internal sealed class Recommendations
 
         // A cluster of clicks should not drown out a game actually played.
         foreach (var genre in history.Take(16).Distinct(StringComparer.OrdinalIgnoreCase)) Add(_genres, genre, .14);
+        foreach (var game in favourites ?? [])
+        {
+            Add(_genres, game.Genre, 1);
+            foreach (var word in Terms(game.Name)) Add(_words, word, 1);
+        }
         double weight = 1;
         foreach (var card in recent)
         {
@@ -55,17 +61,21 @@ internal sealed class Recommendations
     public bool Active => _genres.Count + _words.Count + _creators.Count > 0;
     public string[] Topics => _genres.OrderByDescending(p => p.Value).Select(p => p.Key).ToArray();
 
-    public double Score(GameCard card)
+    public double Score(GameCard card) => Similarity(
+        card.Game with { Name = card.Name, Genre = Genre(card), UniverseId = card.Details?.UniverseId ?? card.Game.UniverseId },
+        card.Details?.Subgenre, card.Details?.Creator, card.Details?.Description);
+
+    public double Similarity(Game game, string? subgenre, string? author, string? summary = null)
     {
         if (!Active) return 0;
         double Match(string? text) => Terms(text).Sum(w => _words.GetValueOrDefault(w));
-        var title = Match(card.Name);
-        var description = Match(card.Details?.Description);
-        var creator = _creators.GetValueOrDefault(card.Details?.Creator ?? "");
-        if (_played.Contains(card.Game.PlaceId) || _universes.Contains(card.Details?.UniverseId ?? card.Game.UniverseId))
+        var title = Match(game.Name);
+        var description = Match(summary);
+        var creator = _creators.GetValueOrDefault(author ?? "");
+        if (_played.Contains(game.PlaceId) || _universes.Contains(game.UniverseId))
             return -100;
-        return 18 * _genres.GetValueOrDefault(Genre(card))
-            + 12 * _genres.GetValueOrDefault(card.Details?.Subgenre ?? "") + Math.Min(3, title * 2)
+        return 18 * _genres.GetValueOrDefault(game.Genre)
+            + 12 * _genres.GetValueOrDefault(subgenre ?? "") + Math.Min(3, title * 2)
             + Math.Min(2, description * .5) + Math.Min(2, creator * 2);
     }
 }
