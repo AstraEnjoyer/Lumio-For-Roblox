@@ -1,0 +1,59 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:Machy.Desktop.Views" xmlns:e="using:Machy.Desktop.Expressive">
+  <Style Selector="e|ContourView#RailIndicator">
+    <Setter Property="Fill" Value="{DynamicResource ExpressiveIndicator}"/>
+  </Style>
+  <Style Selector="v|RailGlass">
+    <Setter Property="Opacity" Value="0"/>
+    <Setter Property="BlurContent" Value="False"/>
+  </Style>
+  <Style Selector="Window:not(.short) Button.nav">
+    <Setter Property="Height" Value="46"/>
+  </Style>
+  <Style Selector="Button.nav">
+    <Setter Property="RenderTransform" Value="scale(1)"/>
+    <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid Background="Transparent">
+          <Border Name="HoverLayer" Background="{DynamicResource ExpressiveSecondaryContainer}" CornerRadius="18"/>
+          <Border Name="FocusRing" BorderThickness="2" CornerRadius="18" BorderBrush="{DynamicResource Ink}"/>
+          <ContentPresenter Content="{TemplateBinding Content}" Padding="{TemplateBinding Padding}"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"/>
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Window.motion Button.nav:pressed"><Setter Property="RenderTransform" Value="scale(1)"/></Style>
+  <Style Selector="Button.nav /template/ Border#FocusRing">
+    <Setter Property="Opacity" Value="0"/>
+  </Style>
+  <Style Selector="Button.nav.current">
+    <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+  </Style>
+  <Style Selector="Button.nav TextBlock.wide">
+    <Setter Property="Padding" Value="9,0,0,0"/>
+  </Style>
+  <Style Selector="Window.motion Button.nav /template/ Border#FocusRing">
+    <Setter Property="Transitions"><Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.11"/></Transitions></Setter>
+  </Style>
+  <Style Selector="Button.nav:focus-visible /template/ Border#FocusRing">
+    <Setter Property="Opacity" Value="1"/>
+  </Style>
+  <Style Selector="Window.motion Button.nav v|Glyph">
+    <Setter Property="Transitions">
+      <Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.14" Easing="CubicEaseOut"/></Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Window.motion Button.nav:pointerover v|Glyph">
+    <Setter Property="RenderTransform" Value="scale(1.08)"/>
+  </Style>
+  <Style Selector="Window.motion Button.nav:pressed v|Glyph">
+    <Setter Property="RenderTransform" Value="scale(.86)"/>
+  </Style>
+  <Style Selector="Button.nav:disabled"><Setter Property="Opacity" Value=".48"/></Style>
+  <Style Selector="Border#RailSurface">
+    <Setter Property="Background" Value="{DynamicResource ExpressiveRail}"/>
+  </Style>
+</Styles>

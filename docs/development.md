@@ -17,6 +17,29 @@ Publish a self-contained Windows x64 build with the following command.
 dotnet publish src/Machy.Desktop -c Release -r win-x64 --self-contained true -o artifacts/win-x64
 ```
 
+### Material 3 Expressive development preview
+
+Exit Machy from the tray first. Only one instance can run. From a Debug build, use the following command.
+
+```sh
+dotnet run --project src/Machy.Desktop -- --expressive-preview
+```
+
+To test a self-contained x64 build on Windows, publish with the preview flag enabled.
+
+```sh
+dotnet publish src/Machy.Desktop -c Release -r win-x64 --self-contained true -p:MachyExpressivePreview=true -o artifacts/expressive
+artifacts/expressive/Machy.exe --expressive-preview
+```
+
+Launching without the argument opens Machy UI. Normal Release builds ignore the argument. The preview is per process and uses the same settings, profiles, launch services and navigation history. Changes to settings in the preview are real. Only the rail and About have new presentations.
+
+The preview uses Avalonia's Skia renderer. The 35 Material outlines come from [AndroidX MaterialShapes](https://developer.android.com/reference/kotlin/androidx/compose/material3/MaterialShapes) via Compose Multiplatform Desktop. The Apache 2.0 attribution and source version are in `Expressive/MaterialContours.cs`. To regenerate the data on Linux with JDK 21, run `scripts/export-material-contours.sh`. Building and running the app require no JVM.
+
+The rail samples all outlines with enough space for the upright icon in any orientation. Each committed page change excludes the previous target, even in flight. In-page Settings anchors, theme changes and layout updates keep the selected shape. Try a rapid reversal between Home, Graphics and About, then use Tab, Space, Ctrl+K and Escape. Check the expanded rail at minimum size and 100%, 125% and 150% scaling. On About, try Snow, Mono, Reduce motion, Performance mode and minimizing to the tray.
+
+Headless tests check the trajectories and rendered controls. Collect cold and warm frame times on a high-refresh Windows display before choosing a renderer for later screens. At 240 Hz each frame has about 4.17 ms.
+
 ### Codex attribution
 
 Run `sh scripts/setup-codex-attribution.sh` once from the repository root in Git Bash or a Unix shell to enable the optional commit hook for your clone. It preserves the primary author and adds `Co-authored-by: codex <codex@openai.com>` to commits made in a Codex session. Ordinary terminal commits stay unchanged.

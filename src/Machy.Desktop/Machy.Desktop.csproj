@@ -8,6 +8,7 @@
     <Nullable>enable</Nullable>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <Version>0.14.12</Version>
+    <DefineConstants Condition="'$(MachyExpressivePreview)' == 'true'">$(DefineConstants);MACHY_EXPRESSIVE_PREVIEW</DefineConstants>
     <AssemblyTitle>Machy</AssemblyTitle>
     <Description>Machy desktop launcher for Roblox Player</Description>
     <Product>Machy</Product>

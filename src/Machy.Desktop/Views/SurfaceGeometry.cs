@@ -6,6 +6,20 @@ namespace Machy.Desktop.Views;
 // border thickness to Padding, so both must be deducted from the radius.
 public static class SurfaceGeometry
 {
+    // Blend back to a component's own curvature once it clears the parent corner.
+    internal static CornerRadius NestedRadius(double outer, double gap, double intended, double shortestSide)
+    {
+        double radius = intended;
+        if (gap <= outer / 2) radius = outer - gap;
+        else if (gap <= outer * 1.25) radius = outer / 2;
+        else if (gap < outer * 2)
+        {
+            var t = (gap - outer * 1.25) / (outer * .75);
+            radius = outer / 2 + (intended - outer / 2) * t * t * (3 - 2 * t);
+        }
+        return new CornerRadius(Math.Clamp(radius, 0, shortestSide / 2));
+    }
+
     private const double Inner = 10;
     private const double Inset = 8;
     private const double RoomyInset = 12;

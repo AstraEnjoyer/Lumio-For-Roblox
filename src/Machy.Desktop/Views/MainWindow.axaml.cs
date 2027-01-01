@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Machy.Core;
+using Machy.Desktop.Expressive;
 using Machy.Desktop.ViewModels;
 using Avalonia;
 using Avalonia.Automation;
@@ -61,7 +62,9 @@ public partial class MainWindow : Window
         });
     }
 
-    public MainWindow() : this(App.CreateMainViewModel())
+    public MainWindow() : this(false) { }
+
+    internal MainWindow(bool expressive) : this(App.CreateMainViewModel(), expressive: expressive)
     {
         StartupPanel.Start(this, _model);
         if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763))
@@ -72,7 +75,10 @@ public partial class MainWindow : Window
     internal DesktopWidgets Desktops { get; }
     internal HttpClient Previews { get; }
 
-    public MainWindow(MainViewModel model, HttpClient? previews = null)
+    internal ExpressivePreview? ExpressivePreview { get; }
+    internal bool WelcomeVisible => _welcome != null;
+
+    public MainWindow(MainViewModel model, HttpClient? previews = null, bool expressive = false)
     {
         Previews = previews ?? PreviewImage.DefaultClient;
         _model = model;
@@ -94,11 +100,13 @@ public partial class MainWindow : Window
             ExtendClientAreaChromeHints = ExtendClientAreaChromeHints.NoChrome;
             ExtendClientAreaToDecorationsHint = true;
         }
+        if (expressive) ExpressivePreview = new ExpressivePreview(this, model);
         _navigation.Attach(_home.SizeHero);
         UpdateLayoutSize();
         AddHandler(PointerPressedEvent, (_, e) =>
         {
-            if (_welcome == null && !_collapsed && e.Source is Visual target && !Sidebar.IsVisualAncestorOf(target))
+            if (_welcome == null && !_collapsed && !(ExpressivePreview != null && model.About)
+                && e.Source is Visual target && !Sidebar.IsVisualAncestorOf(target))
                 SetCollapsed(true);
         }, RoutingStrategies.Tunnel);
         Sidebar.AddHandler(Button.ClickEvent, (_, e) =>
@@ -406,6 +414,7 @@ public partial class MainWindow : Window
         if (_welcome != null || _model.AwaitingLaunch || _model.Search.IsOpen) return;
         var root = (Grid)Shell.Child!;
         _welcome = new WelcomePanel();
+        ExpressivePreview?.UpdateMotion();
         WindowButtons.Opacity = 0;
         TourShade.Opacity = 1;
         _welcome.TitleStrip.PointerPressed += DragWindow;
@@ -426,6 +435,7 @@ public partial class MainWindow : Window
         if (!finished || _welcome == null) return;
         ((Grid)Shell.Child!).Children.Remove(_welcome);
         _welcome = null;
+        ExpressivePreview?.UpdateMotion();
         WindowButtons.Opacity = 1;
         ScheduleThumbnails();
         FindCompact.Focus();
@@ -522,10 +532,12 @@ public partial class MainWindow : Window
         else Shell.Background = surface;
     }
 
-    internal static IBrush Contrast(Color fill)
+    internal static IBrush Contrast(Color fill) => Luminance(fill) > .179 ? Brushes.Black : Brushes.White;
+
+    internal static double Luminance(Color fill)
     {
         static double Linear(byte channel) => channel <= 10 ? channel / 3294.6 : Math.Pow((channel / 255d + .055) / 1.055, 2.4);
-        return .2126 * Linear(fill.R) + .7152 * Linear(fill.G) + .0722 * Linear(fill.B) > .179 ? Brushes.Black : Brushes.White;
+        return .2126 * Linear(fill.R) + .7152 * Linear(fill.G) + .0722 * Linear(fill.B);
     }
 
     private void UpdateSnowfall()
@@ -631,6 +643,8 @@ public partial class MainWindow : Window
         targets["CheckBoxCheckBackgroundStrokeUnchecked"] = palette.Ring;
         targets["CheckBoxCheckBackgroundStrokeUncheckedPointerOver"] = new SolidColorBrush(ink);
         targets["AccentButtonBackground"] = new SolidColorBrush(solid);
+        if (ExpressivePreview != null)
+            ExpressivePreview.AddRoles(targets, ((ISolidColorBrush)palette.Surface).Color, solid, ink);
         FadePalette(targets);
         Desktops.SyncTheme();
     }

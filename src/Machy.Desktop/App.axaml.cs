@@ -25,7 +25,11 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime lifetime)
         {
+#if DEBUG || MACHY_EXPRESSIVE_PREVIEW
+            var window = new MainWindow(lifetime.Args?.Contains("--expressive-preview") == true);
+#else
             var window = new MainWindow();
+#endif
             window.ConfigureDesktop();
             lifetime.MainWindow = window;
             _ = InstanceActivation.ListenAsync(
