@@ -170,6 +170,7 @@ public partial class HomePage : UserControl
     {
         var visible = card != null;
         Front.Height = visible ? height : double.NaN;
+        SnowScene.Classes.Set("featured", visible);
         Library.MinHeight = visible ? height : 0;
         Caption.DataContext = card;
         Launch.IsVisible = !visible;

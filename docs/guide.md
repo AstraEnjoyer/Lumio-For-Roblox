@@ -139,6 +139,8 @@ In **Settings → Appearance**, choose **Classic**, **Ocean**, **Forest**, **Dun
 
 **Snow** adds a frosted sky, snowy pines and a knit hat for Machi. Flakes drift behind the controls and pause when you hide or minimize the launcher. **Reduce motion** and **Performance mode** keep the scene still. Choose another colour theme to remove the winter decorations.
 
+On **Home**, hover over either snowman to see it ready a snowball. Click to toss it at the other snowman, or use **Tab** to focus one and **Space** or **Enter** to throw. With motion reduced, snow lands on the other hat immediately.
+
 The three previews use your chosen colours and cycle through the sidebar pages together. Use the arrows to step through them manually. Machy saves changes immediately. New preferences use Blue. Existing installations keep their saved mode and highlight.
 
 **Settings → Appearance** also includes the launcher font, custom title, automatic colour cycling and window backdrop. Choose Solid, Mica, Acrylic or Blur. Acrylic shows through the darker navigation pills and translucent controls. The Acrylic strength slider adjusts the window tint. Zero disables blur. Windows controls the native blur radius and requires compatible transparency settings.
