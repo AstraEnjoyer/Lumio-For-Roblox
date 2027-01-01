@@ -399,8 +399,8 @@ public partial class MainWindow : Window
 
     internal void ShowWelcome(StartupPanel? cover = null)
     {
-        if (_welcome != null || _model.AwaitingLaunch) return;
-        if (_model.Search.IsOpen) _model.Search.CloseCommand.Execute(null);
+        // A search opened during warm-up belongs to the user. Keep setup pending for next launch.
+        if (_welcome != null || _model.AwaitingLaunch || _model.Search.IsOpen) return;
         var root = (Grid)Shell.Child!;
         _welcome = new WelcomePanel();
         WindowButtons.Opacity = 0;
