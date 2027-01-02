@@ -32,7 +32,7 @@ dotnet publish src/Machy.Desktop -c Release -r win-x64 --self-contained true -p:
 artifacts/expressive/Machy.exe --expressive-preview
 ```
 
-Launching without the argument opens Machy UI. Normal Release builds ignore the argument. The preview is per process and uses the same settings, profiles, launch services and navigation history. Changes to settings in the preview are real. The preview covers the welcome tour, rail, About, Home, Game Details with its public server browser, and Settings.
+Launching without the argument opens Machy UI. Normal Release builds ignore the argument. The preview is per process and uses the same settings, profiles, launch services and navigation history. Changes to settings in the preview are real. The preview covers the welcome tour, rail, About, Home, Game Details with its public server browser, Settings, Widgets and the desktop HUD editor.
 
 The preview uses Avalonia's Skia renderer. The 35 Material outlines come from [AndroidX MaterialShapes](https://developer.android.com/reference/kotlin/androidx/compose/material3/MaterialShapes) via Compose Multiplatform Desktop. The Apache 2.0 attribution and source version are in `Expressive/MaterialContours.cs`. To regenerate the data on Linux with JDK 21, run `scripts/export-material-contours.sh`. Building and running the app require no JVM.
 
@@ -61,6 +61,12 @@ On first launch, Machi guides you through setup. On an existing profile, use **A
 - Type a nickname and check the live preview. Try a local picture or cancel the picker. Press Enter, then Space to select the first game. Choose three to five and go back to confirm your draft survives.
 - Choose **Skip setup** to discard the draft. Replay, take the tour and check the Home, Advanced and Settings sidebars. **Skip tour** and **Go to Home** both save your choices. Escape follows the skip action for the current step.
 - Try quick reversals, minimize and restore, and resize to the minimum window size. Check Snow, Mono, Reduce motion and Performance mode. Restart in Machy UI to verify the saved profile.
+
+Widgets uses the same catalogue, placement rules and desktop layout draft in both interfaces. Library tiles show samples. The studio preview follows your controls as you edit.
+
+- Use **+** and **−** to add and remove a widget. Check the enabled count. Open Performance, change the scale and resize the window. The same controls should move under the preview when space gets tight.
+- Drag a widget into Machy. Shift + drag to start desktop placement. Try searching, resizing, pinning and cancelling. Repeat with **Save layout**, then check the result in Machy UI.
+- On Windows, test overlapping widgets and toolbar avoidance on displays with different scaling. Check click-through, interactive music controls, Alt+Tab and the Roblox focus preference.
 
 Headless tests check the trajectories and rendered controls. Collect cold and warm frame times on a high-refresh Windows display before choosing a renderer for later screens. At 240 Hz each frame has about 4.17 ms.
 

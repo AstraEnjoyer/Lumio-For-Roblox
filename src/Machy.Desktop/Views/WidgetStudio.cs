@@ -14,6 +14,7 @@ internal sealed class WidgetStudio : Panel
 {
     private readonly MainViewModel _model;
     private readonly MainWindow _window;
+    private bool Expressive => _window.ExpressivePreview != null;
     private readonly WidgetDefinition _entry;
     private readonly Control _sample;
     private readonly Viewbox _stage = new() { ClipToBounds = false, IsHitTestVisible = false };
@@ -58,6 +59,14 @@ internal sealed class WidgetStudio : Panel
         Children.Add(_stage);
         Children.Add(_state);
         Children.Add(_guides = new Guides(this) { IsHitTestVisible = false });
+        if (Expressive)
+        {
+            _guides.IsVisible = false;
+            _scene.OpacityMask = null;
+            _scene.CornerRadius = new(36);
+            Sky.Opacity = 1;
+            _state.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("Secondary"));
+        }
         Background = Brushes.Transparent;
         HorizontalAlignment = HorizontalAlignment.Stretch;
         MaxWidth = 1140;
@@ -218,7 +227,7 @@ internal sealed class WidgetStudio : Panel
     {
         var row = new DockPanel { LastChildFill = true };
         var glyph = new Glyph { Kind = icon, Width = 18, Height = 18, Margin = new(0,0,10,0), VerticalAlignment = VerticalAlignment.Center };
-        glyph.Bind(Glyph.ForegroundProperty, this.GetResourceObservable("SolidAccent"));
+        glyph.Bind(Glyph.ForegroundProperty, this.GetResourceObservable(Expressive ? "ExpressivePrimary" : "SolidAccent"));
         row.Children.Add(glyph);
         if (label.Length > 0)
         {
@@ -231,8 +240,8 @@ internal sealed class WidgetStudio : Panel
         var content = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { row } };
         if (slider != null) content.Children.Add(slider);
         var card = new Border { CornerRadius = new(20), Padding = new(14,6), BorderThickness = new(1), Child = content };
-        card.Bind(Border.BackgroundProperty, this.GetResourceObservable("CardSurface"));
-        card.Bind(Border.BorderBrushProperty, this.GetResourceObservable("Line"));
+        card.Bind(Border.BackgroundProperty, this.GetResourceObservable(Expressive ? "ExpressiveSurface" : "CardSurface"));
+        if (!Expressive) card.Bind(Border.BorderBrushProperty, this.GetResourceObservable("Line"));
         int index = _cards.Count;
         card.PointerEntered += (_, _) => { _focus = index; _guides.InvalidateVisual(); };
         card.PointerExited += (_, _) => { _focus = -1; _guides.InvalidateVisual(); };
@@ -270,8 +279,10 @@ internal sealed class WidgetStudio : Panel
         }
     }
 
-    private bool Wide(double width) => width >= (_entry.Kind == null ? 875 : 780);
-    private double CardWidth(double width) => Wide(width) ? Math.Min(240, width * .25) : (width - 12) / 2;
+    private bool Wide(double width) => width >= (Expressive ? 760 : _entry.Kind == null ? 875 : 780);
+    private double CardWidth(double width) => Wide(width)
+        ? Expressive ? Math.Clamp(width * .39, 320, 410) : Math.Min(240, width * .25)
+        : (width - 12) / 2;
     private double StageHeight => _entry.Kind == null && _model.MusicExpanded ? 390 : _entry.Kind == null ? 178 : 290;
     protected override Size MeasureOverride(Size available)
     {
@@ -281,6 +292,7 @@ internal sealed class WidgetStudio : Panel
         _scene.Measure(available);
         _stage.Measure(new(w, 500));
         _state.Measure(new(w, 30));
+        if (Expressive && Wide(w)) return new(w, Math.Max(StageHeight + 80, _cards.Count * 80 - 6));
         return new(w, Wide(w) ? (_entry.Kind == null && _model.MusicExpanded ? 596 : 486) : StageHeight + 42 + 92 * ((_cards.Count + 1) / 2));
     }
 
@@ -289,6 +301,25 @@ internal sealed class WidgetStudio : Panel
         _guides.Arrange(new Rect(final));
         double w = final.Width, cw = CardWidth(w);
         bool wide = Wide(w);
+        if (Expressive && wide)
+        {
+            double preview = w - cw - 20;
+            double height = final.Height - 38;
+            _scene.Arrange(new Rect(0, 0, preview, height));
+            double fit = Math.Min((preview - 52) / _sample.Width, (height - 54) / _sample.Height);
+            double zoom = Math.Min(fit, _entry.Kind == null ? 1.45 * _size : 1.75);
+            double sw = _sample.Width * zoom, sh = _sample.Height * zoom;
+            _stage.Arrange(new Rect((preview - sw) / 2, (height - sh) / 2, sw, sh));
+            _state.Arrange(new Rect(0, height + 10, preview, 24));
+            for (int i = 0; i < _cards.Count; i++)
+            {
+                var card = _cards[i].Card;
+                double top = i == 0 ? 26 : 8, bottom = i == _cards.Count - 1 ? 26 : 8;
+                card.CornerRadius = new(top, top, bottom, bottom);
+                card.Arrange(new Rect(w - cw, i * 80, cw, 74));
+            }
+            return final;
+        }
         double center = wide ? final.Height / 2 : StageHeight / 2;
         var area = new Size(wide ? w - 2 * cw - 52 : w - 42, wide ? final.Height - 98 : StageHeight - 20);
         double limit = Math.Min(area.Width / _sample.Width, area.Height / _sample.Height);
@@ -297,10 +328,11 @@ internal sealed class WidgetStudio : Panel
         _scene.Arrange(new Rect((w - backdrop.Width)/2, 0, backdrop.Width, backdrop.Height));
         var size = new Size(_sample.Width * scale, _sample.Height * scale);
         _stage.Arrange(new Rect((w - size.Width)/2, center - size.Height/2, size.Width, size.Height));
-        _state.Arrange(new Rect(0, center + size.Height/2 + 15, w, 24));
+        _state.Arrange(new Rect(0, Expressive ? StageHeight + 8 : center + size.Height/2 + 15, w, 24));
         for (int i = 0; i < _cards.Count; i++)
         {
             bool right = i % 2 == 1;
+            if (Expressive) _cards[i].Card.CornerRadius = new(20);
             int count = (_cards.Count + (right ? 0 : 1)) / 2;
             var top = wide ? center + (i / 2 - (count - 1) / 2d) * 100 - 40 : StageHeight + 42 + i / 2 * 92;
             _cards[i].Card.Arrange(new Rect(right ? w - cw : 0, top, cw, 80));

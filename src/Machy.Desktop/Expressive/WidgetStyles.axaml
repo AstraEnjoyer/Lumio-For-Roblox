@@ -1,0 +1,37 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StyleInclude Source="/Expressive/ActionStyles.axaml"/>
+  <StyleInclude Source="/Expressive/ControlStyles.axaml"/>
+  <Style Selector="Button.tonal.edit, Button.tonal.edit:pointerover, Button.tonal.place, Button.tonal.place:pointerover">
+    <Setter Property="Background" Value="{DynamicResource ExpressivePrimary}"/>
+    <Setter Property="Foreground" Value="{DynamicResource ExpressiveOnPrimary}"/>
+  </Style>
+  <Style Selector="Button.tonal.options">
+    <Setter Property="Background" Value="{DynamicResource Surface}"/>
+    <Setter Property="Width" Value="52"/><Setter Property="Padding" Value="0"/>
+  </Style>
+  <Style Selector="Button.tonal.place, Button.tonal.move">
+    <Setter Property="Width" Value="42"/><Setter Property="Height" Value="42"/>
+    <Setter Property="CornerRadius" Value="21"/><Setter Property="Padding" Value="0"/>
+  </Style>
+  <Style Selector="Button.tonal.place.remove, Button.tonal.place.remove:pointerover">
+    <Setter Property="Background" Value="{DynamicResource ExpressivePrimaryContainer}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+    <Setter Property="CornerRadius" Value="13"/>
+  </Style>
+  <Style Selector="Button.tonal.details">
+    <Setter Property="Padding" Value="6,0"/><Setter Property="Background" Value="Transparent"/>
+    <Setter Property="HorizontalContentAlignment" Value="Left"/>
+    <Setter Property="CornerRadius" Value="16"/>
+  </Style>
+  <Style Selector="Button.tonal.details:pointerover"><Setter Property="Background" Value="{DynamicResource ExpressiveSecondaryContainer}"/></Style>
+  <Style Selector="Button.tonal:focus-visible"><Setter Property="BorderBrush" Value="{DynamicResource Ink}"/></Style>
+  <Style Selector="TextBlock#Heading">
+    <Setter Property="FontSize" Value="32"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+    <Setter Property="LetterSpacing" Value="-.8"/>
+  </Style>
+  <Style Selector="Border.tile:pointerover"><Setter Property="BorderBrush" Value="{DynamicResource ExpressivePrimary}"/></Style>
+  <Style Selector="Window.motion Border.tile">
+    <Setter Property="Transitions"><Transitions><BrushTransition Property="BorderBrush" Duration="0:0:0.16"/></Transitions></Setter>
+  </Style>
+</Styles>
