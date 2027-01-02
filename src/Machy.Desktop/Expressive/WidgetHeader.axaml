@@ -1,0 +1,57 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Machy.Desktop.Views" xmlns:e="using:Machy.Desktop.Expressive"
+             x:Class="Machy.Desktop.Expressive.WidgetHeader">
+  <StackPanel Spacing="18">
+    <Border CornerRadius="38" Background="{DynamicResource ExpressiveSecondaryContainer}" ClipToBounds="True">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Margin="30,24,0,24" Spacing="12" VerticalAlignment="Center">
+          <TextBlock Name="Title" Text="Your layout" FontSize="46" FontWeight="Bold" LetterSpacing="-1.8"/>
+          <TextBlock Text="Select a widget to customize it. Drag to place it in Machy or Shift + drag to place it on your desktop."
+                     TextWrapping="Wrap" MaxWidth="415" HorizontalAlignment="Left" FontSize="16" LineHeight="23"
+                     Foreground="{DynamicResource Secondary}"/>
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+            <Button Name="Edit" Classes="tonal edit" AutomationProperties.Name="Edit desktop HUD">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <v:Glyph Kind="Layers" Foreground="{DynamicResource ExpressiveOnPrimary}"/>
+                <TextBlock Text="Edit desktop HUD" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+            <Button Name="Options" Classes="tonal options" ToolTip.Tip="HUD preferences" AutomationProperties.Name="HUD preferences">
+              <v:Glyph Kind="Settings"/>
+            </Button>
+          </StackPanel>
+        </StackPanel>
+        <Viewbox Name="Illustration" Grid.Column="1" Width="386" Margin="0,0,10,0" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
+          <Canvas Width="390" Height="240">
+            <e:ContourView Name="Bloom" Fill="{DynamicResource ExpressivePrimaryContainer}" Width="236" Height="236" Canvas.Left="77" Canvas.Top="2"/>
+            <Path Stroke="{DynamicResource ExpressivePrimary}" StrokeThickness="3" StrokeLineCap="Round" StrokeDashArray="1,4"
+                  Data="M20 172C94 192 263 150 364 48"/>
+            <Border Width="218" Height="136" Canvas.Left="84" Canvas.Top="62" CornerRadius="28" Background="{DynamicResource Surface}" RenderTransform="rotate(-6deg)">
+              <Grid ColumnDefinitions="*,*" RowDefinitions="*,*" Margin="10" ColumnSpacing="7" RowSpacing="7">
+                <Border CornerRadius="18" Background="{DynamicResource ExpressivePrimary}">
+                  <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <Border Width="6" Height="16" CornerRadius="3" Background="{DynamicResource ExpressiveOnPrimary}"/>
+                    <Border Width="6" Height="32" CornerRadius="3" Background="{DynamicResource ExpressiveOnPrimary}"/>
+                    <Border Width="6" Height="23" CornerRadius="3" Background="{DynamicResource ExpressiveOnPrimary}"/>
+                    <Border Width="6" Height="12" CornerRadius="3" Background="{DynamicResource ExpressiveOnPrimary}"/>
+                  </StackPanel>
+                </Border>
+                <Border Grid.Row="1" CornerRadius="18" Background="{DynamicResource ExpressiveSecondaryContainer}">
+                  <v:Glyph Kind="Sun" Width="29" Height="29" Foreground="{DynamicResource ExpressivePrimary}"/>
+                </Border>
+                <Border Grid.Column="1" Grid.RowSpan="2" CornerRadius="18" Background="{DynamicResource ExpressivePrimaryContainer}"/>
+              </Grid>
+            </Border>
+            <ContentControl Classes="machi peek" Canvas.Left="174" Canvas.Top="73" Width="155" Height="112" RenderTransform="rotate(-6deg)"/>
+            <Path Fill="{DynamicResource ExpressivePrimary}" Data="M52 50Q54 76 79 78Q54 80 52 106Q50 80 25 78Q50 76 52 50Z M338 140Q341 159 357 160Q341 162 338 181Q336 162 319 160Q336 158 338 140Z"/>
+          </Canvas>
+        </Viewbox>
+      </Grid>
+    </Border>
+    <Grid ColumnDefinitions="*,Auto" Margin="6,2,6,0">
+      <TextBlock Text="Library" FontWeight="Bold" FontSize="26" LetterSpacing="-.7"/>
+      <TextBlock Name="Count" Grid.Column="1" Foreground="{DynamicResource ExpressivePrimary}" FontWeight="SemiBold"
+                 VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+    </Grid>
+  </StackPanel>
+</UserControl>

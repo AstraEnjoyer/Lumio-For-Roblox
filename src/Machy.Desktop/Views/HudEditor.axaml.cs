@@ -59,8 +59,7 @@ public partial class HudEditor : Window
         _header = new(session.Main, Header);
         _footer = new(session.Main, Footer);
         _selection = new(session.Main, Selection, horizontal: true);
-        Choices.AddHandler(PointerWheelChangedEvent, Wheel, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        Choices.AddHandler(PointerPressedEvent, (_, _) => _scrolling = false, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        _wheel = new WheelMotion(Choices, () => _library.Open && !session.Model.ReducedMotion);
         Add.Click += (_, _) => ShowLibrary(false);
         Find.Click += (_, _) => ShowLibrary(true);
         Query.TextChanged += (_, _) => Filter();
@@ -123,6 +122,7 @@ public partial class HudEditor : Window
     internal void SyncTheme()
     {
         RequestedThemeVariant = _session.Main.ActualThemeVariant;
+        Classes.Set("expressive", _session.Main.ExpressivePreview != null);
         foreach (var resource in _session.Main.Resources) Resources[resource.Key] = resource.Value;
         _frame.BorderBrush = _handle.Background = (IBrush)Resources["SolidAccent"]!;
         Classes.Set("motion", !_session.Model.ReducedMotion);
@@ -140,43 +140,18 @@ public partial class HudEditor : Window
         if (focus) Query.Focus();
     }
 
-    private bool _scrolling;
-    private double _destination;
-    private int _wheelVersion;
-
-    private void Wheel(object? sender, PointerWheelEventArgs e)
-    {
-        if (_session.Model.ReducedMotion || e.Delta.Y == 0 || e.KeyModifiers != KeyModifiers.None) return;
-        var limit = Math.Max(0, Choices.Extent.Height - Choices.Viewport.Height);
-        if (limit == 0) return;
-        double from = Choices.Offset.Y, delta = -e.Delta.Y * 72;
-        // Accumulate wheel ticks, dropping the old destination on reversal.
-        double origin = _scrolling && (_destination - from) * delta > 0 ? _destination : from;
-        _destination = Math.Clamp(origin + delta, 0, limit);
-        _scrolling = e.Handled = true;
-        int version = ++_wheelVersion;
-        long start = System.Diagnostics.Stopwatch.GetTimestamp();
-        Frame(default);
-        void Frame(TimeSpan _)
-        {
-            if (!_scrolling || version != _wheelVersion) return;
-            double t = _session.Model.ReducedMotion || !_library.Open ? 1 :
-                Math.Min(1, System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds / 195);
-            Choices.Offset = new Vector(0, _destination + (from - _destination) * Math.Pow(1 - t, 3));
-            if (t < 1) RequestAnimationFrame(Frame);
-            else _scrolling = false;
-        }
-    }
+    private readonly WheelMotion _wheel = null!;
 
     private void Filter()
     {
-        _scrolling = false;
+        _wheel.Stop();
         Choices.Offset = default;
         Results.Children.Clear();
         foreach (var item in _session.Items)
         {
             var name = item.Definition.Title;
             if (!name.Contains(Query.Text?.Trim() ?? "", StringComparison.OrdinalIgnoreCase)) continue;
+            bool expressive = _session.Main.ExpressivePreview != null;
             var row = new Grid { ColumnDefinitions = new("108,*,Auto"), ColumnSpacing = 10 };
             var preview = new Viewbox { Child = Preview(item), IsHitTestVisible = false, Margin = new(4) };
             var tile = new Border { Height = 56, CornerRadius = new(13), Child = preview };
@@ -192,6 +167,13 @@ public partial class HudEditor : Window
             var button = new Button { Content = row, Height = 68, Padding = new(6), HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch, IsEnabled = !item.Locked || item.Position != null };
             button.Classes.Add("hud");
+            if (expressive)
+            {
+                button.Classes.Add("choice");
+                status.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("ExpressivePrimary"));
+                status.FontWeight = FontWeight.SemiBold;
+                title.TextTrimming = TextTrimming.CharacterEllipsis;
+            }
             AutomationProperties.SetName(button, name);
             button.Click += (_, _) =>
             {

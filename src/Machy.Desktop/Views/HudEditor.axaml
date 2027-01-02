@@ -32,7 +32,8 @@
       <Setter Property="Template">
         <ControlTemplate>
           <Grid>
-            <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"/>
+            <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"
+                    BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}"/>
             <Border Name="HoverLayer" Background="{DynamicResource Hover}" CornerRadius="{TemplateBinding CornerRadius}" IsHitTestVisible="False"/>
             <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                               Padding="{TemplateBinding Padding}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -62,6 +63,33 @@
     </Style>
     <Style Selector="Button.action:pointerover">
       <Setter Property="Opacity" Value="0.85"/>
+    </Style>
+    <Style Selector="Window.expressive Border.hudBar">
+      <Setter Property="Background" Value="{DynamicResource Surface}"/>
+      <Setter Property="CornerRadius" Value="28"/>
+      <Setter Property="Padding" Value="8"/>
+    </Style>
+    <Style Selector="Window.expressive Button.hud">
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Background" Value="{DynamicResource ExpressiveSecondaryContainer}"/>
+    </Style>
+    <Style Selector="Window.expressive Button.choice">
+      <Setter Property="Background" Value="{DynamicResource ExpressiveSurface}"/>
+    </Style>
+    <Style Selector="Window.expressive Button.action, Window.expressive Button.action:pointerover">
+      <Setter Property="Background" Value="{DynamicResource ExpressivePrimary}"/>
+      <Setter Property="Foreground" Value="{DynamicResource ExpressiveOnPrimary}"/>
+    </Style>
+    <Style Selector="Window.expressive TextBox#Query /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="{DynamicResource ExpressiveSurface}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Ring}"/>
+    </Style>
+    <Style Selector="Window.expressive TextBox#Query:focus /template/ Border#PART_BorderElement">
+      <Setter Property="BorderBrush" Value="{DynamicResource ExpressivePrimary}"/>
+    </Style>
+    <Style Selector="Window.expressive Button.hud:focus-visible">
+      <Setter Property="BorderThickness" Value="2"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Ink}"/>
     </Style>
   </Window.Styles>
   <Grid Name="Root" Background="{DynamicResource Scrim}">
@@ -100,7 +128,10 @@
         <Border Name="Library" HorizontalAlignment="Center" VerticalAlignment="Top" Classes="hudBar" Width="386" Padding="12" IsVisible="False">
           <StackPanel Spacing="6">
             <TextBox Name="Query" Watermark="Search widgets" CornerRadius="17" AutomationProperties.Name="Find a widget"/>
-            <ScrollViewer Name="Choices" MaxHeight="312" HorizontalScrollBarVisibility="Disabled"><StackPanel Name="Results" Spacing="4"/></ScrollViewer>
+            <Grid>
+              <ScrollViewer Name="Choices" MaxHeight="312" HorizontalScrollBarVisibility="Disabled"><StackPanel Name="Results" Spacing="4"/></ScrollViewer>
+              <v:ScrollEdges/>
+            </Grid>
             <TextBlock Name="NoMatch" Classes="sub" Text="No matching widgets" Margin="12"/>
           </StackPanel>
         </Border>
