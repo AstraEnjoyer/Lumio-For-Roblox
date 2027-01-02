@@ -1,0 +1,138 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:Machy.Desktop.Views">
+  <Style Selector="TextBlock.description">
+    <Setter Property="HorizontalAlignment" Value="Left"/>
+    <Setter Property="FontSize" Value="19"/><Setter Property="LineHeight" Value="28"/>
+    <Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Foreground" Value="{DynamicResource Secondary}"/>
+  </Style>
+  <Style Selector="TextBlock.headline">
+    <Setter Property="FontSize" Value="48"/><Setter Property="LetterSpacing" Value="-1.6"/>
+    <Setter Property="FontWeight" Value="Bold"/><Setter Property="TextWrapping" Value="Wrap"/>
+  </Style>
+  <Style Selector="TextBlock.note">
+    <Setter Property="Foreground" Value="{DynamicResource Secondary}"/>
+    <Setter Property="TextWrapping" Value="Wrap"/><Setter Property="FontSize" Value="15"/>
+  </Style>
+  <Style Selector="Window.small TextBlock.description, Window.short TextBlock.description">
+    <Setter Property="FontSize" Value="16"/><Setter Property="LineHeight" Value="22"/>
+  </Style>
+  <Style Selector="Window.small TextBlock.headline, Window.short TextBlock.headline">
+    <Setter Property="FontSize" Value="34"/><Setter Property="LetterSpacing" Value="-1"/>
+  </Style>
+  <Style Selector="Window.small TextBlock.note, Window.short TextBlock.note">
+    <Setter Property="FontSize" Value="13"/>
+  </Style>
+  <Style Selector="Button.forward, Button.forward:pointerover">
+    <Setter Property="Background" Value="{DynamicResource ExpressivePrimary}"/>
+    <Setter Property="Foreground" Value="{DynamicResource ExpressiveOnPrimary}"/>
+    <Setter Property="Padding" Value="24,0"/><Setter Property="FontSize" Value="16"/>
+  </Style>
+  <Style Selector="Button.forward:focus-visible"><Setter Property="BorderBrush" Value="{DynamicResource ExpressiveOnPrimary}"/></Style>
+  <Style Selector="Button.back"><Setter Property="Width" Value="52"/><Setter Property="Padding" Value="0"/></Style>
+  <Style Selector="Button.quiet">
+    <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource Secondary}"/>
+  </Style>
+  <Style Selector="Button.quiet:pointerover">
+    <Setter Property="Background" Value="{DynamicResource ExpressiveSecondaryContainer}"/>
+  </Style>
+  <Style Selector="Button.tonal v|Glyph">
+    <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+  </Style>
+  <Style Selector="Grid#Tour Button.tonal"><Setter Property="CornerRadius" Value="18"/></Style>
+  <Style Selector="Window.small Button.tonal, Window.short Button.tonal">
+    <Setter Property="Height" Value="46"/><Setter Property="Padding" Value="14,0"/><Setter Property="FontSize" Value="14"/>
+  </Style>
+  <Style Selector="Window.small Button.back, Window.short Button.back">
+    <Setter Property="Width" Value="46"/><Setter Property="Padding" Value="0"/>
+  </Style>
+  <Style Selector="TextBox#Nickname">
+    <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+    <Setter Property="CaretBrush" Value="{DynamicResource ExpressivePrimary}"/>
+    <Setter Property="SelectionBrush" Value="{DynamicResource ExpressivePrimaryContainer}"/>
+    <Setter Property="SelectionForegroundBrush" Value="{DynamicResource Ink}"/>
+  </Style>
+  <Style Selector="TextBox#Nickname /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="{DynamicResource Ring}"/>
+    <Setter Property="Background" Value="{DynamicResource Surface}"/>
+  </Style>
+  <Style Selector="TextBox#Nickname:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="{DynamicResource Secondary}"/>
+  </Style>
+  <Style Selector="TextBox#Nickname:focus /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="{DynamicResource ExpressivePrimary}"/>
+  </Style>
+  <Style Selector="Window.motion TextBox#Nickname /template/ Border#PART_BorderElement">
+    <Setter Property="Transitions"><Transitions><BrushTransition Property="BorderBrush" Duration="0:0:0.14"/></Transitions></Setter>
+  </Style>
+  <Style Selector="CheckBox.pick">
+    <Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="4"/>
+    <Setter Property="MinHeight" Value="90"/><Setter Property="Padding" Value="15,10"/>
+    <Setter Property="Background" Value="{DynamicResource Surface}"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="CornerRadius" Value="{DynamicResource PickRadius}"/>
+    <Setter Property="FocusAdorner" Value="{x:Null}"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="VerticalAlignment" Value="Stretch"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="Card" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="2" CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
+          <Grid RowDefinitions="Auto,*" ColumnDefinitions="*,Auto" RowSpacing="6">
+            <v:Glyph Name="GameIcon" Kind="{TemplateBinding Tag}" Width="22" Height="22"
+                     Foreground="{DynamicResource ExpressivePrimary}" HorizontalAlignment="Left"/>
+            <Grid Grid.Column="1" Width="22" Height="22">
+              <Ellipse Stroke="{DynamicResource Ring}" StrokeThickness="2"/>
+              <Border Name="Tick" CornerRadius="11" Background="{DynamicResource ExpressivePrimary}">
+                <v:Glyph Kind="Check" Width="16" Height="16" Foreground="{DynamicResource ExpressiveOnPrimary}"/>
+              </Border>
+            </Grid>
+            <TextBlock Name="GameName" Grid.Row="1" Grid.ColumnSpan="2" VerticalAlignment="Center"
+                       FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Text="{TemplateBinding Content}"/>
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="CheckBox.pick /template/ Border#Tick">
+    <Setter Property="Opacity" Value="0"/><Setter Property="RenderTransform" Value="scale(.45)"/>
+  </Style>
+  <Style Selector="CheckBox.pick:pointerover">
+    <Setter Property="Background" Value="{DynamicResource ExpressiveSecondaryContainer}"/>
+  </Style>
+  <Style Selector="CheckBox.pick:checked">
+    <Setter Property="Background" Value="{DynamicResource ExpressivePrimaryContainer}"/>
+    <Setter Property="CornerRadius" Value="14"/>
+  </Style>
+  <Style Selector="CheckBox.pick:checked /template/ Border#Tick">
+    <Setter Property="Opacity" Value="1"/><Setter Property="RenderTransform" Value="scale(1)"/>
+  </Style>
+  <Style Selector="CheckBox.pick:checked:pointerover"><Setter Property="BorderBrush" Value="{DynamicResource ExpressivePrimary}"/></Style>
+  <Style Selector="CheckBox.pick:focus-visible"><Setter Property="BorderBrush" Value="{DynamicResource Ink}"/></Style>
+  <Style Selector="CheckBox.pick:disabled"><Setter Property="Opacity" Value=".58"/></Style>
+  <Style Selector="Window.motion CheckBox.pick">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.16"/>
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.11"/>
+        <CornerRadiusTransition Property="CornerRadius" Duration="0:0:0.19" Easing="CubicEaseOut"/>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.16"/>
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Window.motion CheckBox.pick /template/ Border#Card, Window.motion CheckBox.pick /template/ Border#Tick">
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16" Easing="CubicEaseOut"/>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.14"/>
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Window.motion CheckBox.pick:pointerover /template/ Border#Card"><Setter Property="RenderTransform" Value="translateY(-2px)"/></Style>
+  <Style Selector="Window.motion CheckBox.pick:pressed /template/ Border#Card"><Setter Property="RenderTransform" Value="scale(.96)"/></Style>
+  <Style Selector="Window.small CheckBox.pick, Window.short CheckBox.pick">
+    <Setter Property="MinHeight" Value="68"/><Setter Property="Padding" Value="9,6"/>
+    <Setter Property="Margin" Value="3"/>
+  </Style>
+  <Style Selector="Window.small CheckBox.pick /template/ TextBlock#GameName, Window.short CheckBox.pick /template/ TextBlock#GameName">
+    <Setter Property="FontSize" Value="13"/>
+  </Style>
+</Styles>

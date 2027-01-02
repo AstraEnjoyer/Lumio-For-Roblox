@@ -32,7 +32,7 @@ dotnet publish src/Machy.Desktop -c Release -r win-x64 --self-contained true -p:
 artifacts/expressive/Machy.exe --expressive-preview
 ```
 
-Launching without the argument opens Machy UI. Normal Release builds ignore the argument. The preview is per process and uses the same settings, profiles, launch services and navigation history. Changes to settings in the preview are real. The preview covers the rail, About, Home, Game Details with its public server browser, and Settings.
+Launching without the argument opens Machy UI. Normal Release builds ignore the argument. The preview is per process and uses the same settings, profiles, launch services and navigation history. Changes to settings in the preview are real. The preview covers the welcome tour, rail, About, Home, Game Details with its public server browser, and Settings.
 
 The preview uses Avalonia's Skia renderer. The 35 Material outlines come from [AndroidX MaterialShapes](https://developer.android.com/reference/kotlin/androidx/compose/material3/MaterialShapes) via Compose Multiplatform Desktop. The Apache 2.0 attribution and source version are in `Expressive/MaterialContours.cs`. To regenerate the data on Linux with JDK 21, run `scripts/export-material-contours.sh`. Building and running the app require no JVM.
 
@@ -55,6 +55,12 @@ Settings loads its Expressive presentation on first visit. The page opts into `E
 - Open Settings and change Light, Dark and System. Watch Machi and the miniature while changing themes. Reverse the preview with the arrows. Switch to Mono and back to check that the highlight returns.
 - Drag Motion blur and adjust it with the arrow keys. Test the shortcut and font menus with F4, Escape, the mouse and a trackpad. Check that scrolling a long menu leaves the page in place.
 - Use each Settings rail destination. Try the Performance mode switch and check that your original motion settings return when you turn it off. Check the music controls and Roblox Player actions at minimum width, then restart in Machy UI and verify the saved preferences.
+
+On first launch, Machi guides you through setup. On an existing profile, use **About Machy → Replay welcome tour**. Both interfaces share the same draft and save behavior in `Views/WelcomeOverlay.cs`.
+
+- Type a nickname and check the live preview. Try a local picture or cancel the picker. Press Enter, then Space to select the first game. Choose three to five and go back to confirm your draft survives.
+- Choose **Skip setup** to discard the draft. Replay, take the tour and check the Home, Advanced and Settings sidebars. **Skip tour** and **Go to Home** both save your choices. Escape follows the skip action for the current step.
+- Try quick reversals, minimize and restore, and resize to the minimum window size. Check Snow, Mono, Reduce motion and Performance mode. Restart in Machy UI to verify the saved profile.
 
 Headless tests check the trajectories and rendered controls. Collect cold and warm frame times on a high-refresh Windows display before choosing a renderer for later screens. At 240 Hz each frame has about 4.17 ms.
 

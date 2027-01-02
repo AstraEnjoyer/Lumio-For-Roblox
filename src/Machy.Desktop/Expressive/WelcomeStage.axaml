@@ -1,0 +1,170 @@
+<v:WelcomeOverlay xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                  xmlns:e="using:Machy.Desktop.Expressive" xmlns:v="using:Machy.Desktop.Views"
+                  x:Class="Machy.Desktop.Expressive.WelcomeStage" Background="Transparent"
+                  KeyboardNavigation.TabNavigation="Cycle">
+  <v:WelcomeOverlay.Styles>
+    <StyleInclude Source="/Expressive/ActionStyles.axaml"/>
+    <StyleInclude Source="/Expressive/WelcomeStyles.axaml"/>
+  </v:WelcomeOverlay.Styles>
+  <Grid>
+    <Grid Name="Setup" Background="{DynamicResource Surface}">
+      <Grid Name="Layout" RowDefinitions="*,Auto" MaxWidth="1320" MaxHeight="910" RowSpacing="20">
+        <Border Name="StageCard" Background="{DynamicResource ExpressiveSurface}" ClipToBounds="True">
+          <Grid>
+            <Grid Name="Landscape" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
+              <Viewbox Stretch="Fill" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                <Canvas Width="1100" Height="620">
+                  <Path Fill="{DynamicResource ExpressiveSecondaryContainer}"
+                        Data="M500 620C563 467 650 100 920 180C995 198 1047 134 1100 92V620Z"/>
+                  <Path Fill="{DynamicResource ExpressivePrimaryContainer}"
+                        Data="M155 620C395 615 514 380 730 418Q983 463 1100 285V620Z"/>
+                  <Path Fill="{DynamicResource ExpressivePrimary}" Opacity=".26"
+                        Data="M0 590C209 657 366 445 648 508C818 547 889 424 1100 393V620H0Z"/>
+                  <Path Fill="{DynamicResource ExpressivePrimary}" Opacity=".3"
+                        Data="M0 577C181 560 244 651 482 566C701 487 807 602 1100 504V620H0Z"/>
+                  <Path Fill="{DynamicResource ExpressivePrimary}" Opacity=".45"
+                        Data="M0 602Q160 542 354 620Z M657 620Q890 580 1100 467V620Z"/>
+                </Canvas>
+              </Viewbox>
+            </Grid>
+            <Grid Name="Spread" ColumnDefinitions="48*,52*">
+              <Grid Name="Copy" VerticalAlignment="Center">
+                <StackPanel Name="Intro" Spacing="20" VerticalAlignment="Center">
+                  <StackPanel>
+                    <TextBlock Name="Opening" Text="Welcome to" FontWeight="SemiBold" LetterSpacing="-1.7"/>
+                    <TextBlock Name="Wordmark" Text="Machy" FontWeight="Bold" Foreground="{DynamicResource ExpressivePrimary}"/>
+                  </StackPanel>
+                  <TextBlock Classes="description" Text="I’m Machi! Let’s set up your profile and pick a few games you love." MaxWidth="360"/>
+                </StackPanel>
+                <StackPanel Name="Identity" Spacing="16" VerticalAlignment="Center" IsVisible="False">
+                  <TextBlock Classes="headline" Text="What’s your&#10;nickname?"/>
+                  <TextBlock Classes="description" Text="Your nickname and picture stay on this device."/>
+                  <TextBox Name="Nickname" Watermark="Your nickname" MaxLength="32" AutomationProperties.Name="Your nickname"
+                           CornerRadius="18" Background="{DynamicResource Surface}" BorderThickness="2"
+                           FontSize="18" Padding="16,12" MinHeight="54" VerticalContentAlignment="Center"/>
+                  <StackPanel Spacing="9">
+                    <Button Name="Portrait" Classes="tonal" AutomationProperties.Name="Choose profile picture">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <v:Glyph Kind="Plus" Width="18" Height="18"/>
+                        <TextBlock Name="PhotoLabel" Text="Add a picture" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </Button>
+                    <TextBlock Classes="note" Text="Optional · PNG, JPEG or WebP up to 8 MB"/>
+                  </StackPanel>
+                </StackPanel>
+              </Grid>
+              <Viewbox Grid.Column="1" IsHitTestVisible="False" MaxHeight="580" Margin="0,16,8,16">
+                <Canvas Width="548" Height="540">
+                  <e:ContourView Name="Bloom" Canvas.Left="39" Canvas.Top="41" Width="460" Height="460"
+                                 Fill="{DynamicResource ExpressivePrimaryContainer}"/>
+                  <Canvas Name="Greeting" Width="548" Height="540">
+                    <Path Stroke="{DynamicResource ExpressivePrimary}" StrokeThickness="3" Opacity=".62"
+                          StrokeDashArray="1,4" StrokeLineCap="Round"
+                          Data="M6 306C141 264 49 171 37 225C23 280 162 277 213 206M351 156Q443 116 487 37"/>
+                    <Path Fill="{DynamicResource ExpressivePrimary}" Data="M469 43L498 19L490 56L484 40Z"/>
+                    <ContentControl Name="Machi" Classes="machi wave" Width="335" Height="388" Canvas.Left="102"
+                                    Canvas.Top="85" AutomationProperties.Name="Machi waving"/>
+                  </Canvas>
+                  <StackPanel Name="Profile" Canvas.Left="87" Canvas.Top="100" Width="364" Spacing="17" IsVisible="False">
+                    <Border Width="238" Height="238" CornerRadius="119" Background="{DynamicResource Surface}" Padding="8">
+                      <Border CornerRadius="111" ClipToBounds="True" Background="{DynamicResource ExpressiveSecondaryContainer}">
+                        <Grid>
+                          <ContentControl Name="DefaultPicture" Classes="machi peek" Width="242" Height="175" VerticalAlignment="Bottom"/>
+                          <Image Name="Photo" Stretch="UniformToFill"/>
+                        </Grid>
+                      </Border>
+                    </Border>
+                    <Border Background="{DynamicResource Surface}" Padding="24,12" CornerRadius="32" HorizontalAlignment="Center" MaxWidth="364">
+                      <TextBlock Name="PreviewNameLabel" FontWeight="Bold" FontSize="26" LetterSpacing="-.7" TextTrimming="CharacterEllipsis"/>
+                    </Border>
+                  </StackPanel>
+                  <Canvas Width="548" Height="540" AutomationProperties.AccessibilityView="Raw">
+                    <Path Fill="{DynamicResource ExpressivePrimary}" Data="M98 64Q101 95 130 99Q102 102 98 135Q94 103 65 99Q95 96 98 64Z M462 277Q465 302 490 305Q464 307 462 333Q458 307 436 305Q458 302 462 277Z"/>
+                    <Path Stroke="{DynamicResource ExpressivePrimary}" StrokeThickness="4" StrokeJoin="Round"
+                          Data="M422 77Q426 99 444 101Q424 105 422 125Q419 105 400 101Q420 99 422 77Z M107 337Q111 361 132 364Q108 367 107 392Q103 367 82 364Q103 362 107 337Z"/>
+                    <Ellipse Canvas.Left="135" Canvas.Top="47" Width="13" Height="13" Fill="{DynamicResource SolidAccent}"/>
+                    <Ellipse Canvas.Left="486" Canvas.Top="257" Width="10" Height="10" Fill="{DynamicResource ExpressivePrimary}"/>
+                    <Ellipse Canvas.Left="60" Canvas.Top="386" Width="11" Height="11" Fill="{DynamicResource ExpressivePrimary}"/>
+                  </Canvas>
+                </Canvas>
+              </Viewbox>
+            </Grid>
+            <Grid Name="Games" RowDefinitions="Auto,*,Auto" IsVisible="False">
+              <Grid ColumnDefinitions="*,Auto" Margin="4,0,4,10" ColumnSpacing="12">
+                <StackPanel Spacing="5" VerticalAlignment="Center">
+                  <TextBlock Name="GamePrompt" FontWeight="Bold" LetterSpacing="-1" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Name="Counter" Classes="note" AutomationProperties.LiveSetting="Polite"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Name="Stamps" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center"
+                            IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+              </Grid>
+              <Grid Grid.Row="1">
+                <ScrollViewer Name="GameScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                  <UniformGrid Name="Choices" Columns="4"/>
+                </ScrollViewer>
+                <v:ScrollEdges/>
+              </Grid>
+              <TextBlock Name="LocalNote" Grid.Row="2" Classes="note" Margin="4,10,4,0"/>
+            </Grid>
+          </Grid>
+        </Border>
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="4,0">
+          <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+            <Grid Width="96" Height="10" VerticalAlignment="Center">
+              <Border CornerRadius="5" Background="{DynamicResource ExpressiveSecondaryContainer}"/>
+              <Border Name="Progress" CornerRadius="5" Background="{DynamicResource ExpressivePrimary}" HorizontalAlignment="Left"/>
+            </Grid>
+            <TextBlock Name="Step" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Secondary}"/>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+            <Button Name="SkipButton" Classes="tonal quiet" Content="Skip setup"/>
+            <Button Name="Previous" Classes="tonal back" AutomationProperties.Name="Back" ToolTip.Tip="Back">
+              <v:Glyph Kind="Arrow" RenderTransform="rotate(180deg)"/>
+            </Button>
+            <Button Name="Continue" Classes="tonal forward">
+              <StackPanel Spacing="12" Orientation="Horizontal">
+                <TextBlock Name="ContinueLabel" VerticalAlignment="Center"/>
+                <v:Glyph Kind="Arrow" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Grid>
+    </Grid>
+
+    <Grid Name="Tour" Margin="264,54,22,36" IsVisible="False">
+      <StackPanel Name="Bubble" VerticalAlignment="Center" HorizontalAlignment="Left" MaxWidth="452" Margin="0,0,0,28">
+        <ContentControl Name="Guide" Classes="machi peek" Width="140" Height="102" HorizontalAlignment="Right" Margin="0,0,32,-11" ZIndex="1"/>
+        <Grid>
+          <Path Fill="{DynamicResource Surface}" Margin="-14,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"
+                Data="M18 0L2 16Q0 18 2 20L18 36Z"/>
+          <Border CornerRadius="36" Padding="26" Background="{DynamicResource Surface}" BoxShadow="0 10 30 0 #28000000">
+            <StackPanel Spacing="14">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Border Background="{DynamicResource ExpressivePrimaryContainer}" Width="42" Height="42" CornerRadius="18">
+                  <v:Glyph Name="StopIcon" Width="22" Height="22"/>
+                </Border>
+                <TextBlock Name="TourStep" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource ExpressivePrimary}"
+                           AutomationProperties.LiveSetting="Polite"/>
+              </StackPanel>
+              <Grid Name="Stops"/>
+              <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,4,0,0">
+                <Button Name="TourBack" Classes="tonal back" Click="Back" AutomationProperties.Name="Back" ToolTip.Tip="Back">
+                  <v:Glyph Kind="Arrow" RenderTransform="rotate(180deg)"/>
+                </Button>
+                <Button Name="SkipTour" Classes="tonal quiet" Grid.Column="1" Content="Skip tour" Click="Skip" HorizontalAlignment="Left"/>
+                <Button Name="Advance" Classes="tonal forward" Grid.Column="2"/>
+              </Grid>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </StackPanel>
+    </Grid>
+    <v:WelcomeChrome Name="Chrome"/>
+    <Border Name="Warning" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="20,60,20,0"
+            Padding="18,10" CornerRadius="20" Background="{DynamicResource Ink}">
+      <TextBlock Name="Problem" Foreground="{DynamicResource Surface}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
+    </Border>
+  </Grid>
+</v:WelcomeOverlay>
