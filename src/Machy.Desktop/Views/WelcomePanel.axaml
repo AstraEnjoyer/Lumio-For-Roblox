@@ -1,7 +1,7 @@
-<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<v:WelcomeOverlay xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:v="using:Machy.Desktop.Views" x:Class="Machy.Desktop.Views.WelcomePanel"
              Background="Transparent" KeyboardNavigation.TabNavigation="Cycle">
-  <UserControl.Styles>
+  <v:WelcomeOverlay.Styles>
     <Style Selector="TextBlock.hero">
       <Setter Property="HorizontalAlignment" Value="Center"/>
       <Setter Property="FontSize" Value="36"/>
@@ -71,7 +71,7 @@
     </Style>
     <Style Selector="Window.motion CheckBox.pick:pointerover"><Setter Property="RenderTransform" Value="translateY(-3px)"/></Style>
     <Style Selector="Window.motion CheckBox.pick:pressed"><Setter Property="RenderTransform" Value="scale(.96)"/></Style>
-  </UserControl.Styles>
+  </v:WelcomeOverlay.Styles>
   <Grid>
     <Grid Name="Sky" Background="{DynamicResource Surface}" IsHitTestVisible="False">
       <Border Background="{DynamicResource SolidAccent}" Opacity=".055"/>
@@ -118,7 +118,7 @@
             <TextBlock Classes="hint" FontSize="18" Text="I’m Machi! Let’s make this launcher yours."/>
           </StackPanel>
           <StackPanel Name="Identity" Spacing="12" IsVisible="False">
-            <Button Name="Portrait" Click="ChoosePicture" HorizontalAlignment="Center" CornerRadius="82" Padding="5"
+            <Button Name="Portrait" HorizontalAlignment="Center" CornerRadius="82" Padding="5"
                     Background="{DynamicResource Surface}" AutomationProperties.Name="Choose profile picture">
               <Grid Width="150" Height="150">
                 <Border Background="{DynamicResource Active}" CornerRadius="75" ClipToBounds="True">
@@ -136,7 +136,7 @@
             <TextBlock Classes="hint" Text="Optional picture  ·  PNG, JPEG or WebP up to 8 MB" FontSize="14"/>
             <TextBlock Classes="hero" Margin="0,18,0,4" Text="What should I call you?"/>
             <TextBox Name="Nickname" Watermark="Your nickname" AutomationProperties.Name="Your nickname"
-                     MaxLength="32" CornerRadius="21" Padding="20,13" FontSize="18" Width="388" KeyDown="NameKey"/>
+                     MaxLength="32" CornerRadius="21" Padding="20,13" FontSize="18" Width="388"/>
             <TextBlock Classes="hint" FontSize="14" Text="Your name and picture stay on this device."/>
           </StackPanel>
           <StackPanel Name="Games" Width="856" Spacing="9" IsVisible="False">
@@ -147,15 +147,15 @@
         </Grid>
         <StackPanel Name="Actions" Spacing="9">
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="12">
-            <Button Name="Previous" Content="Back" Click="Back" Padding="23,13" CornerRadius="26"/>
-            <Button Classes="primary forward" Click="Next" Name="Continue" FontSize="17">
+            <Button Name="Previous" Content="Back" Padding="23,13" CornerRadius="26"/>
+            <Button Classes="primary forward" Name="Continue" FontSize="17">
               <StackPanel Orientation="Horizontal" Spacing="12">
                 <TextBlock Name="ContinueLabel" Text="Get started"/>
                 <v:Glyph Kind="Arrow" VerticalAlignment="Center"/>
               </StackPanel>
             </Button>
           </StackPanel>
-          <Button Name="SkipButton" Classes="flat" Content="Skip setup" Click="Skip" HorizontalAlignment="Center"
+          <Button Name="SkipButton" Classes="flat" Content="Skip setup" HorizontalAlignment="Center"
                   Foreground="{DynamicResource Secondary}" CornerRadius="18" Padding="14,7"/>
         </StackPanel>
       </StackPanel>
@@ -175,27 +175,17 @@
               <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,9,0,0">
                 <Button Classes="flat" Content="Back" Click="Back"/>
                 <Button Grid.Column="1" Name="SkipTour" Classes="flat" Content="Skip tour" Click="Skip"/>
-                <Button Grid.Column="2" Classes="primary forward" Name="Advance" Click="Next"/>
+                <Button Grid.Column="2" Classes="primary forward" Name="Advance"/>
               </Grid>
             </StackPanel>
           </Border>
         </Grid>
       </StackPanel>
     </Grid>
-    <Grid Name="TitleStrip" Background="Transparent" Height="58" VerticalAlignment="Top">
-      <StackPanel Orientation="Horizontal" Margin="20,0" Spacing="9" Name="Wordmark">
-        <Image Source="/Assets/Machy.png" Width="30" Height="30" RenderOptions.BitmapInterpolationMode="HighQuality"/>
-        <TextBlock Text="Machy" FontSize="19" FontWeight="Bold" LetterSpacing="-.6" VerticalAlignment="Center"/>
-      </StackPanel>
-      <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,13,0" Orientation="Horizontal" Spacing="3">
-        <Button Name="Minimize" Classes="icon caption" AutomationProperties.Name="Minimize"><v:Glyph Kind="Dash"/></Button>
-        <Button Name="Maximize" Classes="icon caption" AutomationProperties.Name="Maximize or restore"><v:Glyph Name="SizeGlyph" Kind="Square"/></Button>
-        <Button Name="Exit" Classes="icon caption exit" AutomationProperties.Name="Close"><v:Glyph Kind="Close"/></Button>
-      </StackPanel>
-    </Grid>
+    <v:WelcomeChrome Name="Chrome"/>
     <Border Name="Warning" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="16,8"
             Padding="14,7" CornerRadius="18" Background="{DynamicResource Ink}">
       <TextBlock Name="Problem" Foreground="{DynamicResource Surface}" TextWrapping="Wrap"/>
     </Border>
   </Grid>
-</UserControl>
+</v:WelcomeOverlay>

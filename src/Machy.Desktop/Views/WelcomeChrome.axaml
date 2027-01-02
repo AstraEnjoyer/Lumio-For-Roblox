@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Machy.Desktop.Views" x:Class="Machy.Desktop.Views.WelcomeChrome" VerticalAlignment="Top">
+    <Grid Name="TitleStrip" Background="Transparent" Height="58" VerticalAlignment="Top">
+      <StackPanel Orientation="Horizontal" Margin="20,0" Spacing="9" Name="Wordmark">
+        <Image Source="/Assets/Machy.png" Width="30" Height="30" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+        <TextBlock Text="Machy" FontSize="19" FontWeight="Bold" LetterSpacing="-.6" VerticalAlignment="Center"/>
+      </StackPanel>
+      <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,13,0" Orientation="Horizontal" Spacing="3">
+        <Button Name="Minimize" Classes="icon caption" AutomationProperties.Name="Minimize"><v:Glyph Kind="Dash"/></Button>
+        <Button Name="Maximize" Classes="icon caption" AutomationProperties.Name="Maximize or restore"><v:Glyph Name="SizeGlyph" Kind="Square"/></Button>
+        <Button Name="Exit" Classes="icon caption exit" AutomationProperties.Name="Close"><v:Glyph Kind="Close"/></Button>
+      </StackPanel>
+    </Grid>
+</UserControl>

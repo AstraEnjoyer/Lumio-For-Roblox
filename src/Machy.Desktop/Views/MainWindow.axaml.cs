@@ -294,7 +294,7 @@ public partial class MainWindow : Window
             {
                 ScheduleThumbnails();
                 SizeIcon.Kind = WindowState == WindowState.Maximized ? "Restore" : "Square";
-                if (_welcome != null) _welcome.SizeGlyph.Kind = SizeIcon.Kind;
+                if (_welcome != null) _welcome.Form.Chrome.SizeGlyph.Kind = SizeIcon.Kind;
                 Shell.CornerRadius = WindowState is WindowState.Maximized or WindowState.FullScreen ? default : new CornerRadius(14);
             }
         };
@@ -407,7 +407,7 @@ public partial class MainWindow : Window
         target.BringIntoView(new Rect(0, -28, target.Bounds.Width, target.Bounds.Height + 56));
     }
 
-    private WelcomePanel? _welcome;
+    private WelcomeOverlay? _welcome;
 
     private void ReplayWelcome(object? sender, RoutedEventArgs e) => ShowWelcome();
 
@@ -416,14 +416,15 @@ public partial class MainWindow : Window
         // A search opened during warm-up belongs to the user. Keep setup pending for next launch.
         if (_welcome != null || _model.AwaitingLaunch || _model.Search.IsOpen) return;
         var root = (Grid)Shell.Child!;
-        _welcome = new WelcomePanel();
+        _welcome = ExpressivePreview == null ? new WelcomePanel() : new WelcomeStage();
         ExpressivePreview?.UpdateMotion();
         WindowButtons.Opacity = 0;
         TourShade.Opacity = 1;
-        _welcome.TitleStrip.PointerPressed += DragWindow;
-        _welcome.Minimize.Click += MinimizeWindow;
-        _welcome.Maximize.Click += MaximizeWindow;
-        _welcome.Exit.Click += CloseWindow;
+        var chrome = _welcome.Form.Chrome;
+        chrome.TitleStrip.PointerPressed += DragWindow;
+        chrome.Minimize.Click += MinimizeWindow;
+        chrome.Maximize.Click += MaximizeWindow;
+        chrome.Exit.Click += CloseWindow;
         Grid.SetColumnSpan(_welcome, 2);
         root.Children.Insert(cover == null ? root.Children.Count : root.Children.IndexOf(cover), _welcome);
     }
