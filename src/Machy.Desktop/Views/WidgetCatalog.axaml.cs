@@ -7,6 +7,10 @@ using Avalonia.Media;
 using Machy.Core;
 using Machy.Desktop.Services;
 using Machy.Desktop.ViewModels;
+using Avalonia.Controls.Templates;
+using Avalonia.Markup.Xaml;
+using Avalonia.Styling;
+using Machy.Desktop.Expressive;
 
 namespace Machy.Desktop.Views;
 
@@ -112,28 +116,45 @@ public partial class WidgetCatalog : UserControl
 
     private void EditDesktop(object? sender, RoutedEventArgs e) => Window.Desktops.Edit();
 
+    private WidgetHeader? _header;
+    private Button? _returnTo;
+
     public WidgetCatalog()
     {
         InitializeComponent();
         Cards.ItemsSource = WidgetDefinition.All;
         HudTransition? preferences = null;
-        PreferencesButton.Click += (_, _) =>
+        void Preferences(object? sender, RoutedEventArgs e)
         {
             preferences ??= new(Window, PreferencesPanel, vertical: true);
             preferences.Show(!preferences.Open);
-        };
+        }
+        PreferencesButton.Click += Preferences;
         MainViewModel? attached = null;
         Settings.Changed += options => { Model.SetHud(options); Settings.Update(Model.Tools.Hud); };
         AttachedToVisualTree += (_, _) =>
         {
             attached = Model;
+            if (Window.ExpressivePreview != null && _header == null)
+            {
+                Styles.Add((Styles)AvaloniaXamlLoader.Load(new Uri("avares://Machy/Expressive/WidgetStyles.axaml")));
+                _header = new WidgetHeader();
+                _header.Edit.Click += EditDesktop;
+                _header.Options.Click += Preferences;
+                Library.Children[0] = _header;
+                Library.Spacing = 10;
+                Cards.ItemTemplate = (IDataTemplate)Resources["ExpressiveTile"]!;
+                BackLink.Classes.Add("tonal");
+                UpdateHeader(false);
+            }
             attached.PropertyChanged += SyncCatalog;
             Settings.Update(Model.Tools.Hud);
         };
         Cards.SizeChanged += (_, _) =>
         {
             if (Cards.ItemsPanelRoot is Avalonia.Controls.Primitives.UniformGrid grid)
-                grid.Columns = Cards.Bounds.Width >= 720 ? 2 : 1;
+                grid.Columns = _header != null ? Cards.Bounds.Width switch { >= 990 => 3, >= 654 => 2, _ => 1 }
+                    : Cards.Bounds.Width >= 720 ? 2 : 1;
         };
         Loaded += async (_, _) =>
         {
@@ -159,9 +180,14 @@ public partial class WidgetCatalog : UserControl
         };
     }
 
+    private void UpdateHeader(bool animate) =>
+        _header?.Update(WidgetDefinition.All.Count(Enabled), WidgetDefinition.All.Length, animate && !Model.ReducedMotion);
+
     private void SyncCatalog(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(Model.ReducedMotion)) UpdateHeader(false);
         if (e.PropertyName != nameof(Model.Tools)) return;
+        UpdateHeader(true);
         Settings.Update(Model.Tools.Hud);
         foreach (var row in Cards.GetVisualDescendants().OfType<StackPanel>().Where(p => p.Classes.Contains("actions")))
             SyncActions(row);
@@ -225,6 +251,9 @@ public partial class WidgetCatalog : UserControl
     {
         Cancel();
         Heading.Text = entry.Title;
+        if (_header != null)
+            _returnTo = Cards.GetVisualDescendants().OfType<Button>()
+                .FirstOrDefault(b => b.Classes.Contains("details") && ReferenceEquals(b.DataContext, entry));
         SettingsHost.Content = new WidgetStudio(Window, Model, entry);
         Library.IsVisible = false;
         Page.IsVisible = true;
@@ -233,6 +262,7 @@ public partial class WidgetCatalog : UserControl
         Window.Motion.FlyIn(BackLink, 0);
         Window.Motion.FlyIn(Heading, 35);
         studio.Enter();
+        if (_header != null) BackLink.Focus();
         Window.Scroll.Offset = default;
     }
 
@@ -241,7 +271,13 @@ public partial class WidgetCatalog : UserControl
         SettingsHost.Content = null;
         Page.IsVisible = false;
         Library.IsVisible = true;
-        Window.Scroll.Offset = default;
+        if (_returnTo != null)
+        {
+            _returnTo.Focus();
+            _returnTo.BringIntoView();
+            _returnTo = null;
+        }
+        else Window.Scroll.Offset = default;
         Window.Motion.FlyIn(Library.Children[0], 0);
         for (int i = 0; i < Cards.ItemCount; i++)
             if (Cards.ContainerFromIndex(i) is { } card) Window.Motion.FlyIn(card, 35 + 45 * i);

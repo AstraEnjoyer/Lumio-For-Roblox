@@ -11,6 +11,42 @@
       <Setter Property="Foreground" Value="White"/>
     </Style>
   </UserControl.Styles>
+  <UserControl.Resources>
+    <DataTemplate x:Key="ExpressiveTile" x:DataType="v:WidgetDefinition">
+      <Border Classes="tile" Margin="7" CornerRadius="32" Padding="8" BorderThickness="2"
+              Background="{DynamicResource ExpressiveSurface}" BorderBrush="Transparent">
+        <Grid RowDefinitions="168,Auto" RowSpacing="6">
+          <Border CornerRadius="22" Background="Transparent" Cursor="Hand" ClipToBounds="True"
+                  AutomationProperties.Name="{Binding DragLabel}" PointerPressed="StartDrag"
+                  PointerMoved="MoveDrag" PointerReleased="Drop" PointerCaptureLost="Lost">
+            <Grid IsHitTestVisible="False">
+              <v:WidgetSky/>
+              <Viewbox MaxWidth="{Binding PreviewWidth}" MaxHeight="116" Margin="14,20,14,6" Stretch="Uniform">
+                <ContentControl Content="{Binding Sample}"/>
+              </Viewbox>
+              <TextBlock Text="{Binding Format}" Foreground="White" Margin="16,11" FontSize="10" LetterSpacing="1.2" FontWeight="Bold"/>
+            </Grid>
+          </Border>
+          <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="4" Margin="0,0,4,0">
+            <Button Classes="tonal details" Click="Details" HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding SettingsLabel}">
+              <StackPanel Spacing="3">
+                <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="{Binding Description}" FontSize="12" Foreground="{DynamicResource Secondary}" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+            </Button>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Classes="actions" Spacing="4" Loaded="ActionsLoaded">
+              <Button Classes="tonal move" Click="Add" ToolTip.Tip="Place on a free side in Machy" AutomationProperties.Name="{Binding MoveLabel}">
+                <v:Glyph Kind="Arrow" Width="18" Height="18"/>
+              </Button>
+              <Button Classes="tonal place" Click="ToggleWidget">
+                <v:Glyph Kind="Plus" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+              </Button>
+            </StackPanel>
+          </Grid>
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
   <Grid>
     <StackPanel Name="Library" Spacing="16" MaxWidth="1054" HorizontalAlignment="Stretch">
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">

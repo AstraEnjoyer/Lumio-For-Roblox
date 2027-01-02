@@ -32,7 +32,7 @@ dotnet publish src/Machy.Desktop -c Release -r win-x64 --self-contained true -p:
 artifacts/expressive/Machy.exe --expressive-preview
 ```
 
-Launching without the argument opens Machy UI. Normal Release builds ignore the argument. The preview is per process and uses the same settings, profiles, launch services and navigation history. Changes to settings in the preview are real. The preview covers the rail, About and Home. Game details still use the shared view.
+Launching without the argument opens Machy UI. Normal Release builds ignore the argument. The preview is per process and uses the same settings, profiles, launch services and navigation history. Changes to settings in the preview are real. The preview covers the welcome tour, rail, About, Home, Game Details with its public server browser, Settings, Widgets and the desktop HUD editor.
 
 The preview uses Avalonia's Skia renderer. The 35 Material outlines come from [AndroidX MaterialShapes](https://developer.android.com/reference/kotlin/androidx/compose/material3/MaterialShapes) via Compose Multiplatform Desktop. The Apache 2.0 attribution and source version are in `Expressive/MaterialContours.cs`. To regenerate the data on Linux with JDK 21, run `scripts/export-material-contours.sh`. Building and running the app require no JVM.
 
@@ -43,6 +43,30 @@ Home uses the same featured games, thumbnail cache, launch commands and library 
 - Start with a cold cache or offline. Check that sleeping Machi, launch, profile selection and Browse games are accessible, then reconnect and retry. The library should stay in place as covers arrive.
 - Switch covers quickly with the thumbnails or a horizontal swipe. Check the game title, profile, Play target and details, then pause and resume. Try a long profile list with the wheel and keyboard.
 - Browse games, hover a tile, open details and go back. Check search, recent games, refresh and Back to top. Try Snow, Mono, Reduce motion, Performance mode and minimizing to the tray on Home and About.
+
+Game Details loads on first use and borrows the decoded gallery from the shared experience model. The centre image widens as you drag. Reversing a move preserves the position and speed of the strip. To check the preview, open a game from Home and try the following.
+
+- Move through the gallery using the arrows, a horizontal drag, a horizontal swipe or Shift + wheel. With a gallery button focused, use Left and Right. Expand the image and restore it. Try a game with a single image and retry when artwork is unavailable.
+- Choose a launch profile, pin the game and set a rating. Reopen the page to check the saved rating. Select the same star to clear it.
+- Open Servers. Compare the sort options, toggle Exclude full servers and check Refresh. Show All gives the list its own scroll area and loads additional results near the end. Check that full instances cannot be joined and that Back restores the library position.
+
+Settings loads its Expressive presentation on first visit. The page opts into `Expressive/ControlStyles.axaml` locally. This keeps the native switch, radio group, slider and combo box input and automation behavior. The two interfaces share preference commands, the font list, the backdrop preview and the music settings bindings.
+
+- Open Settings and change Light, Dark and System. Watch Machi and the miniature while changing themes. Reverse the preview with the arrows. Switch to Mono and back to check that the highlight returns.
+- Drag Motion blur and adjust it with the arrow keys. Test the shortcut and font menus with F4, Escape, the mouse and a trackpad. Check that scrolling a long menu leaves the page in place.
+- Use each Settings rail destination. Try the Performance mode switch and check that your original motion settings return when you turn it off. Check the music controls and Roblox Player actions at minimum width, then restart in Machy UI and verify the saved preferences.
+
+On first launch, Machi guides you through setup. On an existing profile, use **About Machy → Replay welcome tour**. Both interfaces share the same draft and save behavior in `Views/WelcomeOverlay.cs`.
+
+- Type a nickname and check the live preview. Try a local picture or cancel the picker. Press Enter, then Space to select the first game. Choose three to five and go back to confirm your draft survives.
+- Choose **Skip setup** to discard the draft. Replay, take the tour and check the Home, Advanced and Settings sidebars. **Skip tour** and **Go to Home** both save your choices. Escape follows the skip action for the current step.
+- Try quick reversals, minimize and restore, and resize to the minimum window size. Check Snow, Mono, Reduce motion and Performance mode. Restart in Machy UI to verify the saved profile.
+
+Widgets uses the same catalogue, placement rules and desktop layout draft in both interfaces. Library tiles show samples. The studio preview follows your controls as you edit.
+
+- Use **+** and **−** to add and remove a widget. Check the enabled count. Open Performance, change the scale and resize the window. The same controls should move under the preview when space gets tight.
+- Drag a widget into Machy. Shift + drag to start desktop placement. Try searching, resizing, pinning and cancelling. Repeat with **Save layout**, then check the result in Machy UI.
+- On Windows, test overlapping widgets and toolbar avoidance on displays with different scaling. Check click-through, interactive music controls, Alt+Tab and the Roblox focus preference.
 
 Headless tests check the trajectories and rendered controls. Collect cold and warm frame times on a high-refresh Windows display before choosing a renderer for later screens. At 240 Hz each frame has about 4.17 ms.
 
